@@ -195,6 +195,7 @@ document.addEventListener('DOMContentLoaded', function() {
         populateEmployeeVerticalDropdown();
         document.getElementById('inp-vertical').value = normalizeVerticalClassification(emp.vertical) || 'Projects';
         document.getElementById('inp-sub-vertical').value = emp.subVertical || '';
+        document.getElementById('inp-emp-doj').value = emp.dateOfJoining || '';
         document.getElementById('inp-email').value = emp.email;
         document.getElementById('inp-mobile').value = emp.mobile;
         document.getElementById('inp-location').value = emp.location || '';
@@ -474,6 +475,7 @@ document.addEventListener('DOMContentLoaded', function() {
           vertical: document.getElementById('inp-vertical').value,
           subVertical: document.getElementById('inp-sub-vertical').value.trim(),
           reportsTo: document.getElementById('inp-reports-to').value,
+          dateOfJoining: document.getElementById('inp-emp-doj').value,
           email: document.getElementById('inp-email').value.trim(),
           mobile: document.getElementById('inp-mobile').value.trim(),
           location: document.getElementById('inp-location').value.trim(),

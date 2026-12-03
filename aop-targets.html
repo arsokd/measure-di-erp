@@ -93,6 +93,25 @@
             </button>
           </form>
         </div>
+
+        <!-- ₹100 Cr Growth Pace - Focus Point 1's Half-Yearly metric. The
+             only new input this focus point needs; everything else about
+             it is already live elsewhere (Monthly Plan vs Actual, K-30
+             Rollup's trailing-12-month revenue). -->
+        <div class="bg-white p-6 rounded-2xl shadow-xs border border-slate-200 space-y-4">
+          <h2 class="text-lg font-bold text-slate-900 border-b border-slate-100 pb-3">₹100 Crore Growth Pace</h2>
+          <form onsubmit="handleSaveGrowthPace(event)" class="flex flex-col sm:flex-row sm:items-end gap-4 max-w-xl">
+            <div class="flex-1">
+              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Years to ₹100 Cr</label>
+              <input type="number" id="inp-years-to-100cr" min="1" step="1" placeholder="4" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <button type="submit" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer">
+              Save
+            </button>
+          </form>
+          <p class="text-xs text-slate-500">Required Monthly Growth Rate, recalculated from your trailing-12-month revenue:</p>
+          <div class="text-2xl font-black text-indigo-600" id="disp-required-growth-rate">Enter Years to ₹100 Cr above</div>
+        </div>
       </div>
 
       <!-- Vertical Breakdown Targets & Actual Progress Table -->

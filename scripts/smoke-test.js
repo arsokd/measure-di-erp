@@ -42,6 +42,7 @@ const PAGES_TO_CHECK = [
   'expenses.html',
   'employees.html',
   'commitments.html',
+  'training-log.html',
   'productivity-dashboard.html',
   'k30-rollup.html',
   'approvals.html',
@@ -119,7 +120,14 @@ async function checkTravelClaimFlow(browser) {
   });
 
   await page.goto(BASE_URL + '/expenses.html', { waitUntil: 'load', timeout: 30000 });
-  await page.waitForTimeout(1200);
+  // A fixed 1200ms wait was too tight in CI on a cold CDN/Firebase fetch -
+  // poll for the function to actually exist instead of guessing a delay
+  // (reproduces reliably locally once given enough time).
+  try {
+    await page.waitForFunction(function () { return typeof window.openTravelClaimModal === 'function'; }, { timeout: 10000 });
+  } catch (e) {
+    // fall through - the ok:false check right below reports it clearly
+  }
 
   const result = await page.evaluate(function () {
     if (typeof window.openTravelClaimModal !== 'function') return { ok: false, reason: 'openTravelClaimModal not defined' };

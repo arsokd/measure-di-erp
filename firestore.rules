@@ -180,7 +180,9 @@ service cloud.firestore {
     // ---- Reference / master data & targets: everyone reads, only admins write ----
     match /kraTargets/{docId}          { allow read: if signedIn(); allow write: if isLeadershipOrAdmin(); }
     match /aopTargets/{docId}          { allow read: if signedIn(); allow write: if isLeadershipOrAdmin(); }
+    match /growthPaceSettings/{docId}  { allow read: if signedIn(); allow write: if isLeadershipOrAdmin(); }
     match /budgets/{docId}             { allow read: if signedIn(); allow write: if isLeadershipOrAdmin(); }
+    match /trainingLog/{docId}         { allow read: if signedIn(); allow write: if signedIn() && myRole() in ['super_admin', 'admin', 'manager']; }
     match /travelPolicyMaster/{docId}  { allow read: if signedIn(); allow write: if isLeadershipOrAdmin(); }
     match /travelApprovals/{docId}     { allow read: if signedIn(); allow create: if canCreateOwnRecord(); allow update: if isOwnerOrAdmin(); allow delete: if isLeadershipOrAdmin(); }
     // Everyone reads (leads/orders/quotations/tickets/etc all need these

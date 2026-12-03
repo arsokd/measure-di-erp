@@ -1016,6 +1016,7 @@ function renderRevOpsNavbar(userName, userRole, hasDirectReports) {
   var perfItems = [
     { title: "K-30 Rollup Report", path: "k30-rollup.html", desc: "One-page weekly/monthly roll-up: revenue, industry mix, commitments, plan vs actual, productivity, attendance & opportunity", icon: "📈", show: isAdmin },
     { title: "Commitment Register", path: "commitments.html", desc: "Every meeting commitment: owner, due date, status", icon: "📌", show: true },
+    { title: "Training Log", path: "training-log.html", desc: "Structured training sessions: topic, duration, attendance - 3/month benchmark", icon: "🎓", show: true },
     { title: "My Scorecard", path: "my-scorecard.html", desc: "Personal scorecard & achievement rating", icon: "🎯", show: true },
     { title: "Daily Work (DWM)", path: "dwm.html", desc: "Daily task logs & plan vs actuals", icon: "📅", show: true },
     { title: "KRAs & Target Metrics", path: "kra-targets.html", desc: "Key result areas & quarterly goals", icon: "📊", show: true },
@@ -2003,7 +2004,7 @@ function getRevOpsNavigationHtml(userName, userRole, employeeId, userEmail, role
         ${renderTopDropdown("Service & Quality", "🛠️", serviceItems, ['service-tickets.html', 'amc-contracts.html', 'service-leads.html', 'amc-quotes.html', 'amc-orders.html', 'amc-invoices.html', 'parts-sales.html', 'warranty-management.html', 'service-spares-opportunity.html'])}
         ${renderTopDropdown("Finance", "💰", financeItems, ['expenses.html', 'payroll.html'])}
         ${renderTopDropdown("People & HR", "👥", hrItems, ['employees.html', 'attendance.html', 'my-team.html'])}
-        ${renderTopDropdown("Performance", "🎯", perfItems, ['k30-rollup.html', 'commitments.html', 'my-scorecard.html', 'dwm.html', 'kra-targets.html', 'reviews.html', 'aop-targets.html', 'productivity-dashboard.html', 'user-guide.html'])}
+        ${renderTopDropdown("Performance", "🎯", perfItems, ['k30-rollup.html', 'commitments.html', 'training-log.html', 'my-scorecard.html', 'dwm.html', 'kra-targets.html', 'reviews.html', 'aop-targets.html', 'productivity-dashboard.html', 'user-guide.html'])}
         ${isAdmin ? `<a href="reports.html" class="${currentPath === 'reports.html' ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#982B68] text-white shadow-xs' : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition-all'}">📈 Reports</a>` : ''}
       </nav>
 

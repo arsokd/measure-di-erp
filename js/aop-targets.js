@@ -1,8 +1,57 @@
 document.addEventListener('DOMContentLoaded', function() {
         if (checkAuth(['super_admin', 'admin'])) {
           renderAopData();
+          renderGrowthPace();
         }
       });
+
+      // Trailing-12-month revenue = sum of non-cancelled Invoice grandTotal
+      // over the last 365 days - the same baseline Focus Point 1's Quarterly
+      // metric reads off the K-30 Rollup Report, computed fresh here rather
+      // than imported from it so this card works standalone.
+      function computeTrailing12MonthRevenue() {
+        var invoices = window.RevOpsStore.getCollection('invoices') || [];
+        var cutoff = new Date();
+        cutoff.setDate(cutoff.getDate() - 365);
+        return invoices.reduce(function(sum, inv) {
+          if (inv.status === 'Cancelled') return sum;
+          var d = inv.invoiceDate ? new Date(inv.invoiceDate) : null;
+          if (!d || isNaN(d.getTime()) || d < cutoff) return sum;
+          return sum + (Number(inv.grandTotal) || 0);
+        }, 0);
+      }
+
+      function renderGrowthPace() {
+        var settings = window.RevOpsStore.getCollection('growthPaceSettings') || [];
+        var record = settings.find(function(s) { return s.id === 'singleton'; });
+        var years = record ? record.yearsTo100Cr : '';
+        document.getElementById('inp-years-to-100cr').value = years || '';
+
+        var display = document.getElementById('disp-required-growth-rate');
+        var yearsNum = Number(years);
+        if (!yearsNum || yearsNum <= 0) {
+          display.innerText = 'Enter Years to ₹100 Cr above';
+          return;
+        }
+
+        var baseline = computeTrailing12MonthRevenue();
+        if (baseline <= 0) {
+          display.innerText = 'No invoiced revenue yet to calculate from';
+          return;
+        }
+
+        var months = yearsNum * 12;
+        var target = 1000000000; // ₹100 Crore
+        var monthlyRate = (Math.pow(target / baseline, 1 / months) - 1) * 100;
+        display.innerText = monthlyRate.toFixed(2) + '% every month, from a ' + formatINR(baseline) + ' trailing-12-month baseline';
+      }
+
+      function handleSaveGrowthPace(e) {
+        e.preventDefault();
+        var years = Number(document.getElementById('inp-years-to-100cr').value) || 0;
+        window.RevOpsStore.saveRecord('growthPaceSettings', { id: 'singleton', yearsTo100Cr: years });
+        renderGrowthPace();
+      }
 
       function renderAopData() {
         var fy = document.getElementById('fy-select').value;

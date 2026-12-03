@@ -169,12 +169,105 @@
         </div>
       </div>
 
+      <!-- Top Accounts Report (Focus Point 3 - Revenue Concentration) -->
+      <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden space-y-4">
+        <div class="p-6 border-b border-slate-200">
+          <h2 class="text-lg font-bold text-slate-900">Top Accounts &amp; Revenue Concentration</h2>
+          <p class="text-xs text-slate-500">Top-10 customers by invoiced revenue (all non-cancelled Invoices, all time) and what share of total revenue they represent</p>
+        </div>
+        <div class="p-6" id="reports-topaccounts-summary"></div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3 px-4">Rank</th>
+                <th class="py-3 px-4">Customer</th>
+                <th class="py-3 px-4 text-right">Invoiced Revenue (Rs.)</th>
+                <th class="py-3 px-4 text-right">Invoice Count</th>
+                <th class="py-3 px-4 text-right">% of Total</th>
+              </tr>
+            </thead>
+            <tbody id="reports-topaccounts-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- New-Hire Ramp Report (Focus Point 5) -->
+      <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden space-y-4">
+        <div class="p-6 border-b border-slate-200">
+          <h2 class="text-lg font-bold text-slate-900">New-Hire Ramp Time</h2>
+          <p class="text-xs text-slate-500">Days from each sales hire's Date of Joining to their first booked Order - a lower number means a faster-ramping hire</p>
+        </div>
+        <div class="p-6" id="reports-ramp-summary"></div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3 px-4">Employee</th>
+                <th class="py-3 px-4">Date of Joining</th>
+                <th class="py-3 px-4">First Order</th>
+                <th class="py-3 px-4 text-right">Days to First Order</th>
+              </tr>
+            </thead>
+            <tbody id="reports-ramp-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Order-to-BOM-cost Margin Report (Focus Point 10) -->
+      <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden space-y-4">
+        <div class="p-6 border-b border-slate-200">
+          <h2 class="text-lg font-bold text-slate-900">Average Realized Margin per Order</h2>
+          <p class="text-xs text-slate-500">(Order Value &minus; linked Bill of Materials cost) &divide; Order Value, for Orders whose products have a BOM on file. Orders with no BOM-linked product are left out rather than guessed at.</p>
+        </div>
+        <div class="p-6" id="reports-margin-summary"></div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3 px-4">Order</th>
+                <th class="py-3 px-4">Customer</th>
+                <th class="py-3 px-4 text-right">Order Value (Rs.)</th>
+                <th class="py-3 px-4 text-right">BOM Cost (Rs.)</th>
+                <th class="py-3 px-4 text-right">Realized Margin %</th>
+              </tr>
+            </thead>
+            <tbody id="reports-margin-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Deal-Chain Completion Report (Focus Point 13) -->
+      <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden space-y-4">
+        <div class="p-6 border-b border-slate-200">
+          <h2 class="text-lg font-bold text-slate-900">Deal-Chain Completion Rate</h2>
+          <p class="text-xs text-slate-500">Of every Lead/Quotation past the Quoted stage, how many reached a genuinely complete Quotation &rarr; Order &rarr; Invoice chain, and where the rest are stuck</p>
+        </div>
+        <div class="p-6" id="reports-dealchain-summary"></div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3 px-4">Stuck At</th>
+                <th class="py-3 px-4 text-right">Count</th>
+                <th class="py-3 px-4 text-right">% of Total</th>
+              </tr>
+            </thead>
+            <tbody id="reports-dealchain-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+
     </main>
 
     <script>
       document.addEventListener('DOMContentLoaded', function() {
         if (checkAuth(['super_admin', 'admin'])) {
           renderReportsData();
+          renderTopAccountsReport();
+          renderNewHireRampReport();
+          renderMarginReport();
+          renderDealChainReport();
         }
       });
 
@@ -332,6 +425,180 @@
             industryTbody.appendChild(tr2);
           });
         }
+      }
+
+      // ============ Focus Point 3: Top Accounts & Revenue Concentration ============
+      function renderTopAccountsReport() {
+        var invoices = (window.RevOpsStore.getCollection('invoices') || []).filter(function(inv) { return inv.status !== 'Cancelled'; });
+        var byCustomer = {};
+        invoices.forEach(function(inv) {
+          var name = inv.customerName || 'Unknown';
+          if (!byCustomer[name]) byCustomer[name] = { revenue: 0, count: 0 };
+          byCustomer[name].revenue += Number(inv.grandTotal) || 0;
+          byCustomer[name].count += 1;
+        });
+        var totalRevenue = Object.keys(byCustomer).reduce(function(s, k) { return s + byCustomer[k].revenue; }, 0);
+        var sorted = Object.keys(byCustomer).map(function(name) {
+          return { name: name, revenue: byCustomer[name].revenue, count: byCustomer[name].count };
+        }).sort(function(a, b) { return b.revenue - a.revenue; });
+        var top10 = sorted.slice(0, 10);
+        var top10Revenue = top10.reduce(function(s, c) { return s + c.revenue; }, 0);
+        var concentrationPct = totalRevenue > 0 ? ((top10Revenue / totalRevenue) * 100).toFixed(1) : '0.0';
+
+        document.getElementById('reports-topaccounts-summary').innerHTML =
+          '<div class="text-2xl font-black text-slate-900">' + concentrationPct + '%</div>' +
+          '<div class="text-xs text-slate-500">of all invoiced revenue (' + formatINR(totalRevenue) + ') comes from these Top-10 accounts</div>';
+
+        document.getElementById('reports-topaccounts-tbody').innerHTML = top10.map(function(c, i) {
+          var pct = totalRevenue > 0 ? ((c.revenue / totalRevenue) * 100).toFixed(1) : '0.0';
+          return '<tr>' +
+            '<td class="py-2 px-4 font-bold">' + (i + 1) + '</td>' +
+            '<td class="py-2 px-4">' + escapeHtml(c.name) + '</td>' +
+            '<td class="py-2 px-4 text-right font-semibold">' + formatINR(c.revenue) + '</td>' +
+            '<td class="py-2 px-4 text-right">' + c.count + '</td>' +
+            '<td class="py-2 px-4 text-right">' + pct + '%</td>' +
+            '</tr>';
+        }).join('') || '<tr><td colspan="5" class="py-6 px-4 text-center text-slate-400">No invoiced revenue yet.</td></tr>';
+      }
+
+      // ============ Focus Point 5: New-Hire Ramp Time ============
+      function renderNewHireRampReport() {
+        var employees = (window.RevOpsStore.getCollection('employees') || []).filter(function(e) { return e.dateOfJoining; });
+        var orders = window.RevOpsStore.getCollection('orders') || [];
+
+        var rows = employees.map(function(emp) {
+          var empOrders = orders.filter(function(o) {
+            if (o.employeeId === emp.employeeId) return true;
+            return Array.isArray(o.splits) && o.splits.some(function(s) { return s.employeeId === emp.employeeId; });
+          });
+          empOrders.sort(function(a, b) { return new Date(a.poDate || a.createdAt || 0) - new Date(b.poDate || b.createdAt || 0); });
+          var firstOrder = empOrders[0] || null;
+          var dojDate = new Date(emp.dateOfJoining);
+          var days = null;
+          if (firstOrder) {
+            var orderDate = new Date(firstOrder.poDate || firstOrder.createdAt);
+            if (!isNaN(orderDate.getTime()) && !isNaN(dojDate.getTime())) {
+              days = Math.round((orderDate - dojDate) / 86400000);
+            }
+          }
+          return { emp: emp, firstOrder: firstOrder, days: days };
+        }).filter(function(r) { return r.days !== null && r.days >= 0; });
+
+        rows.sort(function(a, b) { return a.days - b.days; });
+
+        var avgDays = rows.length > 0 ? Math.round(rows.reduce(function(s, r) { return s + r.days; }, 0) / rows.length) : null;
+        document.getElementById('reports-ramp-summary').innerHTML = avgDays !== null
+          ? '<div class="text-2xl font-black text-slate-900">' + avgDays + ' days</div><div class="text-xs text-slate-500">average, across ' + rows.length + ' hire(s) with both a Date of Joining and a booked Order</div>'
+          : '<div class="text-sm text-slate-400">No hire yet has both a Date of Joining and a booked Order to measure from.</div>';
+
+        document.getElementById('reports-ramp-tbody').innerHTML = rows.map(function(r) {
+          return '<tr>' +
+            '<td class="py-2 px-4 font-semibold">' + escapeHtml(r.emp.fullName) + '</td>' +
+            '<td class="py-2 px-4">' + escapeHtml(r.emp.dateOfJoining) + '</td>' +
+            '<td class="py-2 px-4">' + escapeHtml(r.firstOrder.poNumber || r.firstOrder.id) + '</td>' +
+            '<td class="py-2 px-4 text-right font-bold">' + r.days + '</td>' +
+            '</tr>';
+        }).join('') || '<tr><td colspan="4" class="py-6 px-4 text-center text-slate-400">No data yet - needs a Date of Joining on Employees and at least one booked Order.</td></tr>';
+      }
+
+      // ============ Focus Point 10: Order-to-BOM-cost Margin ============
+      // Matches a Quotation line item's description back to a Products
+      // Master record by name (the only link available - line items don't
+      // store a productId), then sums its BOM material cost from
+      // componentsMaster/productBomLines. An Order is included only when
+      // EVERY one of its line items matches a product with a BOM on file -
+      // partial or guessed margins are worse than no margin at all here.
+      function computeBomCostForProduct(productId, componentsMaster, bomLines) {
+        var lines = bomLines.filter(function(l) { return l.productId === productId; });
+        if (lines.length === 0) return null;
+        var total = 0;
+        for (var i = 0; i < lines.length; i++) {
+          var comp = componentsMaster.find(function(c) { return c.id === lines[i].componentId; });
+          if (!comp) return null;
+          total += (Number(lines[i].quantity) || 0) * (Number(comp.unitCost) || 0);
+        }
+        return total;
+      }
+
+      function renderMarginReport() {
+        var orders = window.RevOpsStore.getCollection('orders') || [];
+        var quotations = window.RevOpsStore.getCollection('quotations') || [];
+        var productsMaster = window.RevOpsStore.getCollection('productsMaster') || [];
+        var componentsMaster = window.RevOpsStore.getCollection('componentsMaster') || [];
+        var bomLines = window.RevOpsStore.getCollection('productBomLines') || [];
+
+        var rows = [];
+        orders.forEach(function(o) {
+          var quote = quotations.find(function(q) { return q.id === o.quotationId; });
+          if (!quote || !Array.isArray(quote.items) || quote.items.length === 0) return;
+
+          var totalBomCost = 0;
+          var allMatched = true;
+          quote.items.forEach(function(item) {
+            var candidateName = String(item.description || '').split(' - ')[0].trim().toLowerCase();
+            var product = productsMaster.find(function(p) {
+              var pName = (p.productName || p.name || '').trim().toLowerCase();
+              return pName === candidateName;
+            });
+            if (!product) { allMatched = false; return; }
+            var unitCost = computeBomCostForProduct(product.id, componentsMaster, bomLines);
+            if (unitCost === null) { allMatched = false; return; }
+            totalBomCost += unitCost * (Number(item.qty) || 1);
+          });
+
+          if (!allMatched) return;
+          var orderValue = Number(o.orderValue || o.value) || 0;
+          if (orderValue <= 0) return;
+          var marginPct = ((orderValue - totalBomCost) / orderValue) * 100;
+          rows.push({ order: o, bomCost: totalBomCost, orderValue: orderValue, marginPct: marginPct });
+        });
+
+        var avgMargin = rows.length > 0 ? (rows.reduce(function(s, r) { return s + r.marginPct; }, 0) / rows.length).toFixed(1) : null;
+        document.getElementById('reports-margin-summary').innerHTML = avgMargin !== null
+          ? '<div class="text-2xl font-black text-slate-900">' + avgMargin + '%</div><div class="text-xs text-slate-500">average realized margin, across ' + rows.length + ' Order(s) whose products all have a BOM on file (of ' + orders.length + ' total Orders)</div>'
+          : '<div class="text-sm text-slate-400">No Order yet has every product fully linked to a Bill of Materials - add BOM lines under Master Data &gt; Products to start measuring this.</div>';
+
+        document.getElementById('reports-margin-tbody').innerHTML = rows.map(function(r) {
+          return '<tr>' +
+            '<td class="py-2 px-4 font-semibold">' + escapeHtml(r.order.poNumber || r.order.id) + '</td>' +
+            '<td class="py-2 px-4">' + escapeHtml(r.order.customerName || '') + '</td>' +
+            '<td class="py-2 px-4 text-right">' + formatINR(r.orderValue) + '</td>' +
+            '<td class="py-2 px-4 text-right">' + formatINR(r.bomCost) + '</td>' +
+            '<td class="py-2 px-4 text-right font-bold">' + r.marginPct.toFixed(1) + '%</td>' +
+            '</tr>';
+        }).join('') || '<tr><td colspan="5" class="py-6 px-4 text-center text-slate-400">No Order yet qualifies - see note above.</td></tr>';
+      }
+
+      // ============ Focus Point 13: Deal-Chain Completion Rate ============
+      function renderDealChainReport() {
+        var leads = window.RevOpsStore.getCollection('leads') || [];
+        var quotedRank = window.RevOpsStore.LEAD_PIPELINE_STAGES.indexOf('Quoted');
+        var pastQuoted = leads.filter(function(l) {
+          var rank = window.RevOpsStore.LEAD_PIPELINE_STAGES.indexOf(l.stage || l.status);
+          return rank >= quotedRank;
+        });
+
+        var buckets = { quotation: 0, order: 0, invoice: 0, done: 0 };
+        pastQuoted.forEach(function(l) {
+          var result = window.RevOpsStore.getDealChainNextStep('leads', l.id);
+          if (buckets[result.step] !== undefined) buckets[result.step]++;
+        });
+
+        var total = pastQuoted.length;
+        var completionPct = total > 0 ? ((buckets.done / total) * 100).toFixed(1) : '0.0';
+        document.getElementById('reports-dealchain-summary').innerHTML =
+          '<div class="text-2xl font-black text-slate-900">' + completionPct + '%</div>' +
+          '<div class="text-xs text-slate-500">Deal-Chain Completion Rate, across ' + total + ' Lead(s)/Quotation(s) past the Quoted stage</div>';
+
+        var labels = { quotation: 'Stuck before Quotation', order: 'Quoted, no Order yet', invoice: 'Ordered, no Invoice yet', done: 'Fully closed (Sale Closed)' };
+        document.getElementById('reports-dealchain-tbody').innerHTML = ['quotation', 'order', 'invoice', 'done'].map(function(key) {
+          var pct = total > 0 ? ((buckets[key] / total) * 100).toFixed(1) : '0.0';
+          return '<tr>' +
+            '<td class="py-2 px-4">' + labels[key] + '</td>' +
+            '<td class="py-2 px-4 text-right font-bold">' + buckets[key] + '</td>' +
+            '<td class="py-2 px-4 text-right">' + pct + '%</td>' +
+            '</tr>';
+        }).join('');
       }
 
       function exportToCSV(type) {
