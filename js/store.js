@@ -297,7 +297,7 @@ Object.assign(window.RevOpsStore, {
   },
 
   showSyncWarningBanner: function(msg) {
-    var message = msg || "Saved locally, but couldn't reach the server";
+    var message = msg || "Saved locally, but couldn't reach the server - retrying automatically";
     var banner = document.getElementById('sync-warning-banner');
     if (!banner) {
       banner = document.createElement('div');
@@ -317,6 +317,62 @@ Object.assign(window.RevOpsStore, {
     setTimeout(function() {
       if (banner) banner.classList.add('hidden');
     }, 4000);
+  },
+
+  // Green confirmation shown once a record that previously failed to
+  // sync (see retryFailedSyncs below) actually makes it to Firestore -
+  // reuses the same banner element/slot as showSyncWarningBanner so the
+  // two never stack, just recolored. Deliberately not shown on an
+  // ordinary first-time successful save (that would be noisy); only the
+  // recovery path below triggers it.
+  showSyncRecoveredBanner: function() {
+    var banner = document.getElementById('sync-warning-banner');
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.id = 'sync-warning-banner';
+      document.body.appendChild(banner);
+    }
+    banner.className = 'fixed top-32 left-3 right-3 md:top-16 md:left-auto md:right-4 z-50 p-4 rounded-xl bg-emerald-500/90 border border-emerald-400 text-white text-xs font-bold shadow-2xl flex items-center space-x-2 transition-all duration-300';
+    banner.innerHTML = '<svg class="w-4 h-4 text-white shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span id="sync-warning-banner-text">All caught up - your data has synced</span>';
+    banner.classList.remove('hidden');
+    setTimeout(function() {
+      if (banner) banner.classList.add('hidden');
+    }, 4000);
+  },
+
+  // Finds every record in every collection whose last Firestore write
+  // failed (_syncFailed, set by _setSyncFailedFlag) and retries it,
+  // without anyone needing to notice the warning banner and manually
+  // reopen/re-save that exact record. Scans every key actually present
+  // in localStorage rather than a hardcoded collection list, so a newly
+  // added collection is covered automatically; a non-collection key (not
+  // a JSON array) is just skipped, not an error. Safe to call
+  // repeatedly/concurrently - a record that's already synced has
+  // _syncFailed cleared, so it's simply not picked up on the next pass.
+  retryFailedSyncs: function() {
+    if (!this.isFirebaseAvailable()) return;
+    if (typeof localStorage === 'undefined') return;
+    var self = this;
+    Object.keys(localStorage).forEach(function(colName) {
+      var items;
+      try {
+        items = JSON.parse(localStorage.getItem(colName));
+      } catch (e) {
+        return;
+      }
+      if (!Array.isArray(items)) return;
+      items.forEach(function(item) {
+        if (!item || typeof item !== 'object' || !item._syncFailed) return;
+        var docId = item.id || item.docId;
+        if (!docId) return;
+        window.db.collection(colName).doc(docId).set(item, { merge: true }).then(function() {
+          self._setSyncFailedFlag(colName, docId, false);
+          self.showSyncRecoveredBanner();
+        }).catch(function(err) {
+          console.warn("Retry sync still failing for " + colName + "/" + docId + ":", err);
+        });
+      });
+    });
   },
 
   // Best-effort mirror of every save/delete into the connected Google Sheet
@@ -4308,6 +4364,32 @@ Object.assign(window.RevOpsStore, {
     return opportunities;
   }
 });
+
+// Keep retrying any write that failed to reach Firestore (e.g. the
+// "saved locally" banner - caused by a transient network/browser-
+// extension interruption on that device, not a server-side problem)
+// until it actually succeeds, instead of leaving it stuck until
+// someone happens to reopen that exact record and save it again. Runs
+// periodically, and also right away at the two moments a previously-
+// failed write is most likely to now succeed: the browser regaining a
+// network connection, and the tab becoming visible again (covers a
+// laptop coming back from sleep, or switching back from another tab,
+// without waiting for the next interval tick).
+if (typeof window !== 'undefined') {
+  setInterval(function() {
+    window.RevOpsStore.retryFailedSyncs();
+  }, 30000);
+  window.addEventListener('online', function() {
+    window.RevOpsStore.retryFailedSyncs();
+  });
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', function() {
+      if (document.visibilityState === 'visible') {
+        window.RevOpsStore.retryFailedSyncs();
+      }
+    });
+  }
+}
 
 // Global Helpers
 function getFormattedToday() {
