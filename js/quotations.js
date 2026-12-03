@@ -1477,6 +1477,17 @@ var currentEditingQuoteId = null;
         var companyId = document.getElementById('inp-quote-company').value || window.RevOpsStore.getDefaultCompanyId();
         var ownerEmpId = document.getElementById('inp-quote-owner').value;
 
+        // Site/Plant Name, State/Cluster and Referred By are never edited on
+        // the Quotation form itself - they just carry straight through from
+        // the source Lead (same reasoning as vertical/industry above), so a
+        // revision or edit here never silently drops them even though there
+        // is no visible field for them on this form.
+        var sourceLeadForCarry = leadId ? (window.RevOpsStore.getCollection('leads') || []).find(function(l) { return l.id === leadId; }) : null;
+        var existingQuoteForCarry = quoteId ? getQuotationsList().find(function(q) { return q.id === quoteId; }) : null;
+        var carriedSiteOrPlantName = sourceLeadForCarry ? (sourceLeadForCarry.siteOrPlantName || '') : (existingQuoteForCarry ? existingQuoteForCarry.siteOrPlantName : '');
+        var carriedTargetCluster = sourceLeadForCarry ? (sourceLeadForCarry.targetCluster || '') : (existingQuoteForCarry ? existingQuoteForCarry.targetCluster : '');
+        var carriedReferredBy = sourceLeadForCarry ? (sourceLeadForCarry.referredBy || '') : (existingQuoteForCarry ? existingQuoteForCarry.referredBy : '');
+
         var ownerEmpObj = employees.find(function(emp) { return emp.employeeId === ownerEmpId; });
         var ownerName = ownerEmpObj ? ownerEmpObj.fullName : ownerEmpId;
 
@@ -1552,6 +1563,9 @@ var currentEditingQuoteId = null;
             address: address,
             vertical: vertical,
             industry: industry,
+            siteOrPlantName: carriedSiteOrPlantName,
+            targetCluster: carriedTargetCluster,
+            referredBy: carriedReferredBy,
             employeeId: ownerEmpId,
             employeeName: ownerName,
             createdDate: formatDateFromInput(dateVal),

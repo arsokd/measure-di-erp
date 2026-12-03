@@ -254,6 +254,24 @@
                 <input type="text" id="inp-other-sector" placeholder="Specify sector name..." class="hidden mt-2 w-full px-3 py-1.5 bg-slate-950 border border-slate-750 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500" />
               </div>
             </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">Site / Plant Name</label>
+                <input type="text" id="inp-lead-site" placeholder="e.g. Kalinganagar Plant" class="w-full px-3 py-2 bg-slate-950 border border-slate-750 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500" />
+                <p class="text-[10px] text-slate-500 mt-1">For a client group with more than one location — carries through to the Order.</p>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">State / Target Cluster</label>
+                <input type="text" id="inp-lead-cluster" placeholder="e.g. Vidarbha cluster" class="w-full px-3 py-2 bg-slate-950 border border-slate-750 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500" />
+                <p class="text-[10px] text-slate-500 mt-1">Only for a new-geography push — leave blank for routine leads.</p>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">Referred By / Consultant</label>
+                <input type="text" id="inp-lead-referredby" placeholder="e.g. R. Sharma (independent consultant)" class="w-full px-3 py-2 bg-slate-950 border border-slate-750 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500" />
+                <p class="text-[10px] text-slate-500 mt-1">Only when an industry consultant introduced this opportunity — not a dealer.</p>
+              </div>
+            </div>
           </div>
 
           <!-- Section 2: Vertical, Products & Technical Specification Details -->

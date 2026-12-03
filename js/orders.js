@@ -542,6 +542,7 @@ var currentSplits = [];
             populateOrderIndustryDropdown();
             industrySelect.value = q.industry || '';
           }
+          document.getElementById('inp-ord-site').value = q.siteOrPlantName || '';
           document.getElementById('ord-lead-id').value = q.leadId || '';
           document.getElementById('ord-company-id').value = q.companyId || window.RevOpsStore.getDefaultCompanyId();
 
@@ -693,6 +694,7 @@ var currentSplits = [];
           document.getElementById('inp-ord-podate').value = orderData.poDate || '';
           document.getElementById('inp-ord-vertical').value = normalizeVerticalClassification(orderData.vertical) || 'Projects';
           document.getElementById('inp-ord-industry').value = orderData.industry || '';
+          document.getElementById('inp-ord-site').value = orderData.siteOrPlantName || '';
           document.getElementById('ord-lead-id').value = orderData.leadId || '';
           document.getElementById('ord-company-id').value = orderData.companyId || window.RevOpsStore.getDefaultCompanyId();
           document.getElementById('inp-ord-remarks').value = orderData.remarks || '';
@@ -1019,6 +1021,20 @@ var currentSplits = [];
         var leadId = document.getElementById('ord-lead-id').value;
         var companyId = document.getElementById('ord-company-id').value || (activeSelectedQuote && activeSelectedQuote.companyId) || window.RevOpsStore.getDefaultCompanyId();
 
+        // Site/Plant Name is read straight from its own field, same as
+        // vertical/industry above - it's pre-filled from the Quotation/Lead
+        // when the order modal opens, but the Sales rep can still override
+        // it here for an Order that genuinely needs a different plant.
+        var orderSite = document.getElementById('inp-ord-site').value.trim();
+        // State/Cluster and Referred By have no visible field on this form
+        // (there's nothing here for the Sales rep to usefully change about
+        // them), so they simply carry straight through from the Quotation,
+        // then the Lead directly (a direct Order with no Quotation), then
+        // whatever this Order already had saved (edits).
+        var sourceLeadForOrderCarry = leadId ? (window.RevOpsStore.getCollection('leads') || []).find(function(l) { return l.id === leadId; }) : null;
+        var carriedOrderCluster = (activeSelectedQuote && activeSelectedQuote.targetCluster) || (sourceLeadForOrderCarry ? sourceLeadForOrderCarry.targetCluster : '') || (existingOrder ? existingOrder.targetCluster : '') || '';
+        var carriedOrderReferredBy = (activeSelectedQuote && activeSelectedQuote.referredBy) || (sourceLeadForOrderCarry ? sourceLeadForOrderCarry.referredBy : '') || (existingOrder ? existingOrder.referredBy : '') || '';
+
         var poFileData = document.getElementById('ord-po-file-data').value || (existingOrder ? existingOrder.poFileData : '');
         var poFileName = document.getElementById('ord-po-file-name').value || (existingOrder ? existingOrder.poFileName : '');
 
@@ -1032,6 +1048,9 @@ var currentSplits = [];
           customerName: customerName,
           vertical: vertical,
           industry: industry,
+          siteOrPlantName: orderSite,
+          targetCluster: carriedOrderCluster,
+          referredBy: carriedOrderReferredBy,
           orderValue: val,
           value: val,
           gstPercent: gstPct,

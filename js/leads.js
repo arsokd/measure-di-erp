@@ -1112,6 +1112,9 @@ var currentLeadContacts = [];
 
           document.getElementById('inp-lead-vertical').value = normalizeVerticalClassification(leadData.vertical) || 'Projects';
           document.getElementById('inp-lead-company').value = leadData.companyId || window.RevOpsStore.getDefaultCompanyId();
+          document.getElementById('inp-lead-site').value = leadData.siteOrPlantName || '';
+          document.getElementById('inp-lead-cluster').value = leadData.targetCluster || '';
+          document.getElementById('inp-lead-referredby').value = leadData.referredBy || '';
 
           // Load products
           if (leadData.products && Array.isArray(leadData.products) && leadData.products.length > 0) {
@@ -1327,6 +1330,9 @@ var currentLeadContacts = [];
           industry: sector,
           projectSector: sector,
           vertical: document.getElementById('inp-lead-vertical').value,
+          siteOrPlantName: document.getElementById('inp-lead-site').value.trim(),
+          targetCluster: document.getElementById('inp-lead-cluster').value.trim(),
+          referredBy: document.getElementById('inp-lead-referredby').value.trim(),
           products: validProducts,
           productName: productNamesSummary,
           productSpec: productSpecsSummary,
