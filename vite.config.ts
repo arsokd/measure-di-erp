@@ -125,6 +125,7 @@ export default defineConfig(({ mode }) => {
           changePassword: path.resolve(__dirname, 'change-password.html'),
           supportTickets: path.resolve(__dirname, 'support-tickets.html'),
           demoPlaybook: path.resolve(__dirname, 'demo-playbook.html'),
+          trainingLog: path.resolve(__dirname, 'training-log.html'),
         },
       },
     },
