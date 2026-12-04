@@ -7,6 +7,34 @@ Object.assign(window.RevOpsStore, {
     return typeof window.db !== 'undefined' && window.db !== null && typeof window.db.collection === 'function';
   },
 
+  // Guards a real Firestore write/delete against hanging forever. The
+  // Firestore JS SDK's own promise doesn't necessarily reject just because
+  // the network is unreachable or stuck - it's designed to queue writes
+  // offline until connectivity returns - so a caller awaiting it directly
+  // (saveRecord/deleteRecord below) can be left waiting indefinitely with
+  // no way to ever reach their existing .catch() path. Racing it against a
+  // timeout that rejects loses nothing permanent: the real local
+  // save/delete has already happened by the time this is called, and
+  // retryFailedSyncs() already exists to pick up exactly this situation
+  // (_syncFailed) on its own schedule, so treating a hang the same as any
+  // other write failure - mark it failed, warn, move on - is safe.
+  _FIRESTORE_WRITE_TIMEOUT_MS: 15000,
+  _withFirestoreTimeout: function(promise) {
+    var ms = this._FIRESTORE_WRITE_TIMEOUT_MS;
+    return new Promise(function(resolve, reject) {
+      var timer = setTimeout(function() {
+        reject(new Error('Firestore call timed out after ' + ms + 'ms'));
+      }, ms);
+      promise.then(function(v) {
+        clearTimeout(timer);
+        resolve(v);
+      }, function(err) {
+        clearTimeout(timer);
+        reject(err);
+      });
+    });
+  },
+
   isFirebaseStorageAvailable: function() {
     return typeof window.storage !== 'undefined' && window.storage !== null && typeof window.storage.ref === 'function';
   },
@@ -875,7 +903,7 @@ Object.assign(window.RevOpsStore, {
     if (this.isFirebaseAvailable()) {
       try {
         var self = this;
-        return window.db.collection(colName).doc(sanitized.id).set(sanitized, { merge: true })
+        return this._withFirestoreTimeout(window.db.collection(colName).doc(sanitized.id).set(sanitized, { merge: true }))
           .then(function() {
             self._setSyncFailedFlag(colName, sanitized.id, false);
             return { record: sanitized, synced: true };
@@ -909,7 +937,7 @@ Object.assign(window.RevOpsStore, {
     if (this.isFirebaseAvailable()) {
       try {
         var self = this;
-        return window.db.collection(colName).doc(id).delete()
+        return this._withFirestoreTimeout(window.db.collection(colName).doc(id).delete())
           .then(function() {
             return { id: id, synced: true };
           })
