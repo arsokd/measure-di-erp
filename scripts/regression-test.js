@@ -3326,12 +3326,17 @@ async function testFollowUpSystem(browser) {
   assertTrue(popupPresent, 'The follow-up popup re-appears on a later check even though nothing changed - it is never permanently dismissed, only resolved by actually logging a follow-up', failures);
 
   // Logging the follow-up (via the real modal flow) clears it from the popup.
+  // The rescheduled date must be computed relative to "now" (not a fixed
+  // string) - a hardcoded date eventually becomes today's past, which would
+  // leave this lead still overdue and make popupGone below fail for a
+  // reason that has nothing to do with the behavior under test.
+  const futureFollowUpDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   await page.evaluate(function () {
     window.openLogFollowUpModal('leads', 'lead_popup_due', 'LD-POPUP-1', 'Popup Due Test Co');
   });
   await page.waitForTimeout(150);
   await page.fill('#inp-followup-note', 'Called and confirmed interest, following up again later.');
-  await page.fill('#inp-followup-next-date', '2026-12-01');
+  await page.fill('#inp-followup-next-date', futureFollowUpDate);
   await page.evaluate(function () { document.querySelector('[onclick^="submitLogFollowUp"]').click(); });
   await page.waitForTimeout(200);
   const resolvedResult = await page.evaluate(function () {
@@ -3343,7 +3348,7 @@ async function testFollowUpSystem(browser) {
   });
   assertTrue(resolvedResult.modalGone, 'The Log Follow-up modal closes after a successful save', failures);
   assertTrue(resolvedResult.popupGone, 'The popup clears once the only due item has been resolved', failures);
-  assertEqual(resolvedResult.lead.followUpDate, '2026-12-01', 'The lead\'s follow-up date reflects the newly logged one', failures);
+  assertEqual(resolvedResult.lead.followUpDate, futureFollowUpDate, 'The lead\'s follow-up date reflects the newly logged one', failures);
   assertEqual(resolvedResult.lead.followUpHistory.length, 1, 'The lead now has one follow-up logged', failures);
 
   await page.evaluate(function () {
