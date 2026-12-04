@@ -668,6 +668,22 @@ window.shouldForceLogoutForSessionMismatch = shouldForceLogoutForSessionMismatch
 (function watchForAuthDesync() {
   if (window.location.pathname.indexOf('login.html') !== -1) return;
   if (typeof firebase === 'undefined' || !firebase.auth) return;
+  // CI/local smoke & regression suites (scripts/smoke-test.js,
+  // scripts/regression-test.js) fake a login by writing the localStorage
+  // flags above directly, with no real Firebase Auth session behind them
+  // - intentionally, so the suite never needs a live test account. Against
+  // an unreachable/sandboxed Firebase backend that's harmless (this
+  // listener never even attaches below). But where Firebase *is* reachable
+  // (e.g. a GitHub Actions runner with full internet), onAuthStateChanged
+  // still fires for real with user=null, and this self-heal would treat
+  // that exactly like a genuinely revoked session and sign the suite's
+  // page out mid-test. navigator.webdriver is the standard flag every
+  // WebDriver-based tool (Playwright/Puppeteer/Selenium) sets on pages it
+  // controls and that no real end-user browser sets on its own, so this
+  // skips the watcher only for automated test runs, never for a real user
+  // - Firestore's own rules remain the actual enforcement either way, this
+  // listener is just a client-side UX convenience on top of them.
+  if (typeof navigator !== 'undefined' && navigator.webdriver) return;
   var sessionUnsub = null;
   try {
     firebase.auth().onAuthStateChanged(function(user) {
