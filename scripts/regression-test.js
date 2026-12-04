@@ -79,12 +79,12 @@ async function testSlaDayBasedSeedingAndMigration(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/service-tickets.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/service-tickets.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   // Fresh install: no prior SLA data -> seeds the day-based defaults directly.
   await page.evaluate(function () { localStorage.removeItem('slaResponseTierMaster'); });
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   const fresh = await page.evaluate(function () { return window.RevOpsStore.getCollection('slaResponseTierMaster'); });
 
@@ -107,7 +107,7 @@ async function testSlaDayBasedSeedingAndMigration(browser) {
       { id: 'sla_custom', name: 'CustomTier', slaHours: 72, slaWindow: '72 Hours Custom Admin Edit', description: 'admin customized this one', isActive: true }
     ]);
   });
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   const migrated = await page.evaluate(function () { return window.RevOpsStore.getCollection('slaResponseTierMaster'); });
   const migratedBySlug = {};
@@ -124,7 +124,7 @@ async function testSlaDayBasedSeedingAndMigration(browser) {
   // Reset to the plain default 4 tiers first so an admin-customized tier's
   // (correctly) untouched hour-based label doesn't pollute this check.
   await page.evaluate(function () { localStorage.removeItem('slaResponseTierMaster'); });
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   const dateResult = await page.evaluate(function () {
     populateSeverityDropdown();
@@ -168,7 +168,7 @@ async function testQuotationVerticalAndTicketSubject(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/service-tickets.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/service-tickets.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   const subjectResult = await page.evaluate(function () {
     window.pendingCreatedTicket = {
@@ -199,7 +199,7 @@ async function testServiceLeadCustomerCascade(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/service-leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/service-leads.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await page.evaluate(function () {
     window.RevOpsStore.saveCollection('clientsMaster', [
@@ -268,7 +268,7 @@ async function testAmcQuoteSiteCascade(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/amc-quotes.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/amc-quotes.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await page.evaluate(function () {
     window.RevOpsStore.saveCollection('clientsMaster', [{ id: 'c1', clientName: 'JSW Steel Limited' }]);
@@ -305,7 +305,7 @@ async function testAmcOrderCascadeAndSave(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/amc-orders.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/amc-orders.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await closeAssignedTicketsPopupIfAny(page);
   await page.evaluate(function () {
@@ -342,7 +342,7 @@ async function testAmcOrderCascadeAndSave(browser) {
   assertEqual(autofill.amount, '180000', 'AMC Order: selecting a quote autofills amount', failures);
 
   // ?fromQuote= deep link opens the modal pre-filled.
-  await page.goto(BASE_URL + '/amc-orders.html?fromQuote=AMC-QUO-2026-101', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/amc-orders.html?fromQuote=AMC-QUO-2026-101', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await closeAssignedTicketsPopupIfAny(page);
   const deepLinkResult = await page.evaluate(function () {
@@ -396,7 +396,7 @@ async function testAmcInvoiceCascadeAndGstinLeak(browser) {
   const { page } = await newPage(browser);
   page.on('dialog', async function (d) { await d.accept('29AAACJ1011A1Z2-NEW').catch(function () {}); });
 
-  await page.goto(BASE_URL + '/amc-invoices.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/amc-invoices.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await page.evaluate(function () {
     window.RevOpsStore.saveCollection('amcOrders', [
@@ -456,7 +456,7 @@ async function testClientMasterPhoneField(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/master-data.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/master-data.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await page.evaluate(function () {
     window.canEditMasterData = function () { return true; };
@@ -499,7 +499,7 @@ async function testServiceLeadActionLinks(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/service-leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/service-leads.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await page.evaluate(function () {
     window.RevOpsStore.saveCollection('serviceLeads', [{
@@ -510,7 +510,7 @@ async function testServiceLeadActionLinks(browser) {
       financialYear: '2026-27'
     }]);
   });
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   const links = await page.evaluate(function () {
@@ -524,7 +524,7 @@ async function testServiceLeadActionLinks(browser) {
   assertTrue(!!quoteHref, 'Service Lead row: has a "Generate Quotation" link', failures);
   if (!ticketHref || !quoteHref) { await page.close(); return failures; }
 
-  await page.goto(BASE_URL + '/' + ticketHref, { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/' + ticketHref, { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   const ticketResult = await page.evaluate(function () {
     return {
@@ -537,7 +537,7 @@ async function testServiceLeadActionLinks(browser) {
   assertEqual(ticketResult.customer, 'Caterpillar India Logistics', 'Raise Ticket link: pre-fills customer', failures);
   assertEqual(ticketResult.model, 'Automated Slag Yard Weighing & Tracking (ASW-2000)', 'Raise Ticket link: pre-fills equipment model', failures);
 
-  await page.goto(BASE_URL + '/' + quoteHref, { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/' + quoteHref, { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   const quoteResult = await page.evaluate(function () {
     return {
@@ -561,7 +561,7 @@ async function testInvoiceAmountInWords(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/invoices.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/invoices.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   const result = await page.evaluate(function () {
     var inv = {
@@ -600,7 +600,7 @@ async function testVerticalListConsistency(browser) {
   var expectedOptions = ['Projects', 'Onboard', 'Crane', 'Service and Parts'];
 
   async function checkPageOptions(path, selectId, openModalFn, label) {
-    await page.goto(BASE_URL + '/' + path, { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/' + path, { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
     if (openModalFn) {
       await page.evaluate(openModalFn);
@@ -638,7 +638,7 @@ async function testVerticalListConsistency(browser) {
   // reads the same master list and must offer all 4 - it was previously a
   // static 3-item list that couldn't even filter down to "Service and
   // Parts" leads at all.
-  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   var leadFilterOptions = await page.evaluate(function () {
     var el = document.getElementById('lead-vertical-filter');
@@ -669,7 +669,7 @@ async function testVerticalListConsistency(browser) {
   ];
   for (var i = 0; i < aopBucketSpots.length; i++) {
     var spot = aopBucketSpots[i];
-    await page.goto(BASE_URL + '/' + spot[0], { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/' + spot[0], { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(500);
     var labelText = await page.evaluate(function (args) {
       var el = document.getElementById(args.selectId);
@@ -683,7 +683,7 @@ async function testVerticalListConsistency(browser) {
   // Legacy wording on an existing Equipment Master record ("Service/Parts",
   // pre-switch) should still auto-fill the ticket's Vertical field to the
   // new canonical "Service and Parts" option, not come up blank.
-  await page.goto(BASE_URL + '/service-tickets.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/service-tickets.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   var autofillResult = await page.evaluate(function () {
     window.RevOpsStore.saveCollection('clientsMaster', [{ id: 'c1', clientName: 'Legacy Vertical Test Co' }]);
@@ -703,7 +703,7 @@ async function testVerticalListConsistency(browser) {
 
   // Dashboard's AOP revenue-bucket classifier: Onboard/Crane orders count
   // as "Sales" (equipment sale), not mis-filed under "Service/Parts".
-  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   var bucketResult = await page.evaluate(function () {
     if (typeof classifyVerticalForAopBucket !== 'function') return { error: 'classifyVerticalForAopBucket not defined' };
@@ -738,7 +738,7 @@ async function testLeadIndustryVerticalIsProjectSector(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   await page.evaluate(function () {
@@ -818,7 +818,7 @@ async function testLeadProductPriceEditable(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await page.evaluate(function () { openLeadModal(); });
   await page.waitForTimeout(300);
@@ -885,7 +885,7 @@ async function testMasterDataAdminRoleOnly(browser) {
       localStorage.setItem('userName', creds.userName);
       localStorage.setItem('employeeId', creds.employeeId);
     }, { employeeId: employeeId, userEmail: userEmail, userName: userName, userRole: userRole });
-    await page.goto(BASE_URL + '/master-data.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/master-data.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(500);
     const canEdit = await page.evaluate(function () { return canEditMasterData(); });
     assertEqual(canEdit, expectedCanEdit, label, failures);
@@ -954,7 +954,7 @@ async function testEmailRoutesGmailFirstWithBrevoFallback(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/service-tickets.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/service-tickets.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   const gmailSuccessResult = await page.evaluate(async function () {
@@ -1024,7 +1024,7 @@ async function testSupersededQuoteRevisionsHidden(browser) {
     });
   }
 
-  await page.goto(BASE_URL + '/orders.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/orders.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await seedRevisionChain();
   await page.evaluate(function () { openOrderModal(); });
@@ -1036,7 +1036,7 @@ async function testSupersededQuoteRevisionsHidden(browser) {
   });
   assertEqual(orderOptions, ['QUO-TEST-001-R3'], 'PO booking: only the final (un-superseded) revision is selectable', failures);
 
-  await page.goto(BASE_URL + '/invoices.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/invoices.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await seedRevisionChain();
   const invoiceOptions = await page.evaluate(function () {
@@ -1067,7 +1067,7 @@ async function testMultiCompanySupport(browser) {
   // both companies are offered, and choosing/saving as Aditya produces a
   // Lead Number carrying Aditya's own numberCode - not shared with
   // Measure DI's plain LD-2026-#### format.
-  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   const leadModalState = await page.evaluate(function () {
@@ -1106,7 +1106,7 @@ async function testMultiCompanySupport(browser) {
   // 2. Lead -> Quotation propagation: onLeadSelected copies companyId onto
   // the new quote, and the field locks (can't be silently changed) once a
   // Lead is linked - same treatment as Customer/Contact already get.
-  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   const quoteFromLead = await page.evaluate(function () {
     openQuoteModal(null, { id: 'lead_regr_1', customerName: 'Aditya Multi-Co Test Client', vertical: 'Projects', companyId: 'company_aditya' });
@@ -1125,7 +1125,7 @@ async function testMultiCompanySupport(browser) {
       { id: 'QT-2026-050-R1', quoteNumber: 'QT-2026-050', revision: 1, companyId: 'company_measuredi', customerName: 'Existing MDI Co', status: 'Approved' }
     ]);
   });
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await page.evaluate(function () { openQuoteModal(null, null); });
   await page.waitForTimeout(200);
@@ -1164,7 +1164,7 @@ async function testMultiCompanySupport(browser) {
   // 4. Invoice numbering is scoped per company the same way - Measure DI
   // keeps INV/2026-27/xxx, Aditya gets its own INV/ADI/2026-27/xxx
   // sequence, and the two never collide or share a counter.
-  await page.goto(BASE_URL + '/invoices.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/invoices.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   const invoiceNumbering = await page.evaluate(function () {
     window.RevOpsStore.saveCollection('invoices', [
@@ -1261,7 +1261,7 @@ async function testLeadProductDropdownAndQuickAddProduct(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   await page.evaluate(function () {
@@ -1290,7 +1290,7 @@ async function testLeadProductDropdownAndQuickAddProduct(browser) {
       localStorage.setItem('userName', creds.userName);
       localStorage.setItem('employeeId', creds.employeeId);
     }, { employeeId: employeeId, userRole: userRole, userEmail: 'x@measuredi.com', userName: 'Test User' });
-    await p.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await p.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
     await p.waitForTimeout(600);
     const hidden = await p.evaluate(function () {
       return document.getElementById('btn-lead-new-product').classList.contains('hidden');
@@ -1344,7 +1344,7 @@ async function testQuoteEditReasonMandatory(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   await page.evaluate(function () {
@@ -1431,7 +1431,7 @@ async function testDeleteIsSuperAdminOrAdminOnly(browser) {
       localStorage.setItem('userName', 'Delete Perm Test Staff');
       localStorage.setItem('employeeId', 'E-DELPERM-01');
     });
-    await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
     await page.evaluate(function () {
       window.RevOpsStore.saveCollection('quotations', [
@@ -1490,7 +1490,7 @@ async function testDeleteIsSuperAdminOrAdminOnly(browser) {
       localStorage.setItem('userName', 'Delete Perm Test Staff');
       localStorage.setItem('employeeId', 'E-DELPERM-01');
     });
-    await page.goto(BASE_URL + '/invoices.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/invoices.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
     await page.evaluate(function () {
       document.getElementById('invoice-fy-filter').value = 'All';
@@ -1559,7 +1559,7 @@ async function testLeadAssignment(browser) {
 
   // Owner creates and assigns the lead.
   const { page: ownerPage } = await newPage(browser);
-  await ownerPage.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await ownerPage.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
   await ownerPage.waitForTimeout(600);
   await closeAssignedTicketsPopupIfAny(ownerPage);
 
@@ -1602,7 +1602,7 @@ async function testLeadAssignment(browser) {
       localStorage.setItem('userName', 'Assignee Test Staff');
       localStorage.setItem('employeeId', 'E-ASSIGNEE-01');
     });
-    await browserCtx.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await browserCtx.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
     await browserCtx.waitForTimeout(600);
     await closeAssignedTicketsPopupIfAny(browserCtx);
 
@@ -1665,7 +1665,7 @@ async function testLeadAssignment(browser) {
       localStorage.setItem('userName', 'Unrelated Test Staff');
       localStorage.setItem('employeeId', 'E-UNRELATED-01');
     });
-    await browserCtx2.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await browserCtx2.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
     await browserCtx2.waitForTimeout(600);
     await closeAssignedTicketsPopupIfAny(browserCtx2);
 
@@ -1685,7 +1685,7 @@ async function testLeadAssignment(browser) {
   // Booking an Order from the assigned lead's quotation pre-suggests a 50/50 split.
   {
     const { page } = await newPage(browser);
-    await page.goto(BASE_URL + '/orders.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/orders.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
     await closeAssignedTicketsPopupIfAny(page);
 
@@ -1727,7 +1727,7 @@ async function testSeedGuardDoesNotRefillClearedCollections(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/master-data.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/master-data.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   const guardResult = await page.evaluate(function () {
@@ -1766,7 +1766,7 @@ async function testBulkUploadSyncsToFirestore(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/master-data.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/master-data.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   const result = await page.evaluate(async function () {
@@ -1825,7 +1825,7 @@ async function testBulkCsvParserHandlesQuotedFields(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/master-data.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/master-data.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   const result = await page.evaluate(function () {
@@ -1913,10 +1913,10 @@ async function testPasswordPolicyEnforcement(browser) {
   // Normal login, no flags set -> no redirect.
   {
     const page = await newMockedPage({}, 'ravi@measuredi.com');
-    await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(500);
     await setEmpFlags(page, 'E-001', { mustChangePassword: false, passwordLastUpdated: new Date().toISOString() });
-    await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+    await page.reload({ waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
     assertTrue(page.url().indexOf('dashboard.html') !== -1, 'Password policy: no flags set stays on dashboard, got ' + page.url(), failures);
     await page.close();
@@ -1925,10 +1925,10 @@ async function testPasswordPolicyEnforcement(browser) {
   // mustChangePassword=true -> forced to change-password.html with the admin-set-password reason.
   {
     const page = await newMockedPage({}, 'ravi@measuredi.com');
-    await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(500);
     await setEmpFlags(page, 'E-001', { mustChangePassword: true });
-    await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+    await page.reload({ waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(800);
     assertTrue(page.url().indexOf('change-password.html') !== -1, 'Password policy: mustChangePassword=true forces change-password.html, got ' + page.url(), failures);
     const bannerText = await page.locator('#reason-text').innerText().catch(function () { return ''; });
@@ -1940,11 +1940,11 @@ async function testPasswordPolicyEnforcement(browser) {
   // Password older than 90 days -> forced to change-password.html with the expiry reason.
   {
     const page = await newMockedPage({}, 'ravi@measuredi.com');
-    await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(500);
     var old = new Date(Date.now() - 100 * 24 * 60 * 60 * 1000).toISOString();
     await setEmpFlags(page, 'E-001', { mustChangePassword: false, passwordLastUpdated: old });
-    await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+    await page.reload({ waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(800);
     assertTrue(page.url().indexOf('change-password.html') !== -1, 'Password policy: 90+ day old password forces change-password.html, got ' + page.url(), failures);
     const bannerText = await page.locator('#reason-text').innerText().catch(function () { return ''; });
@@ -1956,10 +1956,10 @@ async function testPasswordPolicyEnforcement(browser) {
   // Developer/maintenance account is exempt from both triggers, even with both flags set.
   {
     const page = await newMockedPage({ userEmail: 'ars.okd@gmail.com', employeeId: 'E-DEV' }, 'ars.okd@gmail.com');
-    await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(500);
     await setEmpFlags(page, 'E-DEV', { mustChangePassword: true, passwordLastUpdated: new Date(Date.now() - 500 * 24 * 60 * 60 * 1000).toISOString() });
-    await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+    await page.reload({ waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(800);
     assertTrue(page.url().indexOf('dashboard.html') !== -1, 'Password policy: developer account ars.okd@gmail.com is exempt, got ' + page.url(), failures);
     await page.close();
@@ -1968,10 +1968,10 @@ async function testPasswordPolicyEnforcement(browser) {
   // Full self-service submit round trip (Netlify function mocked): clears the flag and lands the user on dashboard.
   {
     const page = await newMockedPage({}, 'ravi@measuredi.com');
-    await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(500);
     await setEmpFlags(page, 'E-001', { mustChangePassword: true });
-    await page.goto(BASE_URL + '/change-password.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/change-password.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
     await page.evaluate(function () {
       window.fetch = async function (url) {
@@ -2002,10 +2002,10 @@ async function testPasswordPolicyEnforcement(browser) {
   // Mismatched passwords are rejected inline, no navigation.
   {
     const page = await newMockedPage({}, 'ravi@measuredi.com');
-    await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(500);
     await setEmpFlags(page, 'E-001', { mustChangePassword: true });
-    await page.goto(BASE_URL + '/change-password.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/change-password.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
     await page.fill('#new-password', 'abcdef1');
     await page.fill('#confirm-password', 'abcdef2');
@@ -2021,7 +2021,7 @@ async function testPasswordPolicyEnforcement(browser) {
   // Voluntary "Change Password" link is present in the navbar even with no flags set.
   {
     const page = await newMockedPage({}, 'ravi@measuredi.com');
-    await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(800);
     const count = await page.locator('a[href="change-password.html"]').count();
     assertTrue(count >= 1, 'Password policy: "Change Password" navbar link is present, got count ' + count, failures);
@@ -2056,7 +2056,7 @@ async function testCsvTemplateDropdownLegend(browser) {
     localStorage.setItem('employeeId', 'E-001');
   });
 
-  await page.goto(BASE_URL + '/master-data.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/master-data.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   await page.evaluate(function () {
@@ -2169,7 +2169,7 @@ async function testDataCenterTemplatesAndParser(browser) {
     localStorage.setItem('employeeId', 'E-001');
   });
 
-  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   async function downloadFor(collectionValue) {
@@ -2299,7 +2299,7 @@ async function testLeadPipelineStageModel(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await closeAssignedTicketsPopupIfAny(page);
 
@@ -2431,7 +2431,7 @@ async function testLeadPipelineStageModel(browser) {
   // not-yet-due Postponed, but include a Postponed lead whose deferral
   // date has already passed.
   const { page: dashPage } = await newPage(browser);
-  await dashPage.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await dashPage.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
   await dashPage.waitForTimeout(600);
   const followupsHtml = await dashPage.evaluate(function () {
     var now = Date.now();
@@ -2469,7 +2469,7 @@ async function testLeadAutoSyncFromDocuments(browser) {
   // Quotation send -> Lead "Quoted"
   {
     const { page } = await newPage(browser);
-    await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
     await closeAssignedTicketsPopupIfAny(page);
 
@@ -2500,7 +2500,7 @@ async function testLeadAutoSyncFromDocuments(browser) {
   // Order primary-approval finalize -> Lead "Order Received"
   {
     const { page } = await newPage(browser);
-    await page.goto(BASE_URL + '/orders.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/orders.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
 
     await page.evaluate(function (lead) {
@@ -2528,7 +2528,7 @@ async function testLeadAutoSyncFromDocuments(browser) {
   // Invoice raised (new invoice saved) -> Lead "Won"
   {
     const { page } = await newPage(browser);
-    await page.goto(BASE_URL + '/invoices.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/invoices.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
     await closeAssignedTicketsPopupIfAny(page);
 
@@ -2573,7 +2573,7 @@ async function testLeadAutoSyncFromDocuments(browser) {
 async function testSendQuoteModalReopensWithoutError(browser) {
   const failures = [];
   const { page, pageErrors } = await newPage(browser);
-  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await closeAssignedTicketsPopupIfAny(page);
 
@@ -2637,7 +2637,7 @@ async function testSendQuoteModalReopensWithoutError(browser) {
 async function testSendQuoteModalAttachmentViewButtons(browser) {
   const failures = [];
   const { page } = await newPage(browser);
-  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await closeAssignedTicketsPopupIfAny(page);
 
@@ -2738,7 +2738,7 @@ async function testDwmProductivityAndComplianceFixes(browser) {
   // Part 1: credit percentages match the dropdown's own labels.
   {
     const { page } = await newPage(browser);
-    await page.goto(BASE_URL + '/dwm.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/dwm.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
 
     const result = await page.evaluate(function () {
@@ -2790,7 +2790,7 @@ async function testDwmProductivityAndComplianceFixes(browser) {
       localStorage.setItem('employeeId', 'E-006');
     });
 
-    await page.goto(BASE_URL + '/my-scorecard.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/my-scorecard.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
 
     await page.evaluate(function () {
@@ -2882,7 +2882,7 @@ async function testDwmPunchInOutFlow(browser) {
     };
   });
 
-  await page.goto(BASE_URL + '/dwm.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dwm.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   // Clean slate for this synthetic employee on both collections.
@@ -2892,7 +2892,7 @@ async function testDwmPunchInOutFlow(browser) {
     var dwm = (window.RevOpsStore.getCollection('dwmActivities') || []).filter(function (a) { return a.employeeId !== empId; });
     window.RevOpsStore.saveCollection('dwmActivities', dwm);
   }, testEmpId);
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   // 1. No plan yet -> Punch In button disabled.
@@ -2965,7 +2965,7 @@ async function testDwmPunchInOutFlow(browser) {
   // 6. Attendance page (same browser context -> same localStorage) now only
   // links to DWM and reflects the Completed state - it performs no GPS
   // capture or attendance write of its own any more.
-  await page.goto(BASE_URL + '/attendance.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/attendance.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   const attUi = await page.evaluate(function () {
@@ -3003,7 +3003,7 @@ async function testIosGpsRetryAndInAppBrowserDetection(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   const uaCases = await page.evaluate(function () {
@@ -3104,7 +3104,7 @@ async function testIosGpsRetryAndInAppBrowserDetection(browser) {
 async function testFollowUpSystem(browser) {
   const failures = [];
   const { page } = await newPage(browser);
-  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   // --- Pure logic: leadNeedsFollowUp / quotationNeedsFollowUp ---
@@ -3175,7 +3175,7 @@ async function testFollowUpSystem(browser) {
   // never to anyone else signed in - and that ownership must survive
   // someone else later editing the lead (e.g. a manager correcting a
   // field), not silently reassign to whoever happens to save it next. ---
-  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   const ownershipCheck = await page.evaluate(function (sample) {
     window.RevOpsStore.saveCollection('leads', [
@@ -3217,7 +3217,7 @@ async function testFollowUpSystem(browser) {
 
   // --- Mandatory field: Lead form blocks save without a follow-up date
   // for an open stage, but not for Lost (which needs none) ---
-  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await page.evaluate(function () { openLeadModal(); });
   await page.waitForTimeout(200);
@@ -3246,7 +3246,7 @@ async function testFollowUpSystem(browser) {
   assertEqual(savedWithFollowUpDate.followUpDate, '2030-06-01', 'The saved lead stores the chosen Next Follow-up Date', failures);
 
   // --- Mandatory field: Quotation form ---
-  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await page.evaluate(function () { openQuoteModal(); });
   await page.waitForTimeout(200);
@@ -3271,7 +3271,7 @@ async function testFollowUpSystem(browser) {
   assertEqual(savedQuoteWithFollowUpDate.followUpDate, '2030-06-15', 'The saved quotation stores the chosen Next Follow-up Date', failures);
 
   // --- List column: Leads table shows the follow-up status cell ---
-  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await page.evaluate(function () {
     window.RevOpsStore.saveCollection('leads', [
@@ -3385,7 +3385,7 @@ async function testDwmRegularAndSpecialAssignmentSplit(browser) {
     };
   }, empId);
 
-  await page.goto(BASE_URL + '/dwm.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dwm.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   await page.evaluate(function (empId) {
@@ -3406,7 +3406,7 @@ async function testDwmRegularAndSpecialAssignmentSplit(browser) {
     });
   }, empId);
 
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   // 1. Regular DWM auto-populates from the 2 KRAs with no manual entry,
@@ -3430,7 +3430,7 @@ async function testDwmRegularAndSpecialAssignmentSplit(browser) {
   assertTrue(!afterAutoGen.inBtnDisabled, 'Punch In is available immediately once KRAs exist - no manual plan entry required', failures);
 
   // 2. Reloading again doesn't duplicate the auto-generated rows.
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(500);
   const afterSecondLoad = await page.evaluate(function (empId) {
     var today = getFormattedToday();
@@ -3552,7 +3552,7 @@ async function testKraDwmEmployeeDirectoryAndCsvImport(browser) {
   // Part 1: splitDailyControlIntoPoints - the core parsing primitive.
   {
     const { page } = await newPage(browser);
-    await page.goto(BASE_URL + '/dwm.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/dwm.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(500);
 
     const splits = await page.evaluate(function () {
@@ -3576,7 +3576,7 @@ async function testKraDwmEmployeeDirectoryAndCsvImport(browser) {
   // single-letter spelling variants, without ever guessing on a real tie.
   {
     const { page } = await newPage(browser);
-    await page.goto(BASE_URL + '/kra-targets.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/kra-targets.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(500);
 
     const matchResults = await page.evaluate(function () {
@@ -3628,7 +3628,7 @@ async function testKraDwmEmployeeDirectoryAndCsvImport(browser) {
       localStorage.setItem('employeeId', 'E-001');
     });
 
-    await page.goto(BASE_URL + '/kra-targets.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/kra-targets.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(500);
 
     await page.evaluate(function () {
@@ -3637,7 +3637,7 @@ async function testKraDwmEmployeeDirectoryAndCsvImport(browser) {
       ]);
       window.RevOpsStore.saveCollection('kraTargets', []);
     });
-    await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+    await page.reload({ waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(500);
 
     const csvContent = [
@@ -3697,7 +3697,7 @@ async function testKraDwmEmployeeDirectoryAndCsvImport(browser) {
       localStorage.setItem('employeeId', 'E-001');
     });
 
-    await page.goto(BASE_URL + '/employees.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/employees.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(500);
 
     const empId = 'E-301';
@@ -3707,7 +3707,7 @@ async function testKraDwmEmployeeDirectoryAndCsvImport(browser) {
       window.RevOpsStore.saveCollection('employees', emps);
       window.RevOpsStore.saveCollection('kraTargets', (window.RevOpsStore.getCollection('kraTargets') || []).filter(function (k) { return k.employeeId !== empId; }));
     }, empId);
-    await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+    await page.reload({ waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(500);
 
     const rowIdx = await page.evaluate(function (empId) {
@@ -3761,7 +3761,7 @@ async function testKraDwmEmployeeDirectoryAndCsvImport(browser) {
       localStorage.setItem('userName', 'Directory KRA Test');
       localStorage.setItem('userEmail', 'dirkra@measuredi.com');
     }, empId);
-    await page.goto(BASE_URL + '/dwm.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/dwm.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
 
     const dwmFromDirectory = await page.evaluate(function (empId) {
@@ -3782,7 +3782,7 @@ async function testKraDwmEmployeeDirectoryAndCsvImport(browser) {
       localStorage.setItem('userName', 'EmpDir Admin');
       localStorage.setItem('userEmail', 'empdirkra@measuredi.com');
     });
-    await page.goto(BASE_URL + '/employees.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/employees.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(500);
     const rowIdx2 = await page.evaluate(function (empId) {
       var rows = Array.from(document.querySelectorAll('#employees-tbody tr'));
@@ -3823,7 +3823,7 @@ async function testEmployeeKraTemplateDownloadAndUpload(browser) {
     localStorage.setItem('employeeId', 'E-001');
   });
 
-  await page.goto(BASE_URL + '/employees.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/employees.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(500);
 
   const empId = 'E-KRATMPL-01';
@@ -3855,7 +3855,7 @@ async function testEmployeeKraTemplateDownloadAndUpload(browser) {
     return line;
   }).join('\n');
 
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(500);
 
   const rowIdx = await page.evaluate(function (empId) {
@@ -3916,7 +3916,7 @@ async function testEmployeesSeedGuardAgainstDuplication(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   const withFirebase = await page.evaluate(function () {
@@ -3981,7 +3981,7 @@ async function testCheckAuthNormalizesInvalidRole(browser) {
     localStorage.setItem('employeeId', empId);
   }, empId);
 
-  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(500);
 
   // Now flip both the session and the employee record to the broken state
@@ -3994,7 +3994,7 @@ async function testCheckAuthNormalizesInvalidRole(browser) {
     localStorage.setItem('userRole', 'Engineer');
   }, empId);
 
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(500);
 
   const afterReload = await page.evaluate(function (empId) {
@@ -4037,7 +4037,7 @@ async function testCheckAuthNormalizesInvalidRoleWithNoEmployeeRecordYet(browser
     localStorage.setItem('employeeId', 'E-NOT-CACHED-01');
   });
 
-  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(500);
 
   const result = await page.evaluate(function () {
@@ -4070,10 +4070,10 @@ async function testSessionTokenWriteFailureIsSurfacedOnNextPage(browser) {
   // the flag via a one-time evaluate (not addInitScript, which would
   // re-run and re-set the flag on every subsequent navigation of this
   // same page - exactly the scenario being tested against).
-  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(300);
   await page.evaluate(function () { sessionStorage.setItem('_sessionTokenWriteFailed', '1'); });
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(500);
 
   const result = await page.evaluate(function () {
@@ -4089,7 +4089,7 @@ async function testSessionTokenWriteFailureIsSurfacedOnNextPage(browser) {
   // A second page load (nothing new flagged) must NOT show the banner
   // again - proves this is genuinely one-shot, not just leaving the
   // banner element permanently in the DOM from the first load.
-  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(500);
   const secondLoadBannerVisible = await page.evaluate(function () {
     var banner = document.getElementById('sync-warning-banner');
@@ -4129,7 +4129,7 @@ async function testDwmTickTimePercentAndPlanChanged(browser) {
     };
   }, empId);
 
-  await page.goto(BASE_URL + '/dwm.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dwm.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   await page.evaluate(function (empId) {
@@ -4150,7 +4150,7 @@ async function testDwmTickTimePercentAndPlanChanged(browser) {
     });
   }, empId);
 
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   // 1. Both KRA points are ticked by default, each showing its KPI, and
@@ -4314,7 +4314,7 @@ async function testDwmTickTimePercentAndPlanChanged(browser) {
 
   // 7. Section B: a Partial status with no % entered is rejected (status
   // not saved); entering a valid % saves it and feeds the real score.
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   const beforePartial = await page.evaluate(function (empId) {
@@ -4415,7 +4415,7 @@ async function testDwmResetPlanButton(browser) {
     localStorage.setItem('employeeId', empId);
   }, empId);
 
-  await page.goto(BASE_URL + '/dwm.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dwm.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   await page.evaluate(function (empId) {
@@ -4434,7 +4434,7 @@ async function testDwmResetPlanButton(browser) {
     });
   }, empId);
 
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   // Add an extra activity too, so the reset has something to actually delete.
@@ -4496,7 +4496,7 @@ async function testDashboardHrSnapshot(browser) {
     window.Chart = function () { return { destroy: function () {}, update: function () {}, data: { datasets: [{ data: [] }] } }; };
   });
 
-  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(800);
 
   const result = await page.evaluate(function () {
@@ -4575,7 +4575,7 @@ async function testAttendanceCorrectionWorkflow(browser) {
     localStorage.setItem('employeeId', empId);
   }, empId);
 
-  await page.goto(BASE_URL + '/attendance.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/attendance.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   await page.evaluate(function (ids) {
@@ -4586,7 +4586,7 @@ async function testAttendanceCorrectionWorkflow(browser) {
     window.RevOpsStore.saveCollection('attendance', (window.RevOpsStore.getCollection('attendance') || []).filter(function (a) { return a.employeeId !== ids.empId; }));
   }, { empId: empId, mgrId: mgrId });
 
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   // 1. Today's date is rejected (store-level, independent of the UI's own
@@ -4637,7 +4637,7 @@ async function testAttendanceCorrectionWorkflow(browser) {
     localStorage.setItem('userName', 'Correction Test Manager');
     localStorage.setItem('employeeId', mgrId);
   }, mgrId);
-  await page.goto(BASE_URL + '/my-team.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/my-team.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(700);
 
   const queueVisible = await page.evaluate(function () {
@@ -4694,7 +4694,7 @@ async function testAttendanceCorrectionWorkflow(browser) {
     localStorage.setItem('userName', 'Correction Test Employee');
     localStorage.setItem('employeeId', empId);
   }, empId);
-  await page.goto(BASE_URL + '/attendance.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/attendance.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(500);
   await page.evaluate(function (args) {
     window.RevOpsStore.saveCollection('attendance', (window.RevOpsStore.getCollection('attendance') || []).filter(function (a) { return a.employeeId !== args.empId; }));
@@ -4707,7 +4707,7 @@ async function testAttendanceCorrectionWorkflow(browser) {
     localStorage.setItem('userName', 'Correction Test Manager');
     localStorage.setItem('employeeId', mgrId);
   }, mgrId);
-  await page.goto(BASE_URL + '/my-team.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/my-team.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(700);
   dialogPromptText = 'Needs a valid punch-in reason with proof.';
   await page.click('#pending-corrections-tbody button:has-text("Reject")');
@@ -4756,7 +4756,7 @@ async function testScoreRatificationWorkflow(browser) {
     };
   }, empId);
 
-  await page.goto(BASE_URL + '/dwm.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dwm.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   await page.evaluate(function (ids) {
@@ -4809,7 +4809,7 @@ async function testScoreRatificationWorkflow(browser) {
     localStorage.setItem('userName', 'Score Test Manager');
     localStorage.setItem('employeeId', mgrId);
   }, mgrId);
-  await page.goto(BASE_URL + '/my-team.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/my-team.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(700);
 
   const queueVisible = await page.evaluate(function () {
@@ -4898,7 +4898,7 @@ async function testGoogleSheetSyncHook(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   const saveResult = await page.evaluate(async function () {
@@ -4973,7 +4973,7 @@ async function testServiceTicketLeadsInCustomerDropdown(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/service-tickets.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/service-tickets.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   const result = await page.evaluate(function () {
@@ -5014,7 +5014,7 @@ async function testServiceTicketOldCustomerEntry(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/service-tickets.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/service-tickets.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   const clientsMasterResult = await page.evaluate(function () {
@@ -5091,7 +5091,7 @@ async function testPwaInstallabilityTags(browser) {
 
   for (const p of ['login.html', 'dashboard.html', 'dwm.html']) {
     const { page } = await newPage(browser);
-    await page.goto(BASE_URL + '/' + p, { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/' + p, { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(400);
     const result = await page.evaluate(function () {
       return {
@@ -5142,7 +5142,7 @@ async function testMobileNoHorizontalOverflow(browser) {
   });
 
   for (const p of ['dashboard.html', 'dwm.html', 'attendance.html']) {
-    await page.goto(BASE_URL + '/' + p, { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/' + p, { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(1000);
     const overflow = await page.evaluate(function () {
       return document.documentElement.scrollWidth - document.documentElement.clientWidth;
@@ -5167,7 +5167,7 @@ async function testPruneStaleLocalEmployees(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   const result = await page.evaluate(function () {
@@ -5209,7 +5209,7 @@ async function testPruneStaleLocalRecordsGeneralized(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   const result = await page.evaluate(function () {
@@ -5265,7 +5265,7 @@ async function testPruneStaleLocalRecordsGeneralized(browser) {
 async function testSyncFailureIsFlaggedAndSurfacedNotSilent(browser) {
   const failures = [];
   const { page } = await newPage(browser);
-  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await closeAssignedTicketsPopupIfAny(page);
 
@@ -5328,7 +5328,7 @@ async function testSyncFailureIsFlaggedAndSurfacedNotSilent(browser) {
 async function testTravelPolicyMasterSyncFailureIsFlaggedAndSurfacedNotSilent(browser) {
   const failures = [];
   const { page } = await newPage(browser);
-  await page.goto(BASE_URL + '/expenses.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/expenses.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   const result = await page.evaluate(async function () {
@@ -5379,7 +5379,7 @@ async function testSingleActiveSessionEnforcement(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   const cases = await page.evaluate(function () {
@@ -5430,7 +5430,7 @@ async function testApprovalNotifications(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/approvals.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/approvals.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   // Seed a small, controlled employee master: one Primary Approver, one
@@ -5499,7 +5499,7 @@ async function testApprovalNotifications(browser) {
     localStorage.setItem('isPrimaryApprover', 'true');
     sessionStorage.clear();
   });
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(700);
   const popupShown = await page.evaluate(function () {
     var el = document.getElementById('pending-approvals-global-popup');
@@ -5515,7 +5515,7 @@ async function testApprovalNotifications(browser) {
   });
   assertTrue(dismissedResult, 'Dismissing the popup removes it from the page', failures);
 
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(700);
   const staysHiddenAfterDismiss = await page.evaluate(function () {
     return !document.getElementById('pending-approvals-global-popup');
@@ -5525,7 +5525,7 @@ async function testApprovalNotifications(browser) {
   // A second, unrelated reload with nothing new still must not re-show it -
   // this is the exact client complaint being fixed: the popup used to
   // re-fire on every login for as long as the same item sat unapproved.
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(700);
   const staysHiddenOnThirdLogin = await page.evaluate(function () {
     return !document.getElementById('pending-approvals-global-popup');
@@ -5541,7 +5541,7 @@ async function testApprovalNotifications(browser) {
   await page.evaluate(function () {
     window.RevOpsStore.saveRecord('quotations', { id: 'quo_notify_1', status: 'Rejected' });
   });
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(700);
   const hiddenWhileResolved = await page.evaluate(function () {
     return !document.getElementById('pending-approvals-global-popup');
@@ -5551,7 +5551,7 @@ async function testApprovalNotifications(browser) {
   await page.evaluate(function () {
     window.RevOpsStore.saveRecord('quotations', { id: 'quo_notify_1', status: 'Pending Approval' });
   });
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(700);
   const popupReappearsOnResubmit = await page.evaluate(function () {
     var el = document.getElementById('pending-approvals-global-popup');
@@ -5582,7 +5582,7 @@ async function testApprovalVerticalScoping(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/approvals.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/approvals.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   await page.evaluate(function () {
@@ -5653,7 +5653,7 @@ async function testDealChainAttachments(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   function fakeAttachment(label) {
@@ -5735,7 +5735,7 @@ async function testMandatoryRemarksBoxes(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await page.evaluate(function () { openLeadModal(); });
   await page.waitForTimeout(200);
@@ -5747,7 +5747,7 @@ async function testMandatoryRemarksBoxes(browser) {
   await page.close();
 
   const { page: page2 } = await newPage(browser);
-  await page2.goto(BASE_URL + '/quotations.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page2.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
   await page2.waitForTimeout(600);
   await page2.evaluate(function () { openQuoteModal(); });
   await page2.waitForTimeout(200);
@@ -5759,7 +5759,7 @@ async function testMandatoryRemarksBoxes(browser) {
   await page2.close();
 
   const { page: page3 } = await newPage(browser);
-  await page3.goto(BASE_URL + '/orders.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page3.goto(BASE_URL + '/orders.html', { waitUntil: 'load', timeout: 30000 });
   await page3.waitForTimeout(600);
   await page3.evaluate(function () { openOrderModal(); });
   await page3.waitForTimeout(200);
@@ -5796,7 +5796,7 @@ async function testHsnCodeMaster(browser) {
 
   // Part A: Master Data > HSN Codes tab - add a new code, confirm it saves.
   const { page } = await newPage(browser);
-  await page.goto(BASE_URL + '/master-data.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/master-data.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await page.evaluate(function () {
     window.canEditMasterData = function () { return true; };
@@ -5852,7 +5852,7 @@ async function testHsnCodeMaster(browser) {
 
   // Part C: Lead's "+ New Product" quick-add modal HSN field is a dropdown.
   const { page: page2 } = await newPage(browser);
-  await page2.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page2.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
   await page2.waitForTimeout(600);
   await page2.evaluate(function () { openLeadModal(); });
   await page2.waitForTimeout(200);
@@ -5910,7 +5910,7 @@ async function testQuotationMultiPagePdfContent(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   // Bank dropdown on the quote form itself.
@@ -6002,7 +6002,7 @@ async function testAttachmentStorageMigration(browser) {
 
   for (const c of cases) {
     const { page } = await newPage(browser);
-    await page.goto(BASE_URL + '/' + c.page, { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/' + c.page, { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
     await closeAssignedTicketsPopupIfAny(page);
 
@@ -6075,7 +6075,7 @@ async function testAttachmentStorageMigration(browser) {
 async function testEmailAttachmentSizeLimitAndServerSideRefs(browser) {
   const failures = [];
   const { page } = await newPage(browser);
-  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await closeAssignedTicketsPopupIfAny(page);
 
@@ -6203,7 +6203,7 @@ async function testDeleteLeadsByNumber(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/master-data.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/master-data.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   await page.evaluate(function () {
@@ -6282,7 +6282,7 @@ async function testCommitmentRegister(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/commitments.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/commitments.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   const yesterday = await page.evaluate(function () {
@@ -6353,7 +6353,7 @@ async function testCommitmentRegister(browser) {
       localStorage.setItem('userName', 'Mrs. Krithika');
       localStorage.setItem('employeeId', 'E-006');
     });
-    await staffPage.goto(BASE_URL + '/commitments.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await staffPage.goto(BASE_URL + '/commitments.html', { waitUntil: 'load', timeout: 30000 });
     await staffPage.waitForTimeout(400);
     await staffPage.evaluate(function (dueDate) {
       window.RevOpsStore.saveCollection('commitments', [{
@@ -6401,7 +6401,7 @@ async function testMonthlyPlanVsActual(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/my-scorecard.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/my-scorecard.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   await page.evaluate(function () {
@@ -6473,7 +6473,7 @@ async function testReviewPackPlanCommitmentsUsage(browser) {
   const failures = [];
   const { page } = await newPage(browser);
 
-  await page.goto(BASE_URL + '/reviews.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/reviews.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   await page.evaluate(function () {
@@ -6523,17 +6523,17 @@ async function testReviewPackPlanCommitmentsUsage(browser) {
       localStorage.setItem('userName', 'Last Active Test');
       localStorage.setItem('employeeId', 'E-970');
     });
-    await usagePage.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await usagePage.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
     await usagePage.waitForTimeout(400);
     await usagePage.evaluate(function () {
       window.RevOpsStore.saveCollection('employees', [{ employeeId: 'E-970', fullName: 'Last Active Test', vertical: 'Sales', designation: 'Exec' }]);
     });
-    await usagePage.reload({ waitUntil: 'networkidle' });
+    await usagePage.reload({ waitUntil: 'load' });
     await usagePage.waitForTimeout(400);
     const first = await usagePage.evaluate(function () {
       return window.RevOpsStore.getUserActivity('E-970').lastActiveAt;
     });
-    await usagePage.reload({ waitUntil: 'networkidle' });
+    await usagePage.reload({ waitUntil: 'load' });
     await usagePage.waitForTimeout(400);
     const second = await usagePage.evaluate(function () {
       return window.RevOpsStore.getUserActivity('E-970').lastActiveAt;
@@ -6570,7 +6570,7 @@ async function testIndustryTagThroughQuotationOrderReports(browser) {
   // pickable/savable on a standalone quote.
   {
     const { page } = await newPage(browser);
-    await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
 
     await page.evaluate(function () {
@@ -6614,7 +6614,7 @@ async function testIndustryTagThroughQuotationOrderReports(browser) {
   // when booking, and prefilled back on edit of an existing order.
   {
     const { page } = await newPage(browser);
-    await page.goto(BASE_URL + '/orders.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/orders.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
     await closeAssignedTicketsPopupIfAny(page);
 
@@ -6669,7 +6669,7 @@ async function testIndustryTagThroughQuotationOrderReports(browser) {
   // the revenue totals, personnel breakdown and Tally XML export).
   {
     const { page } = await newPage(browser);
-    await page.goto(BASE_URL + '/reports.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/reports.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
 
     await page.evaluate(function () {
@@ -6719,7 +6719,7 @@ async function testProductivityDashboard(browser) {
   // still-in-progress month forward.
   {
     const { page } = await newPage(browser);
-    await page.goto(BASE_URL + '/productivity-dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/productivity-dashboard.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(400);
 
     const helperResult = await page.evaluate(function () {
@@ -6752,7 +6752,7 @@ async function testProductivityDashboard(browser) {
   // Ratifications count.
   {
     const { page } = await newPage(browser);
-    await page.goto(BASE_URL + '/productivity-dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/productivity-dashboard.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
 
     const pageResult = await page.evaluate(function () {
@@ -6819,7 +6819,7 @@ async function testProductivityDashboard(browser) {
 async function testAopFy2728StructureAndZeroTargetFix(browser) {
   const failures = [];
   const { page } = await newPage(browser);
-  await page.goto(BASE_URL + '/aop-targets.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/aop-targets.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   await page.evaluate(function () {
@@ -6891,7 +6891,7 @@ async function testServiceSparesOpportunityTracker(browser) {
   // covering every rule (and every exclusion) at once.
   {
     const { page } = await newPage(browser);
-    await page.goto(BASE_URL + '/service-spares-opportunity.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/service-spares-opportunity.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
 
     const state = await page.evaluate(function () {
@@ -6984,7 +6984,7 @@ async function testServiceSparesOpportunityTracker(browser) {
 async function testK30RollupReport(browser) {
   const failures = [];
   const { page } = await newPage(browser);
-  await page.goto(BASE_URL + '/k30-rollup.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/k30-rollup.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   const state = await page.evaluate(function () {
@@ -7135,7 +7135,7 @@ async function testPmsBulkUploadTemplates(browser) {
     localStorage.setItem('userName', 'Mr. Murugan V');
     localStorage.setItem('employeeId', 'E-001');
   });
-  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   // Part A: all 5 PMS collections are offered in the Data Center's own
@@ -7243,7 +7243,7 @@ async function testDashboardGraphicalLeaderboardAndPmsSnapshot(browser) {
       this.data = config && config.data;
     };
   });
-  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(800);
 
   const state = await page.evaluate(function () {
@@ -7322,7 +7322,7 @@ async function testQuotationOrderBulkUploadIncludesIndustry(browser) {
     localStorage.setItem('userName', 'Mr. Murugan V');
     localStorage.setItem('employeeId', 'E-001');
   });
-  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
 
   await page.evaluate(function () {
@@ -7400,7 +7400,7 @@ async function testLeadRegistryVisibilityAndSortOrder(browser) {
       localStorage.setItem('userName', 'B Test');
       localStorage.setItem('employeeId', 'E-LEAD-B');
     });
-    await page.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
 
     const state = await page.evaluate(function () {
@@ -7446,7 +7446,7 @@ async function testLeadRegistryVisibilityAndSortOrder(browser) {
       localStorage.setItem('employeeId', 'E-LEAD-A');
       localStorage.setItem('canViewAllLeads', 'true');
     });
-    await page.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
 
     const state = await page.evaluate(function () {
@@ -7492,7 +7492,7 @@ async function testLeadRegistryVisibilityAndSortOrder(browser) {
       localStorage.setItem('userName', 'B Test');
       localStorage.setItem('employeeId', 'E-LEAD-B');
     });
-    await page.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(600);
     const funnelText = await page.evaluate(function () {
       window.RevOpsStore.saveCollection('leads', [
@@ -7513,7 +7513,7 @@ async function testLeadRegistryVisibilityAndSortOrder(browser) {
 
   await (async () => {
     const page = await browser.newPage();
-    await page.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
     await page.evaluate(function () {
       window.RevOpsStore.saveCollection('leads', []);
       window.RevOpsStore.saveCollection('employees', []);
@@ -7543,7 +7543,7 @@ async function testSaleClosedDealChainGating(browser) {
     localStorage.setItem('userName', 'Deal Chain Test');
     localStorage.setItem('employeeId', 'E-DC-1');
   });
-  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'networkidle', timeout: 30000 });
+  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(500);
 
   const state = await page.evaluate(function () {
