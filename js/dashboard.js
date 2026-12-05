@@ -453,7 +453,7 @@
         // Compute Targets for Selected FY
         var fyDefaults = {
           '2024-25': { company: 80000000, sales: 20000000, service: 48000000, projects: 12000000 },
-          '2025-26': { company: 100000000, sales: 25000000, service: 60000000, projects: 15000000 },
+          '2025-26': { company: 150000000, sales: 55000000, service: 15000000, projects: 80000000 },
           '2026-27': { company: 66666667, sales: 16666667, service: 40000000, projects: 10000000 },
           'All':     { company: 246666667, sales: 61666667, service: 148000000, projects: 37000000 }
         };
