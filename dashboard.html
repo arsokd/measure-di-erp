@@ -185,7 +185,16 @@
     </div>
 
     <!-- MAIN DASHBOARD CONTENT -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+    <!-- pt-16 (not py-6's old pt-6) - the sticky control bar above grows
+         taller than its own box implies once all its filter rows are
+         rendered (Period presets + FY/Vertical/Employee + date range +
+         Reset/Apply + the "Active: ..." summary line), so a flat pt-6
+         left the KPI scorecards' own labels tucked ~10-15px under the
+         header's blurred bottom edge - legible numbers, unreadable
+         titles above them. Confirmed via getBoundingClientRect: the
+         header's bottom edge sat ~32px below the KPI grid's top at both
+         a 1280px and a 1907px viewport, so this isn't a per-device fluke. -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-6 space-y-8">
 
       <!-- KPI SCORECARDS WITH TREND COMPARISON -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5" id="kpi-scorecards-grid">
