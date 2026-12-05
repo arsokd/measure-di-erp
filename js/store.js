@@ -2494,7 +2494,12 @@ Object.assign(window.RevOpsStore, {
         // (Contacted/Qualified/.../Won, or Trashed/Lost/Postponed) - the
         // older 8-stage wording this template used before the pipeline
         // rewrite is no longer recognized anywhere in the app.
-        headers: "leadNumber,customerName,leadSource,industry,projectSector,vertical,productName,hsnCode,currency,estimatedValue,expectedValue,targetDate,stage,contactPerson,contactPhone,contactEmail,notes,employeeId,employeeName,createdDate,createdAt",
+        // siteOrPlantName/targetCluster/referredBy (₹100 Cr Roadmap Focus
+        // Points 3/4/7) added right where handleSaveLead itself writes
+        // them - a bulk-imported Lead needs these explicitly, since a CSV
+        // row has no source Lead for the app's own carry-through logic to
+        // copy them from the way a normal Quotation/Order save does.
+        headers: "leadNumber,customerName,leadSource,industry,projectSector,vertical,siteOrPlantName,targetCluster,referredBy,productName,hsnCode,currency,estimatedValue,expectedValue,targetDate,stage,contactPerson,contactPhone,contactEmail,notes,employeeId,employeeName,createdDate,createdAt",
         legendFields: [
           { column: 'leadSource', collectionName: 'leadSourceMaster' },
           { column: 'industry', collectionName: 'projectSectorMaster' },
@@ -2504,8 +2509,8 @@ Object.assign(window.RevOpsStore, {
           { column: 'stage', values: self.LEAD_PIPELINE_STAGES.concat(self.LEAD_EXIT_STAGES) }
         ],
         sampleRows: [
-          "LD-2026-1001,JSW Steel Limited,Existing Client,Projects,Steel,Projects,Dynamic In-Motion Train Weigher (IMW-500),90318000,INR,4500000,4500000,2026-06-30,Quoted,Mr. Raghunath Verma,9840112233,r.verma@jsw.in,Follow-up after site visit,E-002,Mr. Murugan V,15/04/2026,2026-04-15T10:30:00.000Z",
-          "LD-2026-1002,Ambuja Cements,Tender / E-Procurement Portal,Projects,Cement,Projects,Wireless Crane Scale 50T (CS-50W),84238900,INR,2400000,2400000,2026-07-15,Qualified,Ms. Priya Nair,9840556677,priya.nair@ambuja.com,,E-004,Mrs. Subhashini,02/05/2026,2026-05-02T09:00:00.000Z"
+          "LD-2026-1001,JSW Steel Limited,Existing Client,Projects,Steel,Projects,Toranagallu Slag Yard,Karnataka - Bellary Cluster,,Dynamic In-Motion Train Weigher (IMW-500),90318000,INR,4500000,4500000,2026-06-30,Quoted,Mr. Raghunath Verma,9840112233,r.verma@jsw.in,Follow-up after site visit,E-002,Mr. Murugan V,15/04/2026,2026-04-15T10:30:00.000Z",
+          "LD-2026-1002,Ambuja Cements,Tender / E-Procurement Portal,Projects,Cement,Projects,,,Mr. Suresh Iyer (Independent Consultant),Wireless Crane Scale 50T (CS-50W),84238900,INR,2400000,2400000,2026-07-15,Qualified,Ms. Priya Nair,9840556677,priya.nair@ambuja.com,,E-004,Mrs. Subhashini,02/05/2026,2026-05-02T09:00:00.000Z"
         ]
       },
       orders: {
@@ -2514,7 +2519,12 @@ Object.assign(window.RevOpsStore, {
         // Origin list Leads/Quotations already use, so revenue-by-
         // industry reporting stays consistent across the whole deal
         // chain for a bulk-imported order too.
-        headers: "orderId,customerName,companyId,vertical,industry,quotationId,leadId,poNumber,poDate,orderValue,gstPercent,advancePercent",
+        // siteOrPlantName/targetCluster/referredBy (₹100 Cr Roadmap) -
+        // same reasoning as the Leads template above: live Orders carry
+        // these through automatically from their source Quotation/Lead,
+        // but a bulk-imported row has no source record for that
+        // carry-through to run against, so they're explicit columns here.
+        headers: "orderId,customerName,companyId,vertical,industry,siteOrPlantName,targetCluster,referredBy,quotationId,leadId,poNumber,poDate,orderValue,gstPercent,advancePercent",
         legendFields: [
           { column: 'vertical', collectionName: 'verticalClassificationMaster' },
           { column: 'industry', collectionName: 'projectSectorMaster' },
@@ -2522,19 +2532,25 @@ Object.assign(window.RevOpsStore, {
           { column: 'companyId', collectionName: 'companyMaster', valueField: 'id' }
         ],
         sampleRows: [
-          "ORD-2026-99,JSW Steel Limited,company_measuredi,Projects,Steel,,,PO-JSW-99812,02/08/2026,1500000,18,30"
+          "ORD-2026-99,JSW Steel Limited,company_measuredi,Projects,Steel,Toranagallu Slag Yard,Karnataka - Bellary Cluster,,,,PO-JSW-99812,02/08/2026,1500000,18,30"
         ]
       },
       invoices: {
         filename: "measure_di_invoices_template.csv",
-        headers: "invoiceNumber,invoiceType,customerName,customerGstin,vertical,taxableValue,taxAmount,grandTotal,status,dueDate",
+        // invoiceDate added - every time-based report (K-30 Rollup,
+        // trailing-12-month revenue, the ₹100 Cr Roadmap Dashboard) reads
+        // this field, and a bulk-imported row with it left out doesn't
+        // get "today" by default - it gets no date at all, which quietly
+        // drops that invoice out of every date-filtered report instead
+        // of just mis-dating it.
+        headers: "invoiceNumber,invoiceType,customerName,customerGstin,vertical,invoiceDate,taxableValue,taxAmount,grandTotal,status,dueDate",
         legendFields: [
           { column: 'invoiceType', values: ['Tax Invoice', 'Proforma Invoice'] },
           { column: 'vertical', collectionName: 'verticalClassificationMaster' },
           { column: 'status', values: ['Pending Senior Approval', 'Approved', 'Issued', 'Cancelled'] }
         ],
         sampleRows: [
-          "INV/2026-27/088,Tax Invoice,Tata Steel Limited,20AAACT2702H1ZQ,Projects,500000,90000,590000,Approved,30/09/2026"
+          "INV/2026-27/088,Tax Invoice,Tata Steel Limited,20AAACT2702H1ZQ,Projects,31/08/2026,500000,90000,590000,Approved,30/09/2026"
         ]
       },
       quotations: {
@@ -2547,14 +2563,20 @@ Object.assign(window.RevOpsStore, {
         // as any quotation that needs a correction.
         // industry (A-6, 24-Nov K-30 review) - same Project Sector /
         // Origin list Leads/Orders already use.
-        headers: "quoteNumber,leadId,companyId,customerName,contactPerson,email,mobile,address,vertical,industry,employeeId,validityDays,deliveryLeadTime,advancePercent,overallDiscountPercent,termsAndConditions",
+        // siteOrPlantName/targetCluster/referredBy (₹100 Cr Roadmap) -
+        // same reasoning as Leads/Orders above.
+        // createdDate added - same reasoning as Invoices' invoiceDate
+        // above: without it, a bulk-imported Quotation gets no date at
+        // all, not "today", which drops it out of every date-filtered
+        // report silently.
+        headers: "quoteNumber,leadId,companyId,customerName,contactPerson,email,mobile,address,vertical,industry,siteOrPlantName,targetCluster,referredBy,employeeId,createdDate,validityDays,deliveryLeadTime,advancePercent,overallDiscountPercent,termsAndConditions",
         legendFields: [
           { column: 'vertical', collectionName: 'verticalClassificationMaster' },
           { column: 'industry', collectionName: 'projectSectorMaster' },
           { column: 'companyId', collectionName: 'companyMaster', valueField: 'id' }
         ],
         sampleRows: [
-          "QT-2026-004,,company_measuredi,Sundaram Fasteners Ltd,Mr. S. K. Raman,sk.raman@sfl.co.in,9884512345,\"Plot 14, Ambattur Industrial Estate, Chennai\",Projects,Steel,E-002,30,3-4 Weeks from advance PO,50,10,\"1. 50% advance along with Purchase Order. 2. Balance 50% before dispatch.\""
+          "QT-2026-004,,company_measuredi,Sundaram Fasteners Ltd,Mr. S. K. Raman,sk.raman@sfl.co.in,9884512345,\"Plot 14, Ambattur Industrial Estate, Chennai\",Projects,Steel,Ambattur Plant,Tamil Nadu - Chennai Cluster,,E-002,15/08/2026,30,3-4 Weeks from advance PO,50,10,\"1. 50% advance along with Purchase Order. 2. Balance 50% before dispatch.\""
         ]
       },
       dwmActivities: {
@@ -2641,6 +2663,20 @@ Object.assign(window.RevOpsStore, {
           "2027-28,Territory Revenue - North,Sales,Equipment Sales,20000000,E-004,Leaf target,Even split across quarters,Awaiting Director's FY27-28 benchmark"
         ]
       },
+      // Header fields only, same principle as Quotations above - a
+      // session's attendee list is ticked per person in the app itself
+      // (Training Log's own attendance checklist) after a bulk-imported
+      // session lands, rather than flattened into this CSV.
+      trainingLog: {
+        filename: "measure_di_training_log_template.csv",
+        headers: "topic,date,durationHours,category,facilitatorEmployeeId,notes",
+        legendFields: [
+          { column: 'category', values: ['Product / Technical Knowledge', 'Sales Skills', 'ERP / Process Discipline', 'Compliance / Soft Skills'] }
+        ],
+        sampleRows: [
+          "New CS-50W Crane Scale - Field Commissioning Walkthrough,15/05/2026,1.5,Product / Technical Knowledge,E-003,Covered installation checklist and common calibration errors"
+        ]
+      },
       clientEquipmentMaster: {
         filename: "measure_di_client_equipment_template.csv",
         headers: "customerName,equipmentModel,serialNumber,location,vertical,commissioningDate,warrantyTier,expiryDate",
@@ -2663,6 +2699,47 @@ Object.assign(window.RevOpsStore, {
         ],
         sampleRows: [
           "AMC-2027-050,JSW Steel Limited,Toranagallu Slag Yard Ballari Karnataka,Wireless Crane Scale 50T (CS-50W),CS-50T-2026-001,Comprehensive,240000,25% Quarterly Advance,2027-04-01,2028-03-31,2027-28,4 Hours Emergency,E-004,Quarterly (4 Visits/Year)"
+        ]
+      },
+      // AMC Quote/Order/Invoice (Focus Point 2) - grandTotal is included
+      // explicitly, not left for the app to compute, because bulk import
+      // never runs the live save handler's own GST math - an imported row
+      // with grandTotal left blank would show literally nothing in these
+      // pages' own tables, not a wrong-but-visible number.
+      amcQuotations: {
+        filename: "measure_di_amc_quotations_template.csv",
+        // status included explicitly - a bulk-imported historical quote
+        // should show what actually happened to it (Converted to Order,
+        // Rejected, etc.), not silently default to blank, which the
+        // page's own status filter and colored badge both read directly.
+        headers: "customerName,plantSite,contractType,duration,pmFrequency,responseSla,sparesDiscount,amount,grandTotal,equipmentCoverage,terms,status,createdDate",
+        legendFields: [
+          { column: 'contractType', values: ['Comprehensive AMC', 'Non-Comprehensive AMC'] },
+          { column: 'status', values: ['Draft', 'Pending Approval', 'Approved', 'Sent to Client', 'Converted to Order', 'Rejected'] }
+        ],
+        sampleRows: [
+          "JSW Steel Limited,Toranagallu Slag Yard Ballari Karnataka,Comprehensive AMC,1 Year,4 Visits (Quarterly PM),Within 4 Hours (Critical Line),15,240000,283200,Wireless Crane Scale 50T (CS-50W),Standard AMC terms apply,Converted to Order,10/04/2026"
+        ]
+      },
+      amcOrders: {
+        filename: "measure_di_amc_orders_template.csv",
+        headers: "customerPo,customerName,plantSite,contractType,startDate,endDate,billingSchedule,amount,grandTotal,equipmentCoverage,status",
+        legendFields: [
+          { column: 'contractType', values: ['Comprehensive AMC', 'Non-Comprehensive AMC'] },
+          { column: 'status', values: ['Active', 'Booked', 'Expiring Soon', 'Renewed', 'Completed'] }
+        ],
+        sampleRows: [
+          "PO/JSW/2026/8812,JSW Steel Limited,Toranagallu Slag Yard Ballari Karnataka,Comprehensive AMC,2026-04-01,2027-03-31,Quarterly Advance,240000,283200,Wireless Crane Scale 50T (CS-50W),Active"
+        ]
+      },
+      amcInvoices: {
+        filename: "measure_di_amc_invoices_template.csv",
+        headers: "customerName,customerGstin,orderRef,invoiceDate,description,taxableAmount,gstAmount,grandTotal,status",
+        legendFields: [
+          { column: 'status', values: ['Approved', 'Paid'] }
+        ],
+        sampleRows: [
+          "JSW Steel Limited,29AAACJ1011A1Z2,AMC-ORD-2026-001,15/07/2026,Q2 FY26-27 AMC milestone billing,60000,10800,70800,Paid"
         ]
       }
     };
@@ -3172,7 +3249,11 @@ Object.assign(window.RevOpsStore, {
     monthlyPlans: 'monthlyPlans',
     aopTargets: 'aopTargets',
     clientEquipmentMaster: 'clientEquipmentMaster',
-    amcContracts: 'amcContracts'
+    amcContracts: 'amcContracts',
+    trainingLog: 'trainingLog',
+    amcQuotations: 'amcQuotations',
+    amcOrders: 'amcOrders',
+    amcInvoices: 'amcInvoices'
   },
 
   getOrderDate: function(order) {
@@ -3732,14 +3813,21 @@ Object.assign(window.RevOpsStore, {
   // form-save path (which already sends correctly-typed numbers itself).
   CSV_NUMERIC_FIELDS: {
     leads: ['estimatedValue', 'expectedValue'],
-    orders: ['amount'],
+    // Was 'amount' - the Orders template's actual money column is
+    // orderValue (see its headers above), so this never matched anything
+    // and a bulk-imported Order's value sat as an uncoerced string.
+    orders: ['orderValue'],
     invoices: ['taxableValue', 'taxAmount', 'grandTotal'],
     projectsMaster: ['projectValue', 'budgetINR'],
     sparePartsMaster: ['unitPrice', 'gstPercent', 'stockQty', 'minReorderLevel', 'leadTimeDays'],
     clientsMaster: ['creditPeriodDays'],
     monthlyPlans: ['planVisits', 'planEnquiries', 'planQuotations', 'planOrders', 'planValue', 'actualVisits'],
     aopTargets: ['annualTarget'],
-    amcContracts: ['annualValue']
+    amcContracts: ['annualValue'],
+    trainingLog: ['durationHours'],
+    amcQuotations: ['sparesDiscount', 'amount', 'grandTotal'],
+    amcOrders: ['amount', 'grandTotal'],
+    amcInvoices: ['taxableAmount', 'gstAmount', 'grandTotal']
   },
   coerceCsvNumericFields: function(colName, record) {
     var fields = this.CSV_NUMERIC_FIELDS[colName];

@@ -1477,8 +1477,12 @@ function openDataImportExportModal() {
                 <option value="commitments">Commitments (Review Meeting Register)</option>
                 <option value="monthlyPlans">Monthly Plan vs Actual</option>
                 <option value="aopTargets">AOP Targets (Top Sheet Line Items)</option>
+                <option value="trainingLog">Training Log</option>
                 <option value="clientEquipmentMaster">Installed Equipment / Warranty Base</option>
                 <option value="amcContracts">AMC Contracts</option>
+                <option value="amcQuotations">AMC Quotations</option>
+                <option value="amcOrders">AMC Orders</option>
+                <option value="amcInvoices">AMC Invoices</option>
               </optgroup>
             </select>
           </div>
@@ -1529,8 +1533,12 @@ function openDataImportExportModal() {
               <option value="commitments">Commitments (PMS)</option>
               <option value="monthlyPlans">Monthly Plan vs Actual (PMS)</option>
               <option value="aopTargets">AOP Targets (PMS)</option>
+              <option value="trainingLog">Training Log (PMS)</option>
               <option value="clientEquipmentMaster">Installed Equipment / Warranty Base (PMS)</option>
               <option value="amcContracts">AMC Contracts (PMS)</option>
+              <option value="amcQuotations">AMC Quotations (PMS)</option>
+              <option value="amcOrders">AMC Orders (PMS)</option>
+              <option value="amcInvoices">AMC Invoices (PMS)</option>
             </select>
           </div>
 
