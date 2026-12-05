@@ -467,7 +467,7 @@
 
         // Render KPI Scorecards
         renderKpiScorecards(currRev, prevRev, periodCompanyTarget, periodSalesTarget, periodServiceTarget, periodProjectsTarget, periodInfo);
-        renderHrSnapshot(employees);
+        renderHrSnapshot(employees, periodInfo);
 
         // Render Vertical Progress Bars
         renderVerticalProgress(currRev.verticals, periodSalesTarget, periodServiceTarget, periodProjectsTarget, periodInfo);
@@ -773,7 +773,7 @@
       // employee. Uses the same shared RevOpsStore helpers my-scorecard.js
       // uses, so the % shown here always agrees with what an employee
       // sees on their own scorecard.
-      function renderHrSnapshot(employees) {
+      function renderHrSnapshot(employees, periodInfo) {
         var grid = document.getElementById('hr-snapshot-grid');
         if (!grid) return;
 
@@ -781,12 +781,48 @@
         var activeEmpIds = activeEmployees.map(function(e) { return e.employeeId; });
         var attendance = window.RevOpsStore.getCollection('attendance') || [];
         var dwmActivities = window.RevOpsStore.getCollection('dwmActivities') || [];
-        var today = getFormattedToday();
 
-        // Today's Attendance: present (Punched In or Completed today) vs total active.
+        // "As of" reference point for this whole snapshot: real today, if
+        // the selected period is still in progress (its own end is in the
+        // future), or the period's own end date once it's a completed
+        // period - a closed-out FY shows ITS last real day, never an empty
+        // "today" that falls outside that year entirely. Without this, a
+        // fully reviewed past FY always showed 0% here no matter how much
+        // attendance/DWM data it actually has, while revenue achievement
+        // (which IS period-scoped) read high - the two told different
+        // stories about the exact same team.
+        var realToday = new Date();
+        var periodEnd = (periodInfo && periodInfo.current && periodInfo.current.end) ? periodInfo.current.end : realToday;
+        var asOfDate = periodEnd < realToday ? periodEnd : realToday;
+        var isLiveToday = asOfDate.toDateString() === realToday.toDateString();
+
+        function fmtDDMMYYYY(d) {
+          return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+        }
+
+        // Sparse historical data may not have a record on the exact
+        // calendar day, so the "as of" day for the two daily snapshots is
+        // the latest ACTUAL logged date at or before asOfDate, not
+        // necessarily asOfDate itself.
+        function latestLoggedDateStr(records) {
+          var best = null;
+          records.forEach(function(r) {
+            if (!r.date) return;
+            var d = parseDateDDMMYYYY(r.date);
+            if (!d || isNaN(d.getTime()) || d > asOfDate) return;
+            if (!best || d > best) best = d;
+          });
+          return best ? fmtDDMMYYYY(best) : null;
+        }
+
+        var attDayStr = isLiveToday ? getFormattedToday() : (latestLoggedDateStr(attendance) || fmtDDMMYYYY(asOfDate));
+        var dwmDayStr = isLiveToday ? getFormattedToday() : (latestLoggedDateStr(dwmActivities) || fmtDDMMYYYY(asOfDate));
+        var dayLabelSuffix = isLiveToday ? '' : (' (' + attDayStr + ')');
+
+        // Attendance as of that day: present (Punched In or Completed) vs total active.
         var presentTodaySet = {};
         attendance.forEach(function(att) {
-          if (att.date === today && (att.status === 'Punched In' || att.status === 'Completed')) {
+          if (att.date === attDayStr && (att.status === 'Punched In' || att.status === 'Completed')) {
             presentTodaySet[att.employeeId] = true;
           }
         });
@@ -794,15 +830,15 @@
         var presentTodayPct = activeEmpIds.length > 0 ? Math.round((presentTodayCount / activeEmpIds.length) * 100) : 0;
 
         // Monthly Attendance % and Monthly DWM Compliance % - shared,
-        // false-fallback-free helpers (see store.js).
-        var attResult = window.RevOpsStore.computeAttendanceCompliance(activeEmpIds, attendance);
-        var dwmResult = window.RevOpsStore.computeDwmCompliance(activeEmpIds, dwmActivities);
+        // false-fallback-free helpers (see store.js), now computed as of
+        // the selected period's own end instead of always real "today".
+        var attResult = window.RevOpsStore.computeAttendanceCompliance(activeEmpIds, attendance, asOfDate);
+        var dwmResult = window.RevOpsStore.computeDwmCompliance(activeEmpIds, dwmActivities, asOfDate);
 
-        // Today's DWM Accomplishment: of all activities actually ticked
-        // into someone's plan today (across the whole active workforce),
-        // how many have been updated off Pending so far.
+        // DWM Accomplishment as of that day: of all activities actually
+        // ticked into someone's plan that day, how many got updated off Pending.
         var todayTicked = dwmActivities.filter(function(a) {
-          return a.date === today && activeEmpIds.indexOf(a.employeeId) !== -1 && a.isTicked !== false;
+          return a.date === dwmDayStr && activeEmpIds.indexOf(a.employeeId) !== -1 && a.isTicked !== false;
         });
         var todayUpdated = todayTicked.filter(function(a) { return a.accomplishmentStatus && a.accomplishmentStatus !== 'Pending'; }).length;
         var todayDwmPct = todayTicked.length > 0 ? Math.round((todayUpdated / todayTicked.length) * 100) : 0;
@@ -815,7 +851,7 @@
 
         grid.innerHTML = `
           <div class="bg-white p-5 rounded-2xl shadow-xs border-4 border-sky-600">
-            <span class="text-sm font-bold uppercase tracking-wider text-slate-500">Today's Attendance</span>
+            <span class="text-sm font-bold uppercase tracking-wider text-slate-500">${isLiveToday ? "Today's Attendance" : 'Attendance'}${dayLabelSuffix}</span>
             <div class="text-3xl font-black text-slate-900 tracking-tight mt-2">${presentTodayCount} <span class="text-base font-semibold text-slate-400">/ ${activeEmpIds.length}</span></div>
             <div class="mt-3 flex items-center justify-between">
               <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden mr-3">
@@ -838,7 +874,7 @@
           </div>
 
           <div class="bg-white p-5 rounded-2xl shadow-xs border-4 border-purple-600">
-            <span class="text-sm font-bold uppercase tracking-wider text-slate-500">Today's DWM Accomplishment</span>
+            <span class="text-sm font-bold uppercase tracking-wider text-slate-500">${isLiveToday ? "Today's DWM Accomplishment" : 'DWM Accomplishment'}${dayLabelSuffix}</span>
             <div class="text-3xl font-black text-slate-900 tracking-tight mt-2">${todayDwmPct}%</div>
             <div class="text-sm text-slate-500 mt-1">${todayUpdated} / ${todayTicked.length} planned activities updated</div>
           </div>

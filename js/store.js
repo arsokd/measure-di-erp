@@ -2450,7 +2450,18 @@ Object.assign(window.RevOpsStore, {
       },
       employees: {
         filename: "measure_di_employees_master_template.csv",
-        headers: "employeeId,fullName,designation,vertical,reportsTo,reportsToName,email,mobile,role,workArrangement,dateOfJoining,isActive",
+        // primaryAopTarget added (5-Dec demo-data review) - the Executive
+        // Dashboard's Team Leaderboard and every %-achieved figure derive
+        // an employee's annual target from this one field (getEmployeeTarget
+        // in store.js) when no Amount-type KRA Target row exists for them.
+        // Without it, a bulk-imported employee's target is always 0, so
+        // their revenue "% achieved" reads 0% forever no matter how much
+        // they've actually booked - achievement and the money itself
+        // visibly disagreeing on the same dashboard. Leave it blank (not
+        // 0) for a role this metric genuinely doesn't apply to (e.g. a
+        // production/technical role with no revenue KRA) rather than
+        // giving it a real target it was never going to hit.
+        headers: "employeeId,fullName,designation,vertical,reportsTo,reportsToName,email,mobile,role,workArrangement,dateOfJoining,isActive,primaryAopTarget",
         legendFields: [
           { column: 'vertical', collectionName: 'verticalClassificationMaster' },
           // Exact match required, case-sensitive - this is the same value
@@ -2461,11 +2472,11 @@ Object.assign(window.RevOpsStore, {
           { column: 'workArrangement', values: ['Head Office', 'Site / On-Field', 'Hybrid'], strict: false }
         ],
         sampleRows: [
-          "E-006,Senthil Nathan,Senior Field Commissioning Engineer,Projects,E-003,Mrs. Anitha,senthil@measuredi.com,9840667788,staff,Site / On-Field,01/06/2021,true",
-          "E-007,Deepa Radhakrishnan,Inside Sales & Quotations Engineer,Onboard,E-002,Mr. Murugan V,deepa@measuredi.com,9840778899,staff,Head Office,15/07/2021,true",
-          "E-008,Karthik Subramanian,Territory Service Executive,Service and Parts,E-002,Mr. Murugan V,karthik@measuredi.com,9840889900,staff,Hybrid,01/08/2022,true",
-          "E-009,Manoj Kumar,Embedded Hardware & Firmware Engineer,Projects,E-003,Mrs. Anitha,manoj@measuredi.com,9840990011,staff,Head Office,10/01/2023,true",
-          "E-010,Venkatesh Babu,Lead Metrology Specialist,Crane,E-003,Mrs. Anitha,venkatesh@measuredi.com,9840001122,manager,Head Office,01/03/2023,true"
+          "E-006,Senthil Nathan,Senior Field Commissioning Engineer,Projects,E-003,Mrs. Anitha,senthil@measuredi.com,9840667788,staff,Site / On-Field,01/06/2021,true,52440000",
+          "E-007,Deepa Radhakrishnan,Inside Sales & Quotations Engineer,Onboard,E-002,Mr. Murugan V,deepa@measuredi.com,9840778899,staff,Head Office,15/07/2021,true,68180000",
+          "E-008,Karthik Subramanian,Territory Service Executive,Service and Parts,E-002,Mr. Murugan V,karthik@measuredi.com,9840889900,staff,Hybrid,01/08/2022,true,12530000",
+          "E-009,Manoj Kumar,Embedded Hardware & Firmware Engineer,Projects,E-003,Mrs. Anitha,manoj@measuredi.com,9840990011,staff,Head Office,10/01/2023,true,",
+          "E-010,Venkatesh Babu,Lead Metrology Specialist,Crane,E-003,Mrs. Anitha,venkatesh@measuredi.com,9840001122,manager,Head Office,01/03/2023,true,12570000"
         ]
       },
       spareParts: {
@@ -2592,12 +2603,26 @@ Object.assign(window.RevOpsStore, {
       },
       dwmActivities: {
         filename: "measure_di_dwm_activity_log_template.csv",
-        headers: "employeeId,date,activityDescription,category,hoursSpent,linkedKra,linkedAopLine",
+        // accomplishmentStatus added (5-Dec demo-data review) -
+        // computeDwmCompliance (the single source of truth behind the
+        // Dashboard's Monthly DWM Compliance tile, the Productivity
+        // Dashboard, and every DWM-logged-day count) only ever counts a
+        // day as compliant when this field is set and isn't 'Pending'.
+        // A bulk-imported activity has no live Punch-In flow to set it,
+        // so it defaults to blank - which reads identically to "never
+        // logged" everywhere that reads it, no matter how many rows you
+        // import. Leave blank only for a historical row you genuinely
+        // want excluded from compliance counts; otherwise use Done,
+        // Partial or Not Done, same as the live DWM page's own dropdown
+        // (all three count as "logged" - this tracks whether the status
+        // was updated at all, not whether the work succeeded).
+        headers: "employeeId,date,activityDescription,category,hoursSpent,linkedKra,linkedAopLine,accomplishmentStatus",
         legendFields: [
-          { column: 'category', values: ['Standard KRA Activity', 'Full Day Training', 'Full Day Meeting', 'Client Emergency Call', 'Special Assignment'] }
+          { column: 'category', values: ['Standard KRA Activity', 'Full Day Training', 'Full Day Meeting', 'Client Emergency Call', 'Special Assignment'] },
+          { column: 'accomplishmentStatus', values: ['Done', 'Partial', 'Not Done', 'Pending'] }
         ],
         sampleRows: [
-          "E-005,04/10/2026,Site inspection at JSW Steel Slag Yard for load cell calibration,Standard KRA Activity,2.0,Territory Revenue Generation,Sales"
+          "E-005,04/10/2026,Site inspection at JSW Steel Slag Yard for load cell calibration,Standard KRA Activity,2.0,Territory Revenue Generation,Sales,Done"
         ]
       },
       payments: {
@@ -3823,6 +3848,7 @@ Object.assign(window.RevOpsStore, {
   // Number. Used only by the CSV bulk-import path, not the normal
   // form-save path (which already sends correctly-typed numbers itself).
   CSV_NUMERIC_FIELDS: {
+    employees: ['primaryAopTarget'],
     leads: ['estimatedValue', 'expectedValue'],
     // Was 'amount' - the Orders template's actual money column is
     // orderValue (see its headers above), so this never matched anything
