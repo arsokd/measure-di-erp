@@ -814,33 +814,33 @@
         }
 
         grid.innerHTML = `
-          <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Today's Attendance</span>
-            <div class="text-2xl font-black text-slate-900 tracking-tight mt-2">${presentTodayCount} <span class="text-sm font-semibold text-slate-400">/ ${activeEmpIds.length}</span></div>
+          <div class="bg-white p-5 rounded-2xl shadow-xs border-4 border-sky-600">
+            <span class="text-sm font-bold uppercase tracking-wider text-slate-500">Today's Attendance</span>
+            <div class="text-3xl font-black text-slate-900 tracking-tight mt-2">${presentTodayCount} <span class="text-base font-semibold text-slate-400">/ ${activeEmpIds.length}</span></div>
             <div class="mt-3 flex items-center justify-between">
               <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden mr-3">
                 <div class="bg-sky-600 h-2 rounded-full transition-all duration-500" style="width: ${Math.min(100, presentTodayPct)}%"></div>
               </div>
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold ${pctBadgeClass(presentTodayPct, 'bg-emerald-100 text-emerald-800', 'bg-amber-100 text-amber-800')}">${presentTodayPct}%</span>
+              <span class="px-2 py-0.5 rounded text-xs font-bold ${pctBadgeClass(presentTodayPct, 'bg-emerald-100 text-emerald-800', 'bg-amber-100 text-amber-800')}">${presentTodayPct}%</span>
             </div>
           </div>
 
-          <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Monthly Attendance %</span>
-            <div class="text-2xl font-black text-slate-900 tracking-tight mt-2">${attResult.pct}%</div>
-            <div class="text-xs text-slate-500 mt-1">${attResult.avgCompletedDays} / ${attResult.workingDaysElapsed} work days (avg)</div>
+          <div class="bg-white p-5 rounded-2xl shadow-xs border-4 border-indigo-600">
+            <span class="text-sm font-bold uppercase tracking-wider text-slate-500">Monthly Attendance %</span>
+            <div class="text-3xl font-black text-slate-900 tracking-tight mt-2">${attResult.pct}%</div>
+            <div class="text-sm text-slate-500 mt-1">${attResult.avgCompletedDays} / ${attResult.workingDaysElapsed} work days (avg)</div>
           </div>
 
-          <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Monthly DWM Compliance</span>
-            <div class="text-2xl font-black text-slate-900 tracking-tight mt-2">${dwmResult.pct}%</div>
-            <div class="text-xs text-slate-500 mt-1">${dwmResult.dwmDaysCount} / ${dwmResult.elapsedDaysThisMonth} days logged</div>
+          <div class="bg-white p-5 rounded-2xl shadow-xs border-4 border-emerald-600">
+            <span class="text-sm font-bold uppercase tracking-wider text-slate-500">Monthly DWM Compliance</span>
+            <div class="text-3xl font-black text-slate-900 tracking-tight mt-2">${dwmResult.pct}%</div>
+            <div class="text-sm text-slate-500 mt-1">${dwmResult.dwmDaysCount} / ${dwmResult.elapsedDaysThisMonth} days logged</div>
           </div>
 
-          <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Today's DWM Accomplishment</span>
-            <div class="text-2xl font-black text-slate-900 tracking-tight mt-2">${todayDwmPct}%</div>
-            <div class="text-xs text-slate-500 mt-1">${todayUpdated} / ${todayTicked.length} planned activities updated</div>
+          <div class="bg-white p-5 rounded-2xl shadow-xs border-4 border-purple-600">
+            <span class="text-sm font-bold uppercase tracking-wider text-slate-500">Today's DWM Accomplishment</span>
+            <div class="text-3xl font-black text-slate-900 tracking-tight mt-2">${todayDwmPct}%</div>
+            <div class="text-sm text-slate-500 mt-1">${todayUpdated} / ${todayTicked.length} planned activities updated</div>
           </div>
         `;
       }
@@ -856,7 +856,7 @@
 
         var html = `
           <div class="space-y-2">
-            <div class="flex justify-between text-xs font-semibold text-slate-700">
+            <div class="flex justify-between text-sm font-semibold text-slate-700">
               <span class="flex items-center space-x-1.5">
                 <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
                 <span>Equipment Sales Vertical</span>
@@ -869,7 +869,7 @@
           </div>
 
           <div class="space-y-2">
-            <div class="flex justify-between text-xs font-semibold text-slate-700">
+            <div class="flex justify-between text-sm font-semibold text-slate-700">
               <span class="flex items-center space-x-1.5">
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
                 <span>Service & Maintenance AMC Vertical</span>
@@ -882,7 +882,7 @@
           </div>
 
           <div class="space-y-2">
-            <div class="flex justify-between text-xs font-semibold text-slate-700">
+            <div class="flex justify-between text-sm font-semibold text-slate-700">
               <span class="flex items-center space-x-1.5">
                 <span class="w-2.5 h-2.5 rounded-full bg-purple-600"></span>
                 <span>Steel Plant Turnkey Projects Vertical</span>
@@ -921,12 +921,12 @@
           var val = l.estimatedValue || l.expectedValue || l.dealValue || 0;
           var followUpCount = (l.followUpHistory || []).length;
           html += `
-            <div class="p-3 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 transition-colors flex items-center justify-between">
+            <div class="p-3 bg-slate-50 hover:bg-slate-100 rounded-xl border-2 border-slate-300 transition-colors flex items-center justify-between">
               <div>
-                <div class="font-semibold text-xs text-slate-900">${l.customerName}</div>
-                <div class="text-[11px] text-slate-500">${l.vertical || 'Sales'} &bull; Est: ${formatINR(val)} &bull; ${followUpCount} follow-up${followUpCount === 1 ? '' : 's'} so far</div>
+                <div class="font-semibold text-sm text-slate-900">${l.customerName}</div>
+                <div class="text-xs text-slate-500">${l.vertical || 'Sales'} &bull; Est: ${formatINR(val)} &bull; ${followUpCount} follow-up${followUpCount === 1 ? '' : 's'} so far</div>
               </div>
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-100 text-amber-800">${l.status || 'New'}</span>
+              <span class="px-2 py-0.5 rounded text-xs font-bold uppercase bg-amber-100 text-amber-800">${l.status || 'New'}</span>
             </div>
           `;
         });
@@ -986,7 +986,7 @@
         rows.sort(function(a, b) { return b.pct - a.pct; });
 
         if (rows.length === 0) {
-          container.innerHTML = '<div class="py-8 text-center text-slate-400 text-xs">No team members match.</div>';
+          container.innerHTML = '<div class="py-8 text-center text-slate-400 text-sm">No team members match.</div>';
           return;
         }
 
@@ -994,37 +994,40 @@
           var emp = r.emp, pct = r.pct;
           var barClass = "bg-rose-500";
           var pillClass = "bg-rose-100 text-rose-800";
+          var borderClass = "border-rose-500";
           var statusText = "Needs Push";
           if (pct >= 90) {
             barClass = "bg-emerald-500";
             pillClass = "bg-emerald-100 text-emerald-800";
+            borderClass = "border-emerald-500";
             statusText = "On Track";
           } else if (pct >= 70) {
             barClass = "bg-amber-500";
             pillClass = "bg-amber-100 text-amber-800";
+            borderClass = "border-amber-500";
             statusText = "Moderate";
           }
 
           return `
-            <div class="flex items-center gap-3 py-3 px-3 hover:bg-slate-50 rounded-xl transition-colors">
-              <div class="w-5 text-center font-black text-slate-300 text-xs shrink-0">${idx + 1}</div>
-              <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0">
+            <div class="flex items-center gap-3 py-3 px-3 mb-1.5 border-l-4 ${borderClass} bg-slate-50/60 hover:bg-slate-100 rounded-xl transition-colors">
+              <div class="w-5 text-center font-black text-slate-300 text-sm shrink-0">${idx + 1}</div>
+              <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-bold text-sm flex items-center justify-center shrink-0">
                 ${escapeHtml(emp.fullName.charAt(0))}
               </div>
               <div class="w-36 sm:w-44 shrink-0 min-w-0">
-                <div class="font-bold text-slate-900 text-xs truncate">${escapeHtml(emp.fullName)}</div>
-                <div class="text-[10px] text-slate-400 truncate">${escapeHtml(emp.designation)} &bull; ${escapeHtml(emp.vertical)}</div>
+                <div class="font-bold text-slate-900 text-sm truncate">${escapeHtml(emp.fullName)}</div>
+                <div class="text-xs text-slate-400 truncate">${escapeHtml(emp.designation)} &bull; ${escapeHtml(emp.vertical)}</div>
               </div>
               <div class="flex-1 min-w-0">
-                <div class="flex items-center justify-between text-[11px] mb-1 gap-2">
+                <div class="flex items-center justify-between text-xs mb-1 gap-2">
                   <span class="text-slate-500 truncate">${formatINR(r.achieved)} / ${formatINR(r.target)}</span>
-                  <span class="font-black ${pct >= 90 ? 'text-emerald-600' : (pct >= 70 ? 'text-amber-600' : 'text-rose-600')} shrink-0">${pct}%</span>
+                  <span class="font-black text-sm ${pct >= 90 ? 'text-emerald-600' : (pct >= 70 ? 'text-amber-600' : 'text-rose-600')} shrink-0">${pct}%</span>
                 </div>
                 <div class="h-2.5 bg-slate-100 rounded-full overflow-hidden">
                   <div class="${barClass} h-2.5 rounded-full transition-all" style="width:${Math.min(pct, 100)}%"></div>
                 </div>
               </div>
-              <span class="hidden md:inline-block px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${pillClass} shrink-0">${statusText}</span>
+              <span class="hidden md:inline-block px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${pillClass} shrink-0">${statusText}</span>
               <a href="my-scorecard.html?employeeId=${encodeURIComponent(emp.employeeId)}" class="text-indigo-600 hover:text-indigo-800 shrink-0" title="Open Scorecard">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
               </a>
@@ -1221,9 +1224,9 @@
         var legendEl = document.getElementById('vertical-share-legend');
         if (total > 0) {
           legendEl.innerHTML = `
-            <div><span class="font-bold text-blue-600 block">Equipment</span>${Math.round((sales/total)*100)}%</div>
-            <div><span class="font-bold text-emerald-600 block">Service</span>${Math.round((service/total)*100)}%</div>
-            <div><span class="font-bold text-purple-600 block">Projects</span>${Math.round((proj/total)*100)}%</div>
+            <div><span class="font-bold text-blue-600 block">Equipment</span><span class="text-sm font-black text-slate-900">${Math.round((sales/total)*100)}%</span></div>
+            <div><span class="font-bold text-emerald-600 block">Service</span><span class="text-sm font-black text-slate-900">${Math.round((service/total)*100)}%</span></div>
+            <div><span class="font-bold text-purple-600 block">Projects</span><span class="text-sm font-black text-slate-900">${Math.round((proj/total)*100)}%</span></div>
           `;
         } else {
           legendEl.innerHTML = `<div class="col-span-3 text-slate-400">No revenue data</div>`;
@@ -1594,21 +1597,21 @@
 
           statsContainer.className = 'grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-4 border-t border-slate-100 text-left';
           statsContainer.innerHTML = `
-            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 shadow-2xs space-y-0.5">
-              <span class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">Pipeline Value</span>
-              <span class="text-sm font-black text-slate-900 block">${formatINR(totalValSum)}</span>
+            <div class="bg-slate-50 p-3 rounded-xl border-2 border-slate-400 shadow-2xs space-y-0.5">
+              <span class="block text-xs font-extrabold text-slate-500 uppercase tracking-wider">Pipeline Value</span>
+              <span class="text-base font-black text-slate-900 block">${formatINR(totalValSum)}</span>
             </div>
-            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 shadow-2xs space-y-0.5">
-              <span class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">Active Deals</span>
-              <span class="text-sm font-black text-indigo-700 block">${totalDealsSum} Deals</span>
+            <div class="bg-slate-50 p-3 rounded-xl border-2 border-indigo-400 shadow-2xs space-y-0.5">
+              <span class="block text-xs font-extrabold text-slate-500 uppercase tracking-wider">Active Deals</span>
+              <span class="text-base font-black text-indigo-700 block">${totalDealsSum} Deals</span>
             </div>
-            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 shadow-2xs space-y-0.5">
-              <span class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">Average Deal Size</span>
-              <span class="text-sm font-black text-sky-700 block">${formatINR(avgDealVal)}</span>
+            <div class="bg-slate-50 p-3 rounded-xl border-2 border-sky-400 shadow-2xs space-y-0.5">
+              <span class="block text-xs font-extrabold text-slate-500 uppercase tracking-wider">Average Deal Size</span>
+              <span class="text-base font-black text-sky-700 block">${formatINR(avgDealVal)}</span>
             </div>
-            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 shadow-2xs space-y-0.5">
-              <span class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">Average Deal Age</span>
-              <span class="text-sm font-black text-amber-700 block">${avgDealAgeDays} Days</span>
+            <div class="bg-slate-50 p-3 rounded-xl border-2 border-amber-400 shadow-2xs space-y-0.5">
+              <span class="block text-xs font-extrabold text-slate-500 uppercase tracking-wider">Average Deal Age</span>
+              <span class="text-base font-black text-amber-700 block">${avgDealAgeDays} Days</span>
             </div>
           `;
         }
@@ -1848,9 +1851,9 @@
           var stepDrop = prevC > 0 ? (((prevC - curC) / prevC) * 100).toFixed(1) : '0.0';
 
           transitionsHtml += `
-            <div class="bg-slate-50 border border-slate-200 p-2 rounded-xl text-left space-y-1">
-              <span class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-tight truncate">${fromName} &rarr; ${toName}</span>
-              <div class="flex items-center justify-between text-xs font-black">
+            <div class="bg-slate-50 border-2 border-slate-300 p-2 rounded-xl text-left space-y-1">
+              <span class="block text-xs font-extrabold text-slate-500 uppercase tracking-tight truncate">${fromName} &rarr; ${toName}</span>
+              <div class="flex items-center justify-between text-sm font-black">
                 <span class="text-emerald-700">${stepConv}% Conv</span>
                 <span class="text-rose-600">${stepDrop}% Drop</span>
               </div>
@@ -1859,28 +1862,30 @@
         }
         transitionsHtml += `</div>`;
 
-        // 5 KPI Cards for Conversion Funnel
+        // 5 KPI Cards for Conversion Funnel - green/red already carry real
+        // meaning here (Overall Conversion/Win Rate = good news, Loss Rate
+        // = bad news), so their accent colors stay as-is, just bigger.
         var kpiHtml = `
           <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-3 border-t border-slate-100 text-left">
-            <div class="bg-emerald-50/80 p-2.5 rounded-xl border border-emerald-200/80 shadow-2xs space-y-0.5">
-              <span class="block text-[10px] font-extrabold text-emerald-800 uppercase tracking-wider">Overall Conversion</span>
-              <span class="text-sm font-black text-emerald-700 block">${overallConv.toFixed(1)}%</span>
+            <div class="bg-emerald-50/80 p-2.5 rounded-xl border-2 border-emerald-500 shadow-2xs space-y-0.5">
+              <span class="block text-xs font-extrabold text-emerald-800 uppercase tracking-wider">Overall Conversion</span>
+              <span class="text-base font-black text-emerald-700 block">${overallConv.toFixed(1)}%</span>
             </div>
-            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 shadow-2xs space-y-0.5">
-              <span class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">Win Rate</span>
-              <span class="text-sm font-black text-indigo-700 block">${winRate.toFixed(1)}%</span>
+            <div class="bg-slate-50 p-2.5 rounded-xl border-2 border-indigo-400 shadow-2xs space-y-0.5">
+              <span class="block text-xs font-extrabold text-slate-500 uppercase tracking-wider">Win Rate</span>
+              <span class="text-base font-black text-indigo-700 block">${winRate.toFixed(1)}%</span>
             </div>
-            <div class="bg-rose-50/70 p-2.5 rounded-xl border border-rose-200/80 shadow-2xs space-y-0.5">
-              <span class="block text-[10px] font-extrabold text-rose-800 uppercase tracking-wider">Loss Rate</span>
-              <span class="text-sm font-black text-rose-700 block">${lossRate.toFixed(1)}%</span>
+            <div class="bg-rose-50/70 p-2.5 rounded-xl border-2 border-rose-500 shadow-2xs space-y-0.5">
+              <span class="block text-xs font-extrabold text-rose-800 uppercase tracking-wider">Loss Rate</span>
+              <span class="text-base font-black text-rose-700 block">${lossRate.toFixed(1)}%</span>
             </div>
-            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 shadow-2xs space-y-0.5">
-              <span class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">Avg Sales Cycle</span>
-              <span class="text-sm font-black text-purple-700 block">${avgSalesCycle} Days</span>
+            <div class="bg-slate-50 p-2.5 rounded-xl border-2 border-purple-400 shadow-2xs space-y-0.5">
+              <span class="block text-xs font-extrabold text-slate-500 uppercase tracking-wider">Avg Sales Cycle</span>
+              <span class="text-base font-black text-purple-700 block">${avgSalesCycle} Days</span>
             </div>
-            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 shadow-2xs space-y-0.5 col-span-2 sm:col-span-1">
-              <span class="block text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">Forecast Revenue</span>
-              <span class="text-sm font-black text-teal-700 block">${formatINR(forecastRevenue)}</span>
+            <div class="bg-slate-50 p-2.5 rounded-xl border-2 border-teal-400 shadow-2xs space-y-0.5 col-span-2 sm:col-span-1">
+              <span class="block text-xs font-extrabold text-slate-500 uppercase tracking-wider">Forecast Revenue</span>
+              <span class="text-base font-black text-teal-700 block">${formatINR(forecastRevenue)}</span>
             </div>
           </div>
         `;
@@ -2120,17 +2125,17 @@
 
         var html = stream.slice(0, 6).map(function(item) {
           return `
-            <div class="bg-slate-800/70 p-3.5 rounded-xl border border-slate-700/80 hover:border-slate-600 transition-all flex items-start space-x-3">
+            <div class="bg-slate-800/70 p-3.5 rounded-xl border-2 border-slate-500 hover:border-slate-300 transition-all flex items-start space-x-3">
               <div class="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center text-sm shrink-0 border border-slate-700">
                 ${item.icon}
               </div>
               <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between gap-1">
-                  <h4 class="text-xs font-bold text-white truncate">${item.title}</h4>
-                  <span class="text-[9px] uppercase px-1.5 py-0.2 rounded font-extrabold border shrink-0 ${item.badgeClass}">${item.type}</span>
+                  <h4 class="text-sm font-bold text-white truncate">${item.title}</h4>
+                  <span class="text-[10px] uppercase px-1.5 py-0.2 rounded font-extrabold border shrink-0 ${item.badgeClass}">${item.type}</span>
                 </div>
-                <p class="text-[11px] text-slate-300 font-semibold mt-0.5 truncate">${item.empName}</p>
-                <div class="flex items-center justify-between text-[10px] text-slate-400 mt-1">
+                <p class="text-xs text-slate-300 font-semibold mt-0.5 truncate">${item.empName}</p>
+                <div class="flex items-center justify-between text-xs text-slate-400 mt-1">
                   <span class="truncate">${item.subtitle}</span>
                   <span class="shrink-0 font-mono text-slate-400">${item.dateStr}</span>
                 </div>

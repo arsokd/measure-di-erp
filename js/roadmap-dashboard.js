@@ -286,13 +286,21 @@ function _rmFormatValue(value, format) {
   return String(Math.round(value));
 }
 
-function _rmFormatDelta(latest, previous, format) {
+// Returns an HTML span, not plain text - green for a move in the good
+// direction, red for a move the wrong way. Most metrics are "higher is
+// better" (revenue, conversion, counts of good things); a handful are
+// the opposite (days-to-close/outstanding metrics, Overdue Value), so
+// lowerIsBetter flips which sign reads as good news.
+function _rmFormatDelta(latest, previous, format, lowerIsBetter) {
   if (latest === null || previous === null || latest === undefined || previous === undefined) return '';
   var diff = latest - previous;
   if (Math.abs(diff) < 0.5 && format !== 'currency') return '';
   var sign = diff > 0 ? '+' : '';
   var text = format === 'currency' ? (sign + formatINR(Math.round(diff))) : (sign + Math.round(diff) + (format === 'percent' ? 'pp' : ''));
-  return text + ' vs prior period';
+  var isGood = lowerIsBetter ? diff < 0 : diff > 0;
+  var colorClass = isGood ? 'text-emerald-600' : 'text-rose-600';
+  var arrow = diff > 0 ? '▲' : '▼';
+  return '<span class="' + colorClass + ' font-bold">' + arrow + ' ' + escapeHtml(text) + '</span> vs prior period';
 }
 
 // ============ Sparkline (inline SVG, per the dataviz skill's stat-tile
@@ -332,16 +340,17 @@ function _rmStatTile(metricDef, periods, filters) {
   var latest = series[series.length - 1];
   var previous = series.length > 1 ? series[series.length - 2] : null;
 
-  var deltaText = previous ? _rmFormatDelta(latest.value, previous.value, metricDef.format) : '';
+  var lowerIsBetter = !!metricDef.lowerIsBetter || metricDef.format === 'days';
+  var deltaHtml = previous ? _rmFormatDelta(latest.value, previous.value, metricDef.format, lowerIsBetter) : '';
   var spark = _rmSparkline(series);
 
   return '<div class="py-2 border-t border-slate-100 first:border-t-0 first:pt-0">' +
     '<div class="flex items-center justify-between gap-3">' +
     '<div class="min-w-0">' +
-    '<div class="text-[11px] text-slate-500">' + escapeHtml(metricDef.label) + '</div>' +
-    '<div class="text-lg font-black text-slate-900">' + _rmFormatValue(latest.value, metricDef.format) + '</div>' +
-    (deltaText ? '<div class="text-[10px] text-slate-400">' + escapeHtml(deltaText) + '</div>' : '') +
-    (latest.note ? '<div class="text-[10px] text-slate-400 mt-0.5">' + latest.note + '</div>' : '') +
+    '<div class="text-sm text-slate-500">' + escapeHtml(metricDef.label) + '</div>' +
+    '<div class="text-xl font-black text-slate-900">' + _rmFormatValue(latest.value, metricDef.format) + '</div>' +
+    (deltaHtml ? '<div class="text-xs text-slate-400">' + deltaHtml + '</div>' : '') +
+    (latest.note ? '<div class="text-xs text-slate-400 mt-0.5">' + latest.note + '</div>' : '') +
     '</div>' +
     (spark ? '<div class="shrink-0">' + spark + '</div>' : '') +
     '</div></div>';
@@ -367,8 +376,8 @@ function _rmQualitativeHtml(key) {
   var reviewed = rec && rec.reviewed;
   var item = ROADMAP_QUALITATIVE_ITEMS[key];
   return '<div class="flex items-center justify-between gap-2 py-1.5 border-t border-slate-100 first:border-t-0 first:pt-0">' +
-    '<div class="text-xs text-slate-600">' + escapeHtml(item.label) + '</div>' +
-    '<button onclick="toggleRoadmapReviewed(\'' + key + '\')" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold ' +
+    '<div class="text-sm text-slate-600">' + escapeHtml(item.label) + '</div>' +
+    '<button onclick="toggleRoadmapReviewed(\'' + key + '\')" class="shrink-0 px-2.5 py-1 rounded-lg text-xs font-bold ' +
     (reviewed ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500') + '">' +
     (reviewed ? ('Reviewed ' + (rec.lastReviewedDate || '')) : 'Not yet - mark reviewed') +
     '</button></div>';
@@ -391,11 +400,11 @@ function toggleRoadmapReviewed(key) {
 // not trended, since there's no historical per-period record of who
 // filled in which field when) ============
 function _rmCompletenessHtml(label, filled, total) {
-  if (total === 0) return '<div class="text-[11px] text-slate-400 mt-1">No Leads this month to check.</div>';
+  if (total === 0) return '<div class="text-xs text-slate-400 mt-1">No Leads this month to check.</div>';
   var pct = Math.round((filled / total) * 100);
   var barClass = pct >= 80 ? 'bg-emerald-500' : (pct >= 50 ? 'bg-amber-500' : 'bg-rose-500');
   return '<div class="mt-1.5 pt-1.5 border-t border-slate-100">' +
-    '<div class="flex items-center justify-between text-[10px] text-slate-400 mb-0.5">' +
+    '<div class="flex items-center justify-between text-xs text-slate-400 mb-0.5">' +
     '<span>' + escapeHtml(label) + ' entered</span><span>' + filled + ' / ' + total + ' (' + pct + '%)</span></div>' +
     '<div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full ' + barClass + '" style="width:' + pct + '%"></div></div>' +
     '</div>';
@@ -799,7 +808,7 @@ function _rmPointDefs() {
       title: 'Working Capital Readiness',
       metrics: [
         {
-          cadence: 'Weekly', label: 'Overdue Value', format: 'currency',
+          cadence: 'Weekly', label: 'Overdue Value', format: 'currency', lowerIsBetter: true,
           compute: function(period) {
             var overdue = invoices.filter(function(inv) {
               if (!inv.dueDate || inv.status === 'Fully Paid' || inv.status === 'Cancelled') return false;
@@ -965,9 +974,15 @@ function renderRoadmapDashboard() {
     var qualitativeHtml = cadenceQualitative.map(function(key) { return _rmQualitativeHtml(key); }).join('');
     var completenessHtml = showCompleteness ? def.completeness(filters) : '';
 
-    return '<div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200">' +
-      '<div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Focus Point ' + pointNum + '</div>' +
-      '<div class="text-sm font-bold text-slate-900 mb-1">' + escapeHtml(def.title) + '</div>' +
+    // A thick, distinct accent per card (cycled, since the 14 points have
+    // no inherent theme color of their own) instead of a barely-visible
+    // 1px slate-200 hairline - each card reads clearly on its own.
+    var borderPalette = ['border-indigo-600', 'border-blue-600', 'border-emerald-600', 'border-purple-600', 'border-amber-600', 'border-rose-600', 'border-teal-600'];
+    var borderColor = borderPalette[idx % borderPalette.length];
+
+    return '<div class="bg-white p-5 rounded-2xl shadow-xs border-4 ' + borderColor + '">' +
+      '<div class="text-xs font-bold text-slate-400 uppercase tracking-wider">Focus Point ' + pointNum + '</div>' +
+      '<div class="text-base font-bold text-slate-900 mb-1">' + escapeHtml(def.title) + '</div>' +
       metricsHtml +
       (qualitativeHtml ? '<div class="mt-1">' + qualitativeHtml + '</div>' : '') +
       completenessHtml +
