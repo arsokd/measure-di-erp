@@ -39,10 +39,14 @@
       <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-6 rounded-2xl shadow-xs border border-slate-200">
         <div>
           <h1 class="text-2xl font-bold text-slate-900 tracking-tight">₹100 Cr Roadmap — 14-Point Review Dashboard</h1>
-          <p class="text-sm text-slate-500 mt-1">All 14 Focus Points, each showing its real metric(s) and whether the team is entering the data behind them. Nothing on this page is invented — every number here is computed fresh from live records.</p>
+          <p class="text-sm text-slate-500 mt-1">All 14 Focus Points, each showing its real metric(s), a trend, and whether the team is entering the data behind them. Nothing on this page is invented — every number here is computed fresh from live records.</p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-col items-start md:items-end gap-2">
+          <div id="roadmap-cadence-toggle" class="flex flex-wrap items-center gap-1.5">
+            <!-- Populated dynamically: Weekly / Monthly / Quarterly / Half-Yearly -->
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
           <select id="roadmap-month-select" onchange="renderRoadmapDashboard()" class="px-3.5 py-2 bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold text-xs rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
             <!-- Populated dynamically: current month + last 11 months -->
           </select>
@@ -52,6 +56,7 @@
           <select id="roadmap-vertical-select" onchange="renderRoadmapDashboard()" class="px-3.5 py-2 bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold text-xs rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
             <!-- Populated dynamically: All + every Vertical in use -->
           </select>
+          </div>
         </div>
       </div>
 
