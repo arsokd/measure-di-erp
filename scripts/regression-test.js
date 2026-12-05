@@ -4908,11 +4908,24 @@ async function testGoogleSheetSyncHook(browser) {
 
   const saveResult = await page.evaluate(async function () {
     var calls = [];
-    window.fetch = async function (url, opts) {
-      calls.push({ url: url, body: opts && opts.body ? JSON.parse(opts.body) : null });
-      // Simulate the sync endpoint itself failing outright - the real
-      // save must still succeed regardless.
-      return Promise.reject(new Error('simulated network failure'));
+    // Scoped to just the Sheet-sync endpoint, not a blanket override -
+    // window.fetch is also how the dashboard's own Firestore connection
+    // talks to the network in this browser. A blanket override here was
+    // intercepting (and failing) Firestore's own calls too, which is
+    // exactly the kind of real-write hang this test exists to simulate
+    // for the Sheet-sync side only, not something it meant to inflict on
+    // Firestore itself - inflating "calls" with whatever Firestore's own
+    // retries made in the meantime and risking the save/timeout path
+    // this test isn't about.
+    var realFetch = window.fetch.bind(window);
+    window.fetch = function (url, opts) {
+      if (typeof url === 'string' && url.indexOf('/api/sheet-sync') !== -1) {
+        calls.push({ url: url, body: opts && opts.body ? JSON.parse(opts.body) : null });
+        // Simulate the sync endpoint itself failing outright - the real
+        // save must still succeed regardless.
+        return Promise.reject(new Error('simulated network failure'));
+      }
+      return realFetch(url, opts);
     };
     var bigBlob = new Array(2000).join('x'); // 1999 chars, over the 1500 cap
     var result = await window.RevOpsStore.saveRecord('sheetSyncTestCollection', {
@@ -4949,9 +4962,15 @@ async function testGoogleSheetSyncHook(browser) {
 
   const updateAndDeleteResult = await page.evaluate(async function () {
     var calls = [];
-    window.fetch = async function (url, opts) {
-      calls.push({ url: url, body: opts && opts.body ? JSON.parse(opts.body) : null });
-      return { ok: true, json: async function () { return { ok: true }; } };
+    // Same scoping as the create case above - only stub the Sheet-sync
+    // endpoint, let every other fetch (notably Firestore's own) through.
+    var realFetch = window.fetch.bind(window);
+    window.fetch = function (url, opts) {
+      if (typeof url === 'string' && url.indexOf('/api/sheet-sync') !== -1) {
+        calls.push({ url: url, body: opts && opts.body ? JSON.parse(opts.body) : null });
+        return Promise.resolve({ ok: true, json: function () { return Promise.resolve({ ok: true }); } });
+      }
+      return realFetch(url, opts);
     };
     await window.RevOpsStore.saveRecord('sheetSyncTestCollection', { id: 'sync_test_1', name: 'Sync Test Record Updated' });
     window.RevOpsStore.deleteRecord('sheetSyncTestCollection', 'sync_test_1');
@@ -6599,7 +6618,20 @@ async function testIndustryTagThroughQuotationOrderReports(browser) {
     assertEqual(dropdownAndCarry.carried, 'Steel', 'Quotation Industry: carried forward from the linked Lead\'s own industry tag', failures);
 
     await page.evaluate(function () { openQuoteModal(); });
-    await page.waitForTimeout(200);
+    // openQuoteModal() rebuilds the Sales Owner dropdown from the
+    // 'employees' collection, which (once connected to Firebase - see
+    // skipDemoReseed in seed-data.js) comes only from Firestore's own
+    // realtime listener, not an instant local demo seed. A fixed short
+    // wait here races that listener's first snapshot - if it hasn't
+    // arrived yet, the dropdown is still empty, "Sales Owner" (a
+    // required field) silently fails validation on submit (the alert
+    // is swallowed by this test harness's own dialog auto-dismiss), and
+    // the quote is never actually saved. Wait for the dropdown to
+    // actually have a value instead of guessing a fixed delay.
+    await page.waitForFunction(function () {
+      var el = document.getElementById('inp-quote-owner');
+      return !!(el && el.value);
+    }, { timeout: 10000 });
     await page.selectOption('#inp-quote-industry', 'Cement');
     await page.fill('#inp-quote-customer', 'Industry Manual Pick Quote Co');
     await page.fill('#inp-quote-contact', 'Test Contact');
