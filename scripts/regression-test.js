@@ -4908,11 +4908,24 @@ async function testGoogleSheetSyncHook(browser) {
 
   const saveResult = await page.evaluate(async function () {
     var calls = [];
-    window.fetch = async function (url, opts) {
-      calls.push({ url: url, body: opts && opts.body ? JSON.parse(opts.body) : null });
-      // Simulate the sync endpoint itself failing outright - the real
-      // save must still succeed regardless.
-      return Promise.reject(new Error('simulated network failure'));
+    // Scoped to just the Sheet-sync endpoint, not a blanket override -
+    // window.fetch is also how the dashboard's own Firestore connection
+    // talks to the network in this browser. A blanket override here was
+    // intercepting (and failing) Firestore's own calls too, which is
+    // exactly the kind of real-write hang this test exists to simulate
+    // for the Sheet-sync side only, not something it meant to inflict on
+    // Firestore itself - inflating "calls" with whatever Firestore's own
+    // retries made in the meantime and risking the save/timeout path
+    // this test isn't about.
+    var realFetch = window.fetch.bind(window);
+    window.fetch = function (url, opts) {
+      if (typeof url === 'string' && url.indexOf('/api/sheet-sync') !== -1) {
+        calls.push({ url: url, body: opts && opts.body ? JSON.parse(opts.body) : null });
+        // Simulate the sync endpoint itself failing outright - the real
+        // save must still succeed regardless.
+        return Promise.reject(new Error('simulated network failure'));
+      }
+      return realFetch(url, opts);
     };
     var bigBlob = new Array(2000).join('x'); // 1999 chars, over the 1500 cap
     var result = await window.RevOpsStore.saveRecord('sheetSyncTestCollection', {
@@ -4949,9 +4962,15 @@ async function testGoogleSheetSyncHook(browser) {
 
   const updateAndDeleteResult = await page.evaluate(async function () {
     var calls = [];
-    window.fetch = async function (url, opts) {
-      calls.push({ url: url, body: opts && opts.body ? JSON.parse(opts.body) : null });
-      return { ok: true, json: async function () { return { ok: true }; } };
+    // Same scoping as the create case above - only stub the Sheet-sync
+    // endpoint, let every other fetch (notably Firestore's own) through.
+    var realFetch = window.fetch.bind(window);
+    window.fetch = function (url, opts) {
+      if (typeof url === 'string' && url.indexOf('/api/sheet-sync') !== -1) {
+        calls.push({ url: url, body: opts && opts.body ? JSON.parse(opts.body) : null });
+        return Promise.resolve({ ok: true, json: function () { return Promise.resolve({ ok: true }); } });
+      }
+      return realFetch(url, opts);
     };
     await window.RevOpsStore.saveRecord('sheetSyncTestCollection', { id: 'sync_test_1', name: 'Sync Test Record Updated' });
     window.RevOpsStore.deleteRecord('sheetSyncTestCollection', 'sync_test_1');
@@ -6583,6 +6602,21 @@ async function testIndustryTagThroughQuotationOrderReports(browser) {
         { id: 'psect_steel_a6', name: 'Steel', isActive: true },
         { id: 'psect_cement_a6', name: 'Cement', isActive: true }
       ]);
+      // openQuoteModal() rebuilds the Sales Owner dropdown (a required
+      // field) from the 'employees' collection, which - once connected to
+      // Firebase - only arrives via Firestore's own realtime listener, not
+      // an instant local seed (see skipDemoReseed in seed-data.js). Racing
+      // that listener's first snapshot made this test genuinely flaky in
+      // real CI (observed taking longer than even a generous 30s wait).
+      // Every other test in this suite sidesteps exactly this by seeding
+      // its own known fixtures via saveCollection instead of depending on
+      // live sync timing - do the same here: guarantee a matching
+      // employee record exists up front, independent of whenever (or
+      // whether) Firestore's own snapshot for 'employees' shows up.
+      var myEmpId = localStorage.getItem('employeeId') || 'E-001';
+      var employees = (window.RevOpsStore.getCollection('employees') || []).filter(function (e) { return e.employeeId !== myEmpId; });
+      employees.push({ id: 'emp_a6_test_owner', employeeId: myEmpId, fullName: 'Regression Test Owner' });
+      window.RevOpsStore.saveCollection('employees', employees);
     });
 
     const dropdownAndCarry = await page.evaluate(function () {
