@@ -107,6 +107,20 @@ function setRoadmapCadence(cadence) {
   renderRoadmapDashboard();
 }
 
+// Puts cadence, month, employee and vertical all back to their defaults
+// (Monthly, current month, All Employees, All Verticals) in one click,
+// instead of having to undo each selection one at a time.
+function resetRoadmapFilters() {
+  setRoadmapCadence('Monthly');
+  var monthSelect = document.getElementById('roadmap-month-select');
+  if (monthSelect) monthSelect.value = _rmCurrentYearMonth();
+  var empSelect = document.getElementById('roadmap-employee-select');
+  if (empSelect) empSelect.value = '';
+  var vertSelect = document.getElementById('roadmap-vertical-select');
+  if (vertSelect) vertSelect.value = '';
+  renderRoadmapDashboard();
+}
+
 function _rmGetFilters() {
   var monthSelect = document.getElementById('roadmap-month-select');
   var empSelect = document.getElementById('roadmap-employee-select');
