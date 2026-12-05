@@ -6602,6 +6602,21 @@ async function testIndustryTagThroughQuotationOrderReports(browser) {
         { id: 'psect_steel_a6', name: 'Steel', isActive: true },
         { id: 'psect_cement_a6', name: 'Cement', isActive: true }
       ]);
+      // openQuoteModal() rebuilds the Sales Owner dropdown (a required
+      // field) from the 'employees' collection, which - once connected to
+      // Firebase - only arrives via Firestore's own realtime listener, not
+      // an instant local seed (see skipDemoReseed in seed-data.js). Racing
+      // that listener's first snapshot made this test genuinely flaky in
+      // real CI (observed taking longer than even a generous 30s wait).
+      // Every other test in this suite sidesteps exactly this by seeding
+      // its own known fixtures via saveCollection instead of depending on
+      // live sync timing - do the same here: guarantee a matching
+      // employee record exists up front, independent of whenever (or
+      // whether) Firestore's own snapshot for 'employees' shows up.
+      var myEmpId = localStorage.getItem('employeeId') || 'E-001';
+      var employees = (window.RevOpsStore.getCollection('employees') || []).filter(function (e) { return e.employeeId !== myEmpId; });
+      employees.push({ id: 'emp_a6_test_owner', employeeId: myEmpId, fullName: 'Regression Test Owner' });
+      window.RevOpsStore.saveCollection('employees', employees);
     });
 
     const dropdownAndCarry = await page.evaluate(function () {
@@ -6618,20 +6633,7 @@ async function testIndustryTagThroughQuotationOrderReports(browser) {
     assertEqual(dropdownAndCarry.carried, 'Steel', 'Quotation Industry: carried forward from the linked Lead\'s own industry tag', failures);
 
     await page.evaluate(function () { openQuoteModal(); });
-    // openQuoteModal() rebuilds the Sales Owner dropdown from the
-    // 'employees' collection, which (once connected to Firebase - see
-    // skipDemoReseed in seed-data.js) comes only from Firestore's own
-    // realtime listener, not an instant local demo seed. A fixed short
-    // wait here races that listener's first snapshot - if it hasn't
-    // arrived yet, the dropdown is still empty, "Sales Owner" (a
-    // required field) silently fails validation on submit (the alert
-    // is swallowed by this test harness's own dialog auto-dismiss), and
-    // the quote is never actually saved. Wait for the dropdown to
-    // actually have a value instead of guessing a fixed delay.
-    await page.waitForFunction(function () {
-      var el = document.getElementById('inp-quote-owner');
-      return !!(el && el.value);
-    }, { timeout: 10000 });
+    await page.waitForTimeout(200);
     await page.selectOption('#inp-quote-industry', 'Cement');
     await page.fill('#inp-quote-customer', 'Industry Manual Pick Quote Co');
     await page.fill('#inp-quote-contact', 'Test Contact');
