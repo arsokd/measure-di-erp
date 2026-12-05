@@ -181,6 +181,7 @@ service cloud.firestore {
     match /kraTargets/{docId}          { allow read: if signedIn(); allow write: if isLeadershipOrAdmin(); }
     match /aopTargets/{docId}          { allow read: if signedIn(); allow write: if isLeadershipOrAdmin(); }
     match /growthPaceSettings/{docId}  { allow read: if signedIn(); allow write: if isLeadershipOrAdmin(); }
+    match /roadmapReviewChecklist/{docId} { allow read: if signedIn(); allow write: if isLeadershipOrAdmin(); }
     match /budgets/{docId}             { allow read: if signedIn(); allow write: if isLeadershipOrAdmin(); }
     match /trainingLog/{docId}         { allow read: if signedIn(); allow write: if signedIn() && myRole() in ['super_admin', 'admin', 'manager']; }
     match /travelPolicyMaster/{docId}  { allow read: if signedIn(); allow write: if isLeadershipOrAdmin(); }

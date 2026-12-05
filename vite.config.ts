@@ -126,6 +126,7 @@ export default defineConfig(({ mode }) => {
           supportTickets: path.resolve(__dirname, 'support-tickets.html'),
           demoPlaybook: path.resolve(__dirname, 'demo-playbook.html'),
           trainingLog: path.resolve(__dirname, 'training-log.html'),
+          roadmapDashboard: path.resolve(__dirname, 'roadmap-dashboard.html'),
         },
       },
     },
