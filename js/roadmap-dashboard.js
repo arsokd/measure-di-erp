@@ -354,10 +354,30 @@ function _rmStatTile(metricDef, periods, filters) {
   var deltaHtml = previous ? _rmFormatDelta(latest.value, previous.value, metricDef.format, lowerIsBetter) : '';
   var spark = _rmSparkline(series);
 
+  // "How is this calculated" info icon - a reviewer can see the exact
+  // formula plus this period's own inputs without the card itself
+  // carrying that much permanent text. Falls back to the live note alone
+  // when a metric has no formula string yet, rather than showing nothing.
+  var infoHtml = '';
+  if (metricDef.formula || latest.note) {
+    infoHtml = '<div class="relative inline-block group shrink-0">' +
+      '<button type="button" class="text-slate-400 hover:text-indigo-600 transition-colors" tabindex="-1" aria-label="How this is calculated">' +
+      '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>' +
+      '</button>' +
+      '<div class="absolute left-0 top-full mt-1.5 hidden group-hover:block z-50 w-72 p-3 bg-slate-900 text-white text-sm rounded-xl shadow-2xl border border-slate-700 leading-snug pointer-events-none">' +
+      '<div class="font-bold text-slate-200 mb-1.5">How this is calculated</div>' +
+      (metricDef.formula ? '<div class="text-slate-300">' + escapeHtml(metricDef.formula) + '</div>' : '') +
+      (latest.note ? '<div class="text-slate-400 mt-1.5 pt-1.5 border-t border-slate-700">This period: ' + escapeHtml(latest.note) + '</div>' : '') +
+      '</div></div>';
+  }
+
   return '<div class="py-2 border-t border-slate-100 first:border-t-0 first:pt-0">' +
     '<div class="flex items-center justify-between gap-3">' +
     '<div class="min-w-0">' +
-    '<div class="text-lg text-slate-500">' + escapeHtml(metricDef.label) + '</div>' +
+    '<div class="flex items-center gap-1.5">' +
+    '<span class="text-lg text-slate-500">' + escapeHtml(metricDef.label) + '</span>' +
+    infoHtml +
+    '</div>' +
     '<div class="text-4xl font-black text-slate-900">' + _rmFormatValue(latest.value, metricDef.format) + '</div>' +
     (deltaHtml ? '<div class="text-base text-slate-400">' + deltaHtml + '</div>' : '') +
     (latest.note ? '<div class="text-base text-slate-400 mt-0.5">' + latest.note + '</div>' : '') +
@@ -443,7 +463,7 @@ function _rmPointDefs() {
       title: 'Nail Down Baseline & Gap',
       metrics: [
         {
-          cadence: 'Monthly', label: 'Revenue Run-Rate vs AOP', format: 'percent',
+          cadence: 'Monthly', label: 'Revenue Run-Rate vs AOP', format: 'percent', formula: 'Actual revenue booked this month ÷ planned revenue (AOP) this month × 100',
           compute: function(period, filters) {
             if (!period.yearMonth) return null;
             var totalPlan = 0, totalActual = 0;
@@ -455,7 +475,7 @@ function _rmPointDefs() {
           }
         },
         {
-          cadence: 'Quarterly', label: 'Trailing-12-Month Revenue', format: 'currency',
+          cadence: 'Quarterly', label: 'Trailing-12-Month Revenue', format: 'currency', formula: 'Sum of grandTotal on every non-cancelled invoice dated in the trailing 12 months',
           compute: function(period, filters) {
             var cutoff = new Date(period.end.getTime() - 365 * 86400000);
             var total = 0;
@@ -477,7 +497,7 @@ function _rmPointDefs() {
       title: 'AMC / Service Annuity',
       metrics: [
         {
-          cadence: 'Weekly', label: 'Renewal Due Actioned', format: 'percent',
+          cadence: 'Weekly', label: 'Renewal Due Actioned', format: 'percent', formula: 'AMC contracts re-ordered before/at expiry ÷ AMC contracts expiring within 60 days × 100',
           compute: function(period) {
             var contracts = window.RevOpsStore.getCollection('amcContracts') || [];
             var amcOrders = window.RevOpsStore.getCollection('amcOrders') || [];
@@ -495,7 +515,7 @@ function _rmPointDefs() {
           }
         },
         {
-          cadence: 'Monthly', label: 'AMC Quote → Order Conversion', format: 'percent',
+          cadence: 'Monthly', label: 'AMC Quote → Order Conversion', format: 'percent', formula: 'AMC Orders created this month ÷ AMC Quotations created this month × 100',
           compute: function(period) {
             var amcQuotes = window.RevOpsStore.getCollection('amcQuotations') || [];
             var amcOrders = window.RevOpsStore.getCollection('amcOrders') || [];
@@ -505,7 +525,7 @@ function _rmPointDefs() {
           }
         },
         {
-          cadence: 'Quarterly', label: 'Service Revenue % of Total', format: 'percent',
+          cadence: 'Quarterly', label: 'Service Revenue % of Total', format: 'percent', formula: 'AMC invoiced value ÷ (Equipment invoiced value + AMC invoiced value) × 100',
           compute: function(period) {
             var amcInvoices = window.RevOpsStore.getCollection('amcInvoices') || [];
             var equip = nonCancelledInvoices().filter(function(i) { return _rmInPeriod(i.invoiceDate, period); }).reduce(function(s, i) { return s + (Number(i.grandTotal) || 0); }, 0);
@@ -522,7 +542,7 @@ function _rmPointDefs() {
       title: 'Deepen Key Accounts',
       metrics: [
         {
-          cadence: 'Weekly', label: 'Follow-ups Logged', format: 'count',
+          cadence: 'Weekly', label: 'Follow-ups Logged', format: 'count', formula: 'Count of logged follow-up entries across all Leads, dated in this period',
           compute: function(period) {
             var count = 0;
             leads.forEach(function(l) { (l.followUpHistory || []).forEach(function(f) { if (_rmInPeriod(f.timestamp, period)) count++; }); });
@@ -530,7 +550,7 @@ function _rmPointDefs() {
           }
         },
         {
-          cadence: 'Monthly', label: 'Revenue Concentration (Top 10)', format: 'percent',
+          cadence: 'Monthly', label: 'Revenue Concentration (Top 10)', format: 'percent', formula: 'Invoiced value from the top 10 customers by revenue ÷ total invoiced value × 100',
           compute: function(period, filters) {
             var byCustomer = {};
             nonCancelledInvoices().forEach(function(inv) {
@@ -547,7 +567,7 @@ function _rmPointDefs() {
           }
         },
         {
-          cadence: 'Quarterly', label: 'New Sites (distinct Customer+Site)', format: 'count',
+          cadence: 'Quarterly', label: 'New Sites (distinct Customer+Site)', format: 'count', formula: 'Count of distinct Customer + Site/Plant Name combinations recorded this period',
           compute: function(period) {
             var sites = {};
             leads.concat(orders).forEach(function(r) {
@@ -571,14 +591,14 @@ function _rmPointDefs() {
       title: 'New Geographies',
       metrics: [
         {
-          cadence: 'Weekly', label: 'New Leads in a Target Cluster', format: 'count',
+          cadence: 'Weekly', label: 'New Leads in a Target Cluster', format: 'count', formula: 'Count of Leads created this period with a Target Cluster filled in',
           compute: function(period, filters) {
             var n = leads.filter(function(l) { return (l.targetCluster || '').trim() !== '' && _rmInPeriod(l.createdAt || l.createdDate, period) && _rmMatchesEmployee(l, filters) && _rmMatchesVertical(l, filters); }).length;
             return { value: n, note: '' };
           }
         },
         {
-          cadence: 'Monthly', label: 'Active Leads & Value by Cluster', format: 'currency',
+          cadence: 'Monthly', label: 'Active Leads & Value by Cluster', format: 'currency', formula: 'Sum of Estimated Value on Leads created this period that have a Target Cluster set',
           compute: function(period, filters) {
             var inMonth = leads.filter(function(l) { return (l.targetCluster || '').trim() !== '' && _rmInPeriod(l.createdDate, period) && _rmMatchesEmployee(l, filters) && _rmMatchesVertical(l, filters); });
             var value = inMonth.reduce(function(s, l) { return s + (Number(l.estimatedValue) || 0); }, 0);
@@ -602,7 +622,7 @@ function _rmPointDefs() {
       title: 'Repeatable Sales Engine',
       metrics: [
         {
-          cadence: 'Weekly', label: 'Team Avg Daily Productivity Score', format: 'percent',
+          cadence: 'Weekly', label: 'Team Avg Daily Productivity Score', format: 'percent', formula: 'Average of each employee\'s Ratified Daily Productivity Score (Attendance + DWM) for this month',
           compute: function(period, filters) {
             if (!period.yearMonth) return null;
             var attendance = window.RevOpsStore.getCollection('attendance') || [];
@@ -614,7 +634,7 @@ function _rmPointDefs() {
           }
         },
         {
-          cadence: 'Monthly', label: 'Pipeline Coverage', format: 'percent',
+          cadence: 'Monthly', label: 'Pipeline Coverage', format: 'percent', formula: 'Open pipeline value (Leads at or before Negotiation) ÷ this month’s planned revenue × 100',
           compute: function(period, filters) {
             if (!period.yearMonth) return null;
             var quotedRank = window.RevOpsStore.LEAD_PIPELINE_STAGES.indexOf('Quoted');
@@ -627,7 +647,7 @@ function _rmPointDefs() {
           }
         },
         {
-          cadence: 'Quarterly', label: 'New-Hire Ramp Time', format: 'days',
+          cadence: 'Quarterly', label: 'New-Hire Ramp Time', format: 'days', formula: 'Average days from Date of Joining to an employee’s first Order, for hires in this period',
           compute: function(period, filters) {
             var hires = employees.filter(function(e) { return e.dateOfJoining && _rmInPeriod(e.dateOfJoining, period) && _rmMatchesEmployee(e, filters); });
             var days = hires.map(function(emp) {
@@ -648,13 +668,13 @@ function _rmPointDefs() {
       title: 'Demand Generation & Brand',
       metrics: [
         {
-          cadence: 'Weekly', label: 'Inbound Leads', format: 'count',
+          cadence: 'Weekly', label: 'Inbound Leads', format: 'count', formula: 'Count of Leads created in this period',
           compute: function(period, filters) {
             return { value: leads.filter(function(l) { return _rmInPeriod(l.createdAt || l.createdDate, period) && _rmMatchesEmployee(l, filters) && _rmMatchesVertical(l, filters); }).length, note: '' };
           }
         },
         {
-          cadence: 'Monthly', label: 'Top Lead Source Share', format: 'percent',
+          cadence: 'Monthly', label: 'Top Lead Source Share', format: 'percent', formula: 'Leads from the single most common Lead Source ÷ total Leads this period × 100',
           compute: function(period, filters) {
             var inMonth = leads.filter(function(l) { return _rmInPeriod(l.createdDate, period) && _rmMatchesEmployee(l, filters) && _rmMatchesVertical(l, filters); });
             if (inMonth.length === 0) return { value: null, note: 'No Leads this period' };
@@ -673,7 +693,7 @@ function _rmPointDefs() {
       title: 'Consultant Network (Steel, Cement, Copper, Aluminium, Zinc, Power)',
       metrics: [
         {
-          cadence: 'Monthly', label: 'Consultant-Referred Revenue %', format: 'percent',
+          cadence: 'Monthly', label: 'Consultant-Referred Revenue %', format: 'percent', formula: 'Invoiced value of Orders with a Referred By consultant set ÷ total invoiced value × 100',
           compute: function(period, filters) {
             var revFromConsultants = 0, totalRev = 0;
             nonCancelledInvoices().forEach(function(inv) {
@@ -688,7 +708,7 @@ function _rmPointDefs() {
           }
         },
         {
-          cadence: 'Quarterly', label: 'Active Consultants Engaged', format: 'count',
+          cadence: 'Quarterly', label: 'Active Consultants Engaged', format: 'count', formula: 'Count of distinct Referred By consultant names on Leads created this period',
           compute: function(period, filters) {
             var names = {};
             leads.forEach(function(l) {
@@ -712,7 +732,7 @@ function _rmPointDefs() {
       title: 'Export Revenue',
       metrics: [
         {
-          cadence: 'Monthly', label: 'Export Revenue %', format: 'percent',
+          cadence: 'Monthly', label: 'Export Revenue %', format: 'percent', formula: 'Invoiced value in a non-INR currency ÷ total invoiced value × 100',
           compute: function(period, filters) {
             var exportRev = 0, totalRev = 0;
             nonCancelledInvoices().forEach(function(inv) {
@@ -736,7 +756,7 @@ function _rmPointDefs() {
       title: 'Product Lines & OEM',
       metrics: [
         {
-          cadence: 'Monthly', label: 'Top Vertical Revenue Share', format: 'percent',
+          cadence: 'Monthly', label: 'Top Vertical Revenue Share', format: 'percent', formula: 'Invoiced value of the single largest Vertical this period ÷ total invoiced value × 100',
           compute: function(period, filters) {
             var byVertical = {};
             nonCancelledInvoices().forEach(function(inv) {
@@ -763,7 +783,7 @@ function _rmPointDefs() {
       title: 'Pricing & Margin Discipline',
       metrics: [
         {
-          cadence: 'Weekly', label: 'Discount Compliance', format: 'percent',
+          cadence: 'Weekly', label: 'Discount Compliance', format: 'percent', formula: 'Quotations with Overall Discount % at or below the approval threshold (15% default) ÷ total Quotations this period × 100',
           compute: function(period, filters) {
             var inPeriod = quotations.filter(function(q) { return _rmInPeriod(q.createdDate, period) && _rmMatchesEmployee(q, filters) && _rmMatchesVertical(q, filters); });
             if (inPeriod.length === 0) return { value: null, note: 'No Quotations this week' };
@@ -772,7 +792,7 @@ function _rmPointDefs() {
           }
         },
         {
-          cadence: 'Monthly', label: 'Realized Margin %', format: 'percent',
+          cadence: 'Monthly', label: 'Realized Margin %', format: 'percent', formula: '(Order Value − BOM Cost) ÷ Order Value × 100, averaged across Orders whose Quotation items all matched a costed product',
           compute: function(period, filters) {
             var productsMaster = window.RevOpsStore.getCollection('productsMaster') || [];
             var componentsMaster = window.RevOpsStore.getCollection('componentsMaster') || [];
@@ -818,7 +838,7 @@ function _rmPointDefs() {
       title: 'Working Capital Readiness',
       metrics: [
         {
-          cadence: 'Weekly', label: 'Overdue Value', format: 'currency', lowerIsBetter: true,
+          cadence: 'Weekly', label: 'Overdue Value', format: 'currency', lowerIsBetter: true, formula: 'Sum of Balance Due on invoices whose Due Date has passed and aren’t fully paid or cancelled',
           compute: function(period) {
             var overdue = invoices.filter(function(inv) {
               if (!inv.dueDate || inv.status === 'Fully Paid' || inv.status === 'Cancelled') return false;
@@ -829,7 +849,7 @@ function _rmPointDefs() {
           }
         },
         {
-          cadence: 'Monthly', label: 'Days Sales Outstanding (DSO)', format: 'days',
+          cadence: 'Monthly', label: 'Days Sales Outstanding (DSO)', format: 'days', formula: 'Total unpaid Balance Due ÷ invoiced value this period × days in period',
           compute: function(period) {
             var creditSales = invoices.filter(function(inv) { return inv.status !== 'Cancelled' && _rmInPeriod(inv.invoiceDate, period); }).reduce(function(s, inv) { return s + (Number(inv.grandTotal) || 0); }, 0);
             var receivables = invoices.filter(function(inv) { return inv.status !== 'Cancelled' && inv.status !== 'Fully Paid'; }).reduce(function(s, inv) { return s + (Number(inv.balanceDue) || 0); }, 0);
@@ -846,7 +866,7 @@ function _rmPointDefs() {
       title: 'Management Layer',
       metrics: [
         {
-          cadence: 'Monthly', label: 'KRA/AOP % Met', format: 'percent',
+          cadence: 'Monthly', label: 'KRA/AOP % Met', format: 'percent', formula: 'Actual revenue this month ÷ planned revenue (AOP) this month × 100, team-wide',
           compute: function(period, filters) {
             if (!period.yearMonth) return null;
             var totalPlan = 0, totalActual = 0;
@@ -858,7 +878,7 @@ function _rmPointDefs() {
           }
         },
         {
-          cadence: 'Quarterly', label: 'Span of Control (avg direct reports)', format: 'count',
+          cadence: 'Quarterly', label: 'Span of Control (avg direct reports)', format: 'count', formula: 'Total direct reports across all managers ÷ number of managers with at least one report (current org chart)',
           compute: function() {
             var allActive = employees.filter(function(e) { return e.isActive !== false; });
             var counts = {};
@@ -881,7 +901,7 @@ function _rmPointDefs() {
       title: 'ERP as Operating Backbone',
       metrics: [
         {
-          cadence: 'Weekly', label: 'App Usage (active that week)', format: 'percent',
+          cadence: 'Weekly', label: 'App Usage (active that week)', format: 'percent', formula: 'Employees active (lastActiveAt) in this week ÷ total active employees × 100',
           compute: function(period) {
             var allActive = employees.filter(function(e) { return e.isActive !== false; });
             var activity = window.RevOpsStore.getCollection('userActivity') || [];
@@ -894,7 +914,7 @@ function _rmPointDefs() {
           }
         },
         {
-          cadence: 'Monthly', label: 'Deal-Chain Completion Rate', format: 'percent',
+          cadence: 'Monthly', label: 'Deal-Chain Completion Rate', format: 'percent', formula: 'Leads reaching Won/closed ÷ Leads that reached Quoted or further this period × 100',
           compute: function(period, filters) {
             var quotedRank = window.RevOpsStore.LEAD_PIPELINE_STAGES.indexOf('Quoted');
             var pastQuoted = leads.filter(function(l) {
@@ -915,14 +935,14 @@ function _rmPointDefs() {
       title: 'Training for Sales & HO Support Teams',
       metrics: [
         {
-          cadence: 'Monthly', label: 'Trainings vs 3/month benchmark', format: 'count',
+          cadence: 'Monthly', label: 'Trainings vs 3/month benchmark', format: 'count', formula: 'Count of Training Log sessions dated in this month, vs a 3/month benchmark',
           compute: function(period) {
             var all = window.RevOpsStore.getCollection('trainingLog') || [];
             return { value: all.filter(function(t) { return _rmInPeriod(t.date, period); }).length, note: 'benchmark: 3' };
           }
         },
         {
-          cadence: 'Monthly', label: 'Attendance/Completion Rate', format: 'percent',
+          cadence: 'Monthly', label: 'Attendance/Completion Rate', format: 'percent', formula: 'Attendees logged across this period’s training sessions ÷ total eligible seats × 100',
           compute: function(period) {
             var all = (window.RevOpsStore.getCollection('trainingLog') || []).filter(function(t) { return _rmInPeriod(t.date, period); });
             if (all.length === 0) return { value: null, note: 'No sessions this period' };
@@ -932,7 +952,7 @@ function _rmPointDefs() {
           }
         },
         {
-          cadence: 'Quarterly', label: 'Topic Coverage (categories run)', format: 'count',
+          cadence: 'Quarterly', label: 'Topic Coverage (categories run)', format: 'count', formula: 'Count of distinct Training Log categories run in this period',
           compute: function(period) {
             var all = (window.RevOpsStore.getCollection('trainingLog') || []).filter(function(t) { return _rmInPeriod(t.date, period); });
             var cats = {};
