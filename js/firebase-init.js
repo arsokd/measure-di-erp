@@ -1,12 +1,17 @@
 // js/firebase-init.js - Firebase Initialization & Configuration
+//
+// DEMO BRANCH - this file is deliberately different from main's. It points
+// at the separate measure-di-erp-demo Firebase project, not production, so
+// FY2025-26 demo data can live here with zero risk to the real app's data
+// or dashboards. Never merge this file's changes back into main.
 
 var firebaseConfig = {
-  apiKey: "AIzaSyDnSkQzFdmpsc-HugVsYLxCdCG1NmTUnvA",
-  authDomain: "measure-di-erp-e79e9.firebaseapp.com",
-  projectId: "measure-di-erp-e79e9",
-  storageBucket: "measure-di-erp-e79e9.firebasestorage.app",
-  messagingSenderId: "805261041805",
-  appId: "1:805261041805:web:8cf1aa26763d70365982c4"
+  apiKey: "AIzaSyCYOBSLciuOQ1AmJNGTFZF2V_6yaUxiqyU",
+  authDomain: "measure-di-erp-demo.firebaseapp.com",
+  projectId: "measure-di-erp-demo",
+  storageBucket: "measure-di-erp-demo.firebasestorage.app",
+  messagingSenderId: "723972180414",
+  appId: "1:723972180414:web:65774489410a51a55991ef"
 };
 
 var mainApp = null;
