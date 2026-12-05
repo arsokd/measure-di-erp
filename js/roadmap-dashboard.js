@@ -51,9 +51,13 @@ var _rmActiveCadence = 'Monthly';
 
 // Indian financial year: Apr(startYear) - Mar(startYear+1). Returns the
 // startYear of whichever FY "today" falls in.
+//
+// DEMO BRANCH: hardcoded to 2025 (FY2025-26 - the year this demo
+// project's data lives in) so the roadmap opens on it by default instead
+// of main's real "today" FY, which has no data in this project. Never
+// merge this override back into main.
 function _rmCurrentFyStartYear() {
-  var d = new Date();
-  return d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
+  return 2025;
 }
 
 function _rmFyLabel(startYear, currentStartYear) {
@@ -63,11 +67,17 @@ function _rmFyLabel(startYear, currentStartYear) {
 
 // A reviewable roadmap always spans more than just "the current year" -
 // last year's close-out and the year before both matter for a trend, so
-// the selector offers the current FY plus the 3 before it, not just
+// the selector offers the default FY plus 3 more around it, not just
 // whatever the clock says "now".
+//
+// DEMO BRANCH: the list is built from today's real FY so FY2026-27 stays
+// reachable in the dropdown even though 2025 (hardcoded above) is what
+// opens by default - never merge this override back into main.
 function _rmFyOptionsList() {
   var current = _rmCurrentFyStartYear();
-  var years = [current, current - 1, current - 2, current - 3];
+  var realCurrent = (function() { var d = new Date(); return d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1; })();
+  var years = [realCurrent, realCurrent - 1, realCurrent - 2, realCurrent - 3];
+  if (years.indexOf(current) === -1) years.unshift(current);
   return years.map(function(y) { return { startYear: y, label: _rmFyLabel(y, current) }; });
 }
 

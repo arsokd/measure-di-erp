@@ -134,7 +134,10 @@
       }
 
       function resetAllDashboardFilters() {
-        document.getElementById('dash-fy-select').value = '2026-27';
+        // DEMO BRANCH: resets back to FY 2025-26 (this demo's own data
+        // year), not main's real "current FY" default - never merge this
+        // one line back into main.
+        document.getElementById('dash-fy-select').value = '2025-26';
         document.getElementById('dash-vertical-select').value = 'All';
         document.getElementById('dash-employee-select').value = 'All';
         document.getElementById('dash-start-date').value = "";

@@ -121,8 +121,11 @@
             <div>
               <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Financial Year</label>
               <select id="dash-fy-select" onchange="onFilterChange()" class="w-full bg-slate-800 text-white text-xs border border-slate-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer">
-                <option value="2026-27" selected>FY 2026-27 (Current)</option>
-                <option value="2025-26">FY 2025-26</option>
+                <!-- DEMO BRANCH: defaults to FY 2025-26, the year this demo
+                     project's data lives in, instead of main's real "current
+                     FY" default - never merge this swap back into main. -->
+                <option value="2026-27">FY 2026-27</option>
+                <option value="2025-26" selected>FY 2025-26 (Current)</option>
                 <option value="2024-25">FY 2024-25</option>
                 <option value="All">All Time Combined</option>
               </select>
