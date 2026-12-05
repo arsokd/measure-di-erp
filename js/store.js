@@ -2524,15 +2524,26 @@ Object.assign(window.RevOpsStore, {
         // these through automatically from their source Quotation/Lead,
         // but a bulk-imported row has no source record for that
         // carry-through to run against, so they're explicit columns here.
-        headers: "orderId,customerName,companyId,vertical,industry,siteOrPlantName,targetCluster,referredBy,quotationId,leadId,poNumber,poDate,orderValue,gstPercent,advancePercent",
+        // employeeId/status added (5-Dec demo-data review) - isOrderWon()
+        // and getOrderContributions() are the single source of truth every
+        // revenue widget (Executive Dashboard's Booked/Vertical-Donut/
+        // Team-Leaderboard, AOP rollups, scorecards) reads, and BOTH
+        // require these two fields. Without them a bulk-imported order's
+        // ₹ value is invisible everywhere except the Orders list itself -
+        // not wrong, just silently uncounted, which looks identical to
+        // "no revenue" on every chart. A historical backfill row being
+        // entered at all means it's a confirmed booking, so status
+        // defaults to 'Booked'.
+        headers: "orderId,customerName,companyId,vertical,industry,siteOrPlantName,targetCluster,referredBy,quotationId,leadId,poNumber,poDate,orderValue,gstPercent,advancePercent,employeeId,status",
         legendFields: [
           { column: 'vertical', collectionName: 'verticalClassificationMaster' },
           { column: 'industry', collectionName: 'projectSectorMaster' },
           { column: 'gstPercent', values: ['18', '12', '5', '0'] },
-          { column: 'companyId', collectionName: 'companyMaster', valueField: 'id' }
+          { column: 'companyId', collectionName: 'companyMaster', valueField: 'id' },
+          { column: 'status', values: ['Booked', 'Won'] }
         ],
         sampleRows: [
-          "ORD-2026-99,JSW Steel Limited,company_measuredi,Projects,Steel,Toranagallu Slag Yard,Karnataka - Bellary Cluster,,,,PO-JSW-99812,02/08/2026,1500000,18,30"
+          "ORD-2026-99,JSW Steel Limited,company_measuredi,Projects,Steel,Toranagallu Slag Yard,Karnataka - Bellary Cluster,,,,PO-JSW-99812,02/08/2026,1500000,18,30,E-004,Booked"
         ]
       },
       invoices: {
