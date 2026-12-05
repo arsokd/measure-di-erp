@@ -49,19 +49,73 @@ function _rmYearMonthLabel(yearMonth) {
 var ROADMAP_CADENCES = ['Weekly', 'Monthly', 'Quarterly', 'Half-Yearly'];
 var _rmActiveCadence = 'Monthly';
 
-function populateRoadmapFilters() {
-  var monthSelect = document.getElementById('roadmap-month-select');
-  if (monthSelect) {
-    var now = new Date();
-    var options = [];
-    for (var i = 0; i < 12; i++) {
-      var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      var ym = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-      options.push('<option value="' + ym + '">' + _rmYearMonthLabel(ym) + '</option>');
-    }
-    monthSelect.innerHTML = options.join('');
-    monthSelect.value = _rmCurrentYearMonth();
+// Indian financial year: Apr(startYear) - Mar(startYear+1). Returns the
+// startYear of whichever FY "today" falls in.
+function _rmCurrentFyStartYear() {
+  var d = new Date();
+  return d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
+}
+
+function _rmFyLabel(startYear, currentStartYear) {
+  var label = 'FY ' + startYear + '-' + String(startYear + 1).slice(2);
+  return startYear === currentStartYear ? label + ' (Current)' : label;
+}
+
+// A reviewable roadmap always spans more than just "the current year" -
+// last year's close-out and the year before both matter for a trend, so
+// the selector offers the current FY plus the 3 before it, not just
+// whatever the clock says "now".
+function _rmFyOptionsList() {
+  var current = _rmCurrentFyStartYear();
+  var years = [current, current - 1, current - 2, current - 3];
+  return years.map(function(y) { return { startYear: y, label: _rmFyLabel(y, current) }; });
+}
+
+// All 12 (yearMonth, label) pairs for the FY starting in fyStartYear,
+// April through March, oldest first.
+function _rmMonthsForFy(fyStartYear) {
+  var months = [];
+  for (var i = 0; i < 12; i++) {
+    var d = new Date(fyStartYear, 3 + i, 1); // Apr=3
+    var ym = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    months.push({ yearMonth: ym, label: _rmYearMonthLabel(ym) });
   }
+  return months;
+}
+
+// Repopulates the month dropdown for a given FY and selects a sensible
+// default: "today" if that FY is still in progress, otherwise the FY's
+// own last month (Mar) so a completed year opens showing real data
+// instead of an empty "current month" that never happened in that year.
+function _rmPopulateMonthsForFy(fyStartYear) {
+  var monthSelect = document.getElementById('roadmap-month-select');
+  if (!monthSelect) return;
+  var months = _rmMonthsForFy(fyStartYear);
+  monthSelect.innerHTML = months.map(function(m) {
+    return '<option value="' + m.yearMonth + '">' + m.label + '</option>';
+  }).join('');
+  var currentYm = _rmCurrentYearMonth();
+  var isCurrentFy = fyStartYear === _rmCurrentFyStartYear();
+  monthSelect.value = (isCurrentFy && months.some(function(m) { return m.yearMonth === currentYm; }))
+    ? currentYm
+    : months[months.length - 1].yearMonth;
+}
+
+function setRoadmapFY(fyStartYearStr) {
+  _rmPopulateMonthsForFy(parseInt(fyStartYearStr, 10));
+  renderRoadmapDashboard();
+}
+
+function populateRoadmapFilters() {
+  var fySelect = document.getElementById('roadmap-fy-select');
+  var currentFy = _rmCurrentFyStartYear();
+  if (fySelect) {
+    fySelect.innerHTML = _rmFyOptionsList().map(function(f) {
+      return '<option value="' + f.startYear + '">' + f.label + '</option>';
+    }).join('');
+    fySelect.value = String(currentFy);
+  }
+  _rmPopulateMonthsForFy(currentFy);
 
   var empSelect = document.getElementById('roadmap-employee-select');
   if (empSelect) {
@@ -112,8 +166,10 @@ function setRoadmapCadence(cadence) {
 // instead of having to undo each selection one at a time.
 function resetRoadmapFilters() {
   setRoadmapCadence('Monthly');
-  var monthSelect = document.getElementById('roadmap-month-select');
-  if (monthSelect) monthSelect.value = _rmCurrentYearMonth();
+  var currentFy = _rmCurrentFyStartYear();
+  var fySelect = document.getElementById('roadmap-fy-select');
+  if (fySelect) fySelect.value = String(currentFy);
+  _rmPopulateMonthsForFy(currentFy);
   var empSelect = document.getElementById('roadmap-employee-select');
   if (empSelect) empSelect.value = '';
   var vertSelect = document.getElementById('roadmap-vertical-select');
