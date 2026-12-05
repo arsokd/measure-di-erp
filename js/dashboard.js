@@ -1028,11 +1028,23 @@
 
         container.innerHTML = rows.map(function(r, idx) {
           var emp = r.emp, pct = r.pct;
+          // A role with no revenue target at all (no Amount-type KRA, no
+          // primaryAopTarget - e.g. a Technical Head or a production
+          // engineer) isn't "failing" a target, it simply doesn't carry
+          // one on this widget - a red 0% "Needs Push" badge next to
+          // ₹0/₹0 reads as a glaring, contradictory failure for someone
+          // who was never measured on revenue. Mark it neutral instead.
+          var noTarget = r.target === 0;
           var barClass = "bg-rose-500";
           var pillClass = "bg-rose-100 text-rose-800";
           var borderClass = "border-rose-500";
           var statusText = "Needs Push";
-          if (pct >= 90) {
+          if (noTarget) {
+            barClass = "bg-slate-300";
+            pillClass = "bg-slate-100 text-slate-500";
+            borderClass = "border-slate-300";
+            statusText = "No Revenue Target";
+          } else if (pct >= 90) {
             barClass = "bg-emerald-500";
             pillClass = "bg-emerald-100 text-emerald-800";
             borderClass = "border-emerald-500";
@@ -1056,11 +1068,11 @@
               </div>
               <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between text-xs mb-1 gap-2">
-                  <span class="text-slate-500 truncate">${formatINR(r.achieved)} / ${formatINR(r.target)}</span>
-                  <span class="font-black text-sm ${pct >= 90 ? 'text-emerald-600' : (pct >= 70 ? 'text-amber-600' : 'text-rose-600')} shrink-0">${pct}%</span>
+                  <span class="text-slate-500 truncate">${noTarget ? 'Not measured on revenue' : (formatINR(r.achieved) + ' / ' + formatINR(r.target))}</span>
+                  ${noTarget ? '' : '<span class="font-black text-sm ' + (pct >= 90 ? 'text-emerald-600' : (pct >= 70 ? 'text-amber-600' : 'text-rose-600')) + ' shrink-0">' + pct + '%</span>'}
                 </div>
                 <div class="h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                  <div class="${barClass} h-2.5 rounded-full transition-all" style="width:${Math.min(pct, 100)}%"></div>
+                  <div class="${barClass} h-2.5 rounded-full transition-all" style="width:${noTarget ? 100 : Math.min(pct, 100)}%"></div>
                 </div>
               </div>
               <span class="hidden md:inline-block px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${pillClass} shrink-0">${statusText}</span>
