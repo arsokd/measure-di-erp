@@ -6,7 +6,7 @@
 // or dashboards. Never merge this file's changes back into main.
 
 var firebaseConfig = {
-  apiKey: "AIzaSyCYOBSLciuOQ1AmJNGTFZF2V_6yaUxiqyU",
+  apiKey: "AIzaSyCYOBSLciuOQ1AmJNGTFZF2V_6yeUxiqyU",
   authDomain: "measure-di-erp-demo.firebaseapp.com",
   projectId: "measure-di-erp-demo",
   storageBucket: "measure-di-erp-demo.firebasestorage.app",
