@@ -33,6 +33,16 @@ jobs:
 
       - name: Start static server
         run: |
+          # Mirror what Vite's publicDir copying does for `npm run dev`/
+          # `npm run build` - public/manifest.json, public/sw.js, and the
+          # icons they reference are meant to be served from the site
+          # root (every page links <link rel="manifest" href="/manifest.json">
+          # and registers /sw.js), and Vite handles that automatically in
+          # both dev and the built dist/. This raw http.server serves the
+          # repo root directly with no such copying step, so without this
+          # they'd 404 here even though they're never missing for a real
+          # user.
+          cp -r public/. .
           python3 -m http.server 8099 &
           sleep 1
 

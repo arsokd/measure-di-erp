@@ -29,7 +29,43 @@
     return false;
   }
 
-  function bridgeValueProperty(select, instance) {
+  // Shared by watchForOptionChanges' MutationObserver callback and by
+  // bridgeValueProperty below - both need to rebuild Tom Select's option
+  // cache strictly from the select's current DOM children, and both must
+  // disconnect the observer first (clearOptions+sync writes the selected
+  // option's state back onto the DOM for native form compatibility, which
+  // would otherwise immediately re-trigger the very observer this guards).
+  // A previous version let bridgeValueProperty call instance.sync() on its
+  // own, un-disconnected and without clearing stale cache entries first -
+  // when a cascading dropdown clears+rebuilds its real <option>s and sets
+  // .value= to the lone result in the same synchronous tick (the
+  // "auto-select the only match" pattern several pages use), Tom Select's
+  // cache could still be holding a *stale, already-detached* <option> node
+  // from before the rebuild. Mirroring the selection back with that stale
+  // cache re-attached the old node alongside the freshly-created one with
+  // the same value, visibly duplicating it in the native <select>. Routing
+  // both call sites through one clear-then-rebuild-from-DOM resync removes
+  // that stale entry before anything gets mirrored back.
+  function makeResync(select, instance) {
+    var observer;
+    function resync() {
+      if (observer) observer.disconnect();
+      try {
+        instance.clearOptions(function () { return false; });
+        instance.sync();
+      } catch (e) {}
+      setTimeout(function () {
+        try {
+          if (observer) observer.observe(select, { childList: true, subtree: true });
+        } catch (e) {}
+      }, 0);
+    }
+    observer = new MutationObserver(resync);
+    observer.observe(select, { childList: true, subtree: true });
+    return resync;
+  }
+
+  function bridgeValueProperty(select, instance, resync) {
     // Lets existing app code keep doing `select.value = x` (e.g. pre-
     // filling a dropdown when opening a record to edit) and have the
     // Tom Select UI reflect it, with no MutationObserver involved at all
@@ -58,11 +94,28 @@
             // since that only happens via the MutationObserver below,
             // which runs asynchronously. setValue() then silently fails
             // to visually select a value it doesn't recognize, even
-            // though the native select is already correct. Sync from the
-            // DOM right now, synchronously, whenever that's the case -
-            // cheap, and skipped entirely once the value is already known.
-            if (actual && !instance.options[actual]) {
-              instance.sync();
+            // though the native select is already correct. Resync from
+            // the DOM right now, synchronously, before every assignment -
+            // not only when instance.options[actual] is still empty.
+            // A cascading dropdown (customer -> their quotes, etc.) clears
+            // and rebuilds its real <option>s on every change, then
+            // auto-selects the sole remaining match via this same .value=
+            // path; the *value* can be one Tom Select already has cached
+            // from before that rebuild, even though the <option> element
+            // backing it was just torn down and replaced by a new one.
+            // setValue() then mirrors the selection onto whatever <option>
+            // node its stale cache still references for that value - if
+            // that node was already detached from the rebuild, it gets
+            // re-attached alongside the fresh node the app just created,
+            // duplicating it in the native <select>. Resyncing from the
+            // DOM every time (see makeResync above for why this must be
+            // the same clear-then-rebuild resync the MutationObserver
+            // itself uses, not a bare, un-disconnected instance.sync())
+            // keeps the cache's option references pointing at whatever is
+            // actually in the DOM right now, so there's nothing stale left
+            // for setValue() to re-attach.
+            if (actual) {
+              resync();
             }
             instance.setValue(actual, true);
           } catch (e) {}
@@ -72,41 +125,6 @@
       // Non-fatal — the select just won't visually reflect a direct
       // .value= assignment from existing app code in this rare case.
     }
-  }
-
-  function watchForOptionChanges(select, instance) {
-    var observer = new MutationObserver(function () {
-      // Disconnect BEFORE touching the DOM ourselves — sync() rebuilds
-      // Tom Select's option cache from the <select>'s current children,
-      // and (for native form compatibility) can write the selected
-      // option's state back onto them. Without disconnecting first, that
-      // write would immediately re-trigger this very callback, forever.
-      observer.disconnect();
-      try {
-        // sync() alone is add-only — it rebuilds Tom Select's option
-        // cache from the select's current DOM but never removes entries
-        // that are no longer there, so a customer-filtered dropdown
-        // would keep showing every option it had ever seen, layered on
-        // top of each other. clearOptions() with no filter keeps whatever
-        // is currently *selected* by default, which is exactly wrong for
-        // a cascading dropdown: pick customer A, pick one of its options,
-        // switch to customer B, and A's now-stale selected option stays
-        // cached and still shows up alongside B's real list. Passing a
-        // filter that always returns false drops everything unconditionally
-        // - sync() then rebuilds purely from the select's current DOM, so
-        // a value that's still genuinely present (same customer, list just
-        // refreshed) comes back via its real <option>, and one that isn't
-        // (switched to a different customer) is actually gone.
-        instance.clearOptions(function () { return false; });
-        instance.sync();
-      } catch (e) {}
-      setTimeout(function () {
-        try {
-          observer.observe(select, { childList: true, subtree: true });
-        } catch (e) {}
-      }, 0);
-    });
-    observer.observe(select, { childList: true, subtree: true });
   }
 
   function enhance(select) {
@@ -158,8 +176,8 @@
         select.dispatchEvent(new Event('change', { bubbles: true }));
       });
 
-      watchForOptionChanges(select, instance);
-      bridgeValueProperty(select, instance);
+      var resync = makeResync(select, instance);
+      bridgeValueProperty(select, instance, resync);
     } catch (e) {
       console.warn('Searchable dropdown enhancement failed for a <select>:', e);
     }
