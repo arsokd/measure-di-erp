@@ -651,17 +651,20 @@
 
       function calculateTrendBadge(currentVal, prevVal, label) {
         if (!prevVal || prevVal === 0) {
-          if (currentVal > 0) return `<span class="inline-flex items-center text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">▲ New vs ${label}</span>`;
-          return `<span class="inline-flex items-center text-[10px] font-medium text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">-- vs ${label}</span>`;
+          if (currentVal > 0) return `<span class="inline-flex items-center text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-300 px-2.5 py-1 rounded-full">▲ New vs ${label}</span>`;
+          return `<span class="inline-flex items-center text-xs font-medium text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full">-- vs ${label}</span>`;
         }
 
         var diff = currentVal - prevVal;
         var pct = ((diff / prevVal) * 100).toFixed(1);
 
+        // Green = growth vs the benchmark period, red = decline - the one
+        // place on this card that carries a positive/negative judgement,
+        // so it needs to read unambiguously at a glance, not just imply it.
         if (diff >= 0) {
-          return `<span class="inline-flex items-center text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">▲ +${pct}% vs ${label}</span>`;
+          return `<span class="inline-flex items-center text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-300 px-2.5 py-1 rounded-full">▲ +${pct}% vs ${label}</span>`;
         } else {
-          return `<span class="inline-flex items-center text-[10px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">▼ ${pct}% vs ${label}</span>`;
+          return `<span class="inline-flex items-center text-xs font-bold text-rose-700 bg-rose-50 border border-rose-300 px-2.5 py-1 rounded-full">▼ ${pct}% vs ${label}</span>`;
         }
       }
 
@@ -682,20 +685,20 @@
         var grid = document.getElementById('kpi-scorecards-grid');
         grid.innerHTML = `
           <!-- Card 1: Total Revenue -->
-          <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200 relative overflow-hidden flex flex-col justify-between">
+          <div class="bg-white p-5 rounded-2xl shadow-xs border-4 border-indigo-600 relative overflow-hidden flex flex-col justify-between">
             <div>
               <div class="flex items-center justify-between mb-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Revenue Booked</span>
+                <span class="text-sm font-bold uppercase tracking-wider text-slate-500">Total Revenue Booked</span>
                 ${compTrend}
               </div>
-              <div class="text-2xl font-black text-slate-900 tracking-tight">${formatINR(currRev.total)}</div>
-              <div class="text-xs text-slate-500 mt-1">Target (${shortLabel}): <span class="font-semibold text-slate-700">${formatINR(companyTarget)}</span></div>
+              <div class="text-3xl font-black text-slate-900 tracking-tight">${formatINR(currRev.total)}</div>
+              <div class="text-sm text-slate-500 mt-1">Target (${shortLabel}): <span class="font-semibold text-slate-700">${formatINR(companyTarget)}</span></div>
             </div>
             <div class="mt-4">
               <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                 <div class="bg-indigo-600 h-2 rounded-full transition-all duration-500" style="width: ${Math.min(100, compAchPct)}%"></div>
               </div>
-              <div class="flex justify-between items-center text-[10px] font-bold text-slate-500 mt-1.5">
+              <div class="flex justify-between items-center text-xs font-bold text-slate-500 mt-1.5">
                 <span>${shortLabel} Achievement</span>
                 <span class="text-indigo-600">${compAchPct}%</span>
               </div>
@@ -703,20 +706,20 @@
           </div>
 
           <!-- Card 2: Equipment Sales -->
-          <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200 relative overflow-hidden flex flex-col justify-between">
+          <div class="bg-white p-5 rounded-2xl shadow-xs border-4 border-blue-600 relative overflow-hidden flex flex-col justify-between">
             <div>
               <div class="flex items-center justify-between mb-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Equipment Sales</span>
+                <span class="text-sm font-bold uppercase tracking-wider text-slate-500">Equipment Sales</span>
                 ${salesTrend}
               </div>
-              <div class="text-2xl font-black text-slate-900 tracking-tight">${formatINR(currRev.verticals["Sales"] || 0)}</div>
-              <div class="text-xs text-slate-500 mt-1">Target (${shortLabel}): <span class="font-semibold text-slate-700">${formatINR(salesTarget)}</span></div>
+              <div class="text-3xl font-black text-slate-900 tracking-tight">${formatINR(currRev.verticals["Sales"] || 0)}</div>
+              <div class="text-sm text-slate-500 mt-1">Target (${shortLabel}): <span class="font-semibold text-slate-700">${formatINR(salesTarget)}</span></div>
             </div>
             <div class="mt-4">
               <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                 <div class="bg-blue-600 h-2 rounded-full transition-all duration-500" style="width: ${Math.min(100, salesAchPct)}%"></div>
               </div>
-              <div class="flex justify-between items-center text-[10px] font-bold text-slate-500 mt-1.5">
+              <div class="flex justify-between items-center text-xs font-bold text-slate-500 mt-1.5">
                 <span>${shortLabel} Achievement</span>
                 <span class="text-blue-600">${salesAchPct}%</span>
               </div>
@@ -724,20 +727,20 @@
           </div>
 
           <!-- Card 3: Service & Spares -->
-          <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200 relative overflow-hidden flex flex-col justify-between">
+          <div class="bg-white p-5 rounded-2xl shadow-xs border-4 border-emerald-600 relative overflow-hidden flex flex-col justify-between">
             <div>
               <div class="flex items-center justify-between mb-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Service & Spares</span>
+                <span class="text-sm font-bold uppercase tracking-wider text-slate-500">Service & Spares</span>
                 ${serviceTrend}
               </div>
-              <div class="text-2xl font-black text-slate-900 tracking-tight">${formatINR(currRev.verticals["Service/Parts"] || 0)}</div>
-              <div class="text-xs text-slate-500 mt-1">Target (${shortLabel}): <span class="font-semibold text-slate-700">${formatINR(serviceTarget)}</span></div>
+              <div class="text-3xl font-black text-slate-900 tracking-tight">${formatINR(currRev.verticals["Service/Parts"] || 0)}</div>
+              <div class="text-sm text-slate-500 mt-1">Target (${shortLabel}): <span class="font-semibold text-slate-700">${formatINR(serviceTarget)}</span></div>
             </div>
             <div class="mt-4">
               <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                 <div class="bg-emerald-600 h-2 rounded-full transition-all duration-500" style="width: ${Math.min(100, serviceAchPct)}%"></div>
               </div>
-              <div class="flex justify-between items-center text-[10px] font-bold text-slate-500 mt-1.5">
+              <div class="flex justify-between items-center text-xs font-bold text-slate-500 mt-1.5">
                 <span>${shortLabel} Achievement</span>
                 <span class="text-emerald-600">${serviceAchPct}%</span>
               </div>
@@ -745,20 +748,20 @@
           </div>
 
           <!-- Card 4: Steel Plant Projects -->
-          <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200 relative overflow-hidden flex flex-col justify-between">
+          <div class="bg-white p-5 rounded-2xl shadow-xs border-4 border-purple-600 relative overflow-hidden flex flex-col justify-between">
             <div>
               <div class="flex items-center justify-between mb-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Steel Plant Projects</span>
+                <span class="text-sm font-bold uppercase tracking-wider text-slate-500">Steel Plant Projects</span>
                 ${projTrend}
               </div>
-              <div class="text-2xl font-black text-slate-900 tracking-tight">${formatINR(currRev.verticals["Projects"] || 0)}</div>
-              <div class="text-xs text-slate-500 mt-1">Target (${shortLabel}): <span class="font-semibold text-slate-700">${formatINR(projectsTarget)}</span></div>
+              <div class="text-3xl font-black text-slate-900 tracking-tight">${formatINR(currRev.verticals["Projects"] || 0)}</div>
+              <div class="text-sm text-slate-500 mt-1">Target (${shortLabel}): <span class="font-semibold text-slate-700">${formatINR(projectsTarget)}</span></div>
             </div>
             <div class="mt-4">
               <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                 <div class="bg-purple-600 h-2 rounded-full transition-all duration-500" style="width: ${Math.min(100, projAchPct)}%"></div>
               </div>
-              <div class="flex justify-between items-center text-[10px] font-bold text-slate-500 mt-1.5">
+              <div class="flex justify-between items-center text-xs font-bold text-slate-500 mt-1.5">
                 <span>${shortLabel} Achievement</span>
                 <span class="text-purple-600">${projAchPct}%</span>
               </div>
