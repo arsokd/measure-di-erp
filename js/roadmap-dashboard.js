@@ -347,10 +347,10 @@ function _rmStatTile(metricDef, periods, filters) {
   return '<div class="py-2 border-t border-slate-100 first:border-t-0 first:pt-0">' +
     '<div class="flex items-center justify-between gap-3">' +
     '<div class="min-w-0">' +
-    '<div class="text-sm text-slate-500">' + escapeHtml(metricDef.label) + '</div>' +
-    '<div class="text-xl font-black text-slate-900">' + _rmFormatValue(latest.value, metricDef.format) + '</div>' +
-    (deltaHtml ? '<div class="text-xs text-slate-400">' + deltaHtml + '</div>' : '') +
-    (latest.note ? '<div class="text-xs text-slate-400 mt-0.5">' + latest.note + '</div>' : '') +
+    '<div class="text-lg text-slate-500">' + escapeHtml(metricDef.label) + '</div>' +
+    '<div class="text-4xl font-black text-slate-900">' + _rmFormatValue(latest.value, metricDef.format) + '</div>' +
+    (deltaHtml ? '<div class="text-base text-slate-400">' + deltaHtml + '</div>' : '') +
+    (latest.note ? '<div class="text-base text-slate-400 mt-0.5">' + latest.note + '</div>' : '') +
     '</div>' +
     (spark ? '<div class="shrink-0">' + spark + '</div>' : '') +
     '</div></div>';
@@ -376,8 +376,8 @@ function _rmQualitativeHtml(key) {
   var reviewed = rec && rec.reviewed;
   var item = ROADMAP_QUALITATIVE_ITEMS[key];
   return '<div class="flex items-center justify-between gap-2 py-1.5 border-t border-slate-100 first:border-t-0 first:pt-0">' +
-    '<div class="text-sm text-slate-600">' + escapeHtml(item.label) + '</div>' +
-    '<button onclick="toggleRoadmapReviewed(\'' + key + '\')" class="shrink-0 px-2.5 py-1 rounded-lg text-xs font-bold ' +
+    '<div class="text-lg text-slate-600">' + escapeHtml(item.label) + '</div>' +
+    '<button onclick="toggleRoadmapReviewed(\'' + key + '\')" class="shrink-0 px-2.5 py-1 rounded-lg text-base font-bold ' +
     (reviewed ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500') + '">' +
     (reviewed ? ('Reviewed ' + (rec.lastReviewedDate || '')) : 'Not yet - mark reviewed') +
     '</button></div>';
@@ -400,11 +400,11 @@ function toggleRoadmapReviewed(key) {
 // not trended, since there's no historical per-period record of who
 // filled in which field when) ============
 function _rmCompletenessHtml(label, filled, total) {
-  if (total === 0) return '<div class="text-xs text-slate-400 mt-1">No Leads this month to check.</div>';
+  if (total === 0) return '<div class="text-base text-slate-400 mt-1">No Leads this month to check.</div>';
   var pct = Math.round((filled / total) * 100);
   var barClass = pct >= 80 ? 'bg-emerald-500' : (pct >= 50 ? 'bg-amber-500' : 'bg-rose-500');
   return '<div class="mt-1.5 pt-1.5 border-t border-slate-100">' +
-    '<div class="flex items-center justify-between text-xs text-slate-400 mb-0.5">' +
+    '<div class="flex items-center justify-between text-base text-slate-400 mb-0.5">' +
     '<span>' + escapeHtml(label) + ' entered</span><span>' + filled + ' / ' + total + ' (' + pct + '%)</span></div>' +
     '<div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full ' + barClass + '" style="width:' + pct + '%"></div></div>' +
     '</div>';
@@ -967,7 +967,7 @@ function renderRoadmapDashboard() {
         return _rmStatTile(m, periods, filters);
       } catch (e) {
         console.warn('Focus Point ' + pointNum + ' metric "' + m.label + '" failed:', e);
-        return '<div class="text-[11px] text-rose-500 py-1">' + escapeHtml(m.label) + ': could not compute</div>';
+        return '<div class="text-base text-rose-500 py-1">' + escapeHtml(m.label) + ': could not compute</div>';
       }
     }).join('');
 
@@ -981,8 +981,8 @@ function renderRoadmapDashboard() {
     var borderColor = borderPalette[idx % borderPalette.length];
 
     return '<div class="bg-white p-5 rounded-2xl shadow-xs border-4 ' + borderColor + '">' +
-      '<div class="text-xs font-bold text-slate-400 uppercase tracking-wider">Focus Point ' + pointNum + '</div>' +
-      '<div class="text-base font-bold text-slate-900 mb-1">' + escapeHtml(def.title) + '</div>' +
+      '<div class="text-base font-bold text-slate-400 uppercase tracking-wider">Focus Point ' + pointNum + '</div>' +
+      '<div class="text-2xl font-bold text-slate-900 mb-1">' + escapeHtml(def.title) + '</div>' +
       metricsHtml +
       (qualitativeHtml ? '<div class="mt-1">' + qualitativeHtml + '</div>' : '') +
       completenessHtml +
