@@ -165,6 +165,10 @@
             <span class="w-6 h-6 rounded-lg bg-[#982B68]/30 text-[#E283BD] font-black text-[10px] flex items-center justify-center border border-[#982B68]/50">7</span>
             <span class="font-bold text-white">Performance, Scorecards & AOP</span>
           </a>
+          <a href="#sec-reports" class="p-3 bg-slate-800/60 hover:bg-slate-800 rounded-xl border border-slate-700/60 transition-colors flex items-center space-x-2.5">
+            <span class="w-6 h-6 rounded-lg bg-purple-950 text-purple-400 font-black text-[10px] flex items-center justify-center border border-purple-800/50">7b</span>
+            <span class="font-bold text-white">Executive Reports</span>
+          </a>
           <a href="#sec-dashboard" class="p-3 bg-slate-800/60 hover:bg-slate-800 rounded-xl border border-slate-700/60 transition-colors flex items-center space-x-2.5">
             <span class="w-6 h-6 rounded-lg bg-rose-950 text-rose-400 font-black text-[10px] flex items-center justify-center border border-rose-800/50">8</span>
             <span class="font-bold text-white">Executive Dashboard & Ratios</span>
@@ -1052,41 +1056,90 @@
             <p class="text-xs text-slate-400">Scorecard rating engine, Daily Work Management (DWM), Special Assignments & AOP</p>
           </div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-2">
-            <h4 class="font-bold text-[#E283BD] text-sm">🎯 My Scorecard</h4>
-            <p class="text-slate-300">Personal performance hub calculating weighted achievement scores based on active KRAs, target metrics, and quarterly performance ratios.</p>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+            <h4 class="font-bold text-[#E283BD] text-sm">🎯 My Scorecard (my-scorecard.html)</h4>
+            <img src="/img/guide/31-my-scorecard.png" alt="My Scorecard screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+            <p class="text-slate-300">Every employee's personal, real-time target-achievement view (managers/admins can also view any team member's, read-only). Pick a FY to see your KRA cards — each shows Target, Achieved, and Weighted Contribution — plus an editable "Monthly Plan vs Actual" table (Visits/Enquiries/Quotations/Orders/Value).</p>
+            <div class="p-2 bg-slate-900/60 border border-slate-700 rounded-lg text-slate-300"><strong>How the score is actually computed:</strong> for each assigned KRA (rolled up across your whole sub-tree if you manage people), % = achieved ÷ target × 100 (reversed for "lower is better" metrics like Outstanding Payment Days), each multiplied by that KRA's own Weight %, all summed into one Overall Score badge: <strong>Exceeds ≥90%, Meets ≥70%, else Needs Improvement</strong>. Revenue KRAs pull "achieved" from real Won Orders split by your exact Sales Contribution Split % — never an even split.</div>
+            <div class="p-2 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️</strong> A brand-new FY with no prior data defaults some metrics (e.g. Retention %) to "target met" rather than 0% — don't mistake that for a real result.</div>
+            <div class="p-2 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋</strong> Weekly — self-check your own KRA cards are trending right. Monthly/Quarterly — manager reviews each report's Overall Score and the Monthly Plan vs Actual gap.</div>
           </div>
-          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-2">
-            <h4 class="font-bold text-[#E283BD] text-sm">📅 Daily Work Management (DWM) & Special Logic</h4>
-            <p class="text-slate-300">Daily task logging system with intelligent session detection and custom productivity algorithms:</p>
-            <ul class="list-disc list-inside text-slate-400 space-y-1 pt-1">
-              <li><strong>Auto-Selected User:</strong> Synchronizes directly with logged-in user profile.</li>
-              <li><strong>Special Assignments:</strong> Tasks flagged as special assignments (audit, client visit, emergency support) earn a standardized <strong>100% (480 mins)</strong> full-credit productivity score regardless of baseline task minutes.</li>
-              <li><strong>Manager Ratings:</strong> Direct manager review and verification with feedback notes.</li>
-            </ul>
+
+          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+            <h4 class="font-bold text-[#E283BD] text-sm">📅 Daily Work Management (DWM) (dwm.html)</h4>
+            <img src="/img/guide/32-dwm.png" alt="Daily Work Management (DWM) screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+            <p class="text-slate-300">This is where Punch In/Out actually happens now (not on the Attendance page). Two phases each day:</p>
+            <ol class="list-decimal list-inside space-y-1 text-slate-400">
+              <li><strong>Morning, before Punch In:</strong> tick which auto-filled KRA activities you'll do today, adjust End Time as needed, optionally add an "Extra Activity" or a separately-timed "Special Assignment" (audit, client visit, emergency support — earns a standardized <strong>100% / 480-min</strong> full credit regardless of actual minutes). Click <strong>Punch In</strong> — this needs live GPS and locks your plan.</li>
+              <li><strong>Through the day:</strong> set each activity's Accomplishment Status — Done / Partial (needs a 1-99% done figure) / Not Done — with Remarks (mandatory if you tick "Plan changed"). <strong>Punch Out</strong> (GPS-gated too) is blocked until every single activity has a status other than Pending.</li>
+            </ol>
+            <div class="p-2 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️</strong> Punch In fails without GPS; Punch Out is blocked while anything is left "Pending" — resolve every activity first. You can't delete a locked/auto-generated activity, only mark it Not Done with a reason.</div>
+            <div class="p-2 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋</strong> Weekly — scan the 7-day history strip's color dots for anyone stuck red (pending). Monthly — this directly drives the Executive Dashboard's DWM Compliance %: a day with zero logged or all-Pending activities counts as non-compliant, no partial credit.</div>
           </div>
-          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-2">
-            <h4 class="font-bold text-[#E283BD] text-sm">📊 KRAs & Target Metrics</h4>
-            <p class="text-slate-300">Key Result Area definitions specifying quarterly target values, weightage percentages, measurement units, and employee assignments.</p>
+
+          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+            <h4 class="font-bold text-[#E283BD] text-sm">📊 KRAs & Target Metrics (kra-targets.html)</h4>
+            <img src="/img/guide/33-kra-targets.png" alt="KRAs & Target Metrics screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+            <p class="text-slate-300">Admin/Manager screen defining each employee's quarterly KRA targets — what My Scorecard and DWM both read from. Per KRA: Employee, KRA Name, Daily Control (free text, auto-split into DWM activity points), KPI/Target Metric, Annual Target + Half-Yearly/Quarterly/Monthly/Weekly breakdowns, Weight %, Unit.</p>
+            <p class="text-slate-400">Bulk import: a dedicated CSV upload that fuzzy-matches employee names and reports back exactly how many rows were <strong>Matched</strong>, <strong>Unmatched</strong> (name not found in Employee Directory) or <strong>Ambiguous</strong> (multiple name matches).</p>
+            <div class="p-2 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️</strong> Weight % per employee isn't auto-checked to sum to 100 — verify that yourself. A near-miss name spelling in a bulk-import CSV gets reported as Unmatched/Ambiguous rather than silently applied to the wrong person.</div>
+            <div class="p-2 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋</strong> Quarterly, before the quarter starts — confirm every revenue-carrying employee has KRAs set, or My Scorecard shows "No KRAs assigned yet" for them all quarter.</div>
           </div>
-          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-2">
-            <h4 class="font-bold text-[#E283BD] text-sm">🏆 AOP Targets (Annual Operating Plan)</h4>
-            <p class="text-slate-300">Company-wide strategic revenue targets allocated across Equipment Sales, Automation Services, and Spare Parts verticals per FY.</p>
-            <p class="text-slate-400">Also carries the <strong>₹100 Cr Growth Pace</strong> card — enter Years to ₹100 Cr and it calculates the Required Monthly Growth Rate live from your trailing-12-month invoiced revenue.</p>
+
+          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+            <h4 class="font-bold text-[#E283BD] text-sm">⭐ Performance Reviews (reviews.html)</h4>
+            <img src="/img/guide/34-reviews.png" alt="Performance Reviews screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+            <p class="text-slate-300">Structured periodic appraisals that snapshot an employee's real numbers (KPI Achievement %, DWM Compliance %, Attendance %, Daily Productivity Score %) at the moment of review. Pick a cadence (Weekly/Monthly/Quarterly/etc.) — a "Reviews Due" panel auto-flags any direct report with no review logged yet this period. <strong>Log Review</strong> captures Employee, Period, Rating (Exceeds/Meets/Below Expectations), Manager Comments.</p>
+            <div class="p-2 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️</strong> The 4 snapshot %s are frozen at save time — they will not retroactively update if KRAs change later, by design.</div>
+            <div class="p-2 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋</strong> Weekly/Monthly — check "Reviews Due" for gaps. Quarterly — scan the Rating distribution; too many "Meets" with none at either extreme can mean ratings aren't being taken seriously.</div>
           </div>
-          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-2">
-            <h4 class="font-bold text-[#E283BD] text-sm">🎓 Training Log</h4>
-            <p class="text-slate-300">Logs every structured training session — topic, category, duration, facilitator, and who attended and completed it.</p>
+
+          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+            <h4 class="font-bold text-[#E283BD] text-sm">🏆 AOP Targets — Annual Operating Plan (aop-targets.html)</h4>
+            <img src="/img/guide/35-aop-targets.png" alt="AOP Targets screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+            <p class="text-slate-300">Super Admin/Admin-only. Pick a FY to see Company AOP Target, Won Revenue, % Achieved with a status badge (Target Exceeded/On Track/Behind Target). <strong>Set Company AOP</strong> and <strong>Set Vertical Targets</strong> (Sales/Service-Parts/Projects) modals edit it; a Top Sheet table lists every line item with its Owner.</p>
+            <p class="text-slate-400">Also carries the <strong>₹100 Cr Growth Pace</strong> calculator — enter Years to ₹100 Cr and it computes the Required Monthly Growth Rate live from your real trailing-12-month invoiced revenue.</p>
+            <div class="p-2 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️</strong> A future FY with no targets set yet correctly shows all-zero ("not yet set") rather than inventing a number — don't read that as a real 0% achievement.</div>
+            <div class="p-2 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋</strong> Quarterly — Director/Admin reconfirms Company + Vertical targets are current before the quarter starts.</div>
+          </div>
+
+          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+            <h4 class="font-bold text-[#E283BD] text-sm">🎓 Training Log (training-log.html)</h4>
+            <img src="/img/guide/36-training-log.png" alt="Training Log screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+            <p class="text-slate-300">Logs every structured training session — feeds Roadmap Point 14. <strong>Log Training Session</strong>: Topic, Date, Duration (hours), Category, Facilitator, Notes, and an attendee checklist (tick everyone who attended <em>and</em> completed it — at least one attendee required to save).</p>
             <ul class="list-disc list-inside text-slate-400 space-y-1 pt-1">
               <li>Benchmark: 3 sessions a month, minimum 1.5 hours each, spanning a real mix of the four categories.</li>
-              <li>Stat cards show this month vs. benchmark, attendance/completion rate, and this quarter's topic mix.</li>
               <li>Everyone can view the log; only Admin/Super Admin/Manager can log or edit a session.</li>
             </ul>
+            <div class="p-2 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️</strong> A session under 1.5 hours is flagged amber but not blocked. Forgetting the Category skews the quarterly Topic Coverage mix stat.</div>
+            <div class="p-2 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋</strong> Monthly — "This Month vs 3/month" stat. Quarterly — Attendance/Completion Rate % and Topic Mix for lopsided coverage.</div>
+          </div>
+
+          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3 lg:col-span-2">
+            <h4 class="font-bold text-[#E283BD] text-sm">📘 Standard Operating Procedures (sop.html)</h4>
+            <img src="/img/guide/37-sop.png" alt="Standard Operating Procedures (SOP) screen" class="rounded-lg border border-slate-700 w-full max-w-2xl mx-auto shadow-lg" loading="lazy" />
+            <p class="text-slate-300">A static, already very detailed reference manual — not a transactional screen. Covers Day-1 Onboarding, the full Sales/Commercial Lead-to-Cash workflow, Finance/Invoicing/AR, all 3 Service/Spares/AMC verticals, Master Data & Bulk Import, and HR/Attendance/Payroll/Appraisal governance, each as numbered procedures referencing the real screens. <strong>No reviewer cadence applies here</strong> — it's reference material for new joiners and anyone unsure of a process, point people here rather than re-explaining a process from scratch.</p>
           </div>
         </div>
       </section>
-      
+
+      <section id="sec-reports" class="bg-slate-900 border border-purple-900/60 rounded-2xl p-6 shadow-xl space-y-4 print-card">
+        <div class="flex items-center space-x-3 pb-3 border-b border-slate-800">
+          <div class="w-8 h-8 rounded-xl bg-purple-500/20 text-purple-400 font-black flex items-center justify-center text-sm border border-purple-500/30">7b</div>
+          <div>
+            <h3 class="text-lg font-black text-white">Executive Reports (reports.html)</h3>
+            <p class="text-xs text-slate-400">Admin/Super-Admin analytics & export hub, cross-referencing several Roadmap metrics</p>
+          </div>
+        </div>
+        <div class="text-xs text-slate-300 leading-relaxed space-y-3">
+          <img src="/img/guide/38-reports.png" alt="Executive Reports screen" class="rounded-xl border border-slate-700 w-full shadow-lg" loading="lazy" />
+          <p>Entirely restricted to Super Admin/Admin. Key sections, each with its own CSV export: Statutory Financial Statements & <strong>Tally XML Export</strong> (accounting handoff, FY-scoped separately from the on-screen filters), Personnel Revenue Attribution Breakdown, Revenue & Pipeline by Industry, <strong>Top Accounts & Revenue Concentration</strong> (= Roadmap Point 3), New-Hire Ramp Time, <strong>Average Realized Margin per Order</strong> (= Roadmap Point 10), <strong>Deal-Chain Completion Rate</strong> (= Roadmap Point 13).</p>
+          <div class="p-2.5 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️ Common mistake:</strong> exporting Tally XML for the wrong FY — its own selector is separate from this page's regular report filters, easy to miss.</div>
+          <div class="p-2.5 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋 Reviewer checklist:</strong> Quarterly/board-prep — Admin pulls Top Accounts + Margin + Deal-Chain reports as backup evidence for the matching Roadmap Dashboard cards. Finance pulls the Tally XML export at month-end close.</div>
+        </div>
+      </section>
+
       <section id="sec-dashboard" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4 print-card">
         <div class="flex items-center space-x-3 pb-3 border-b border-slate-800">
           <div class="w-8 h-8 rounded-xl bg-rose-500/20 text-rose-400 font-black flex items-center justify-center text-sm border border-rose-500/30">8</div>
