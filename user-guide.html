@@ -141,6 +141,14 @@
             <span class="w-6 h-6 rounded-lg bg-emerald-950 text-emerald-400 font-black text-[10px] flex items-center justify-center border border-emerald-800/50">3</span>
             <span class="font-bold text-white">Sales & Revenue CRM Modules</span>
           </a>
+          <a href="#sec-service" class="p-3 bg-slate-800/60 hover:bg-slate-800 rounded-xl border border-slate-700/60 transition-colors flex items-center space-x-2.5">
+            <span class="w-6 h-6 rounded-lg bg-orange-950 text-orange-400 font-black text-[10px] flex items-center justify-center border border-orange-800/50">3b</span>
+            <span class="font-bold text-white">Service & Quality Modules</span>
+          </a>
+          <a href="#sec-approvals" class="p-3 bg-slate-800/60 hover:bg-slate-800 rounded-xl border border-slate-700/60 transition-colors flex items-center space-x-2.5">
+            <span class="w-6 h-6 rounded-lg bg-rose-950 text-rose-400 font-black text-[10px] flex items-center justify-center border border-rose-800/50">2b</span>
+            <span class="font-bold text-white">Approvals Hub</span>
+          </a>
           <a href="#sec-masterdata" class="p-3 bg-slate-800/60 hover:bg-slate-800 rounded-xl border border-slate-700/60 transition-colors flex items-center space-x-2.5">
             <span class="w-6 h-6 rounded-lg bg-teal-950 text-teal-400 font-black text-[10px] flex items-center justify-center border border-teal-800/50">4</span>
             <span class="font-bold text-white">Master Data & Bulk Import</span>
@@ -314,7 +322,7 @@
               </div>
               <p class="text-[11px] text-slate-400 mt-1">Its own top-level menu (not buried under Sales) — 17 dropdown-list masters (Products, Spare Parts, Client Equipment, Clients, Projects, Lead Source, Industry Vertical, Sector, Currency, Spare Part Category, Complaint Category, SLA Response Tier, AMC Contract Tier, PM Visit Frequency, AMC Invoicing Milestone, AMC Contract Duration, Bank Details) plus CSV bulk upload — feeds every dropdown across the app.</p>
               <span class="inline-block mt-1.5 px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 text-[9px] font-bold uppercase tracking-wide mr-1">View: Everyone</span>
-              <span class="inline-block mt-1.5 px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 text-[9px] font-bold uppercase tracking-wide">Add/Edit/Delete: Master Data Admin or Director Only</span>
+              <span class="inline-block mt-1.5 px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 text-[9px] font-bold uppercase tracking-wide">Add/Edit/Delete: Super Admin / Admin Only</span>
             </a>
           </div>
 
@@ -499,7 +507,7 @@
                   <span class="font-extrabold text-white group-hover:text-sky-300">20. Employee Directory</span>
                   <span class="text-[10px] text-slate-400 font-mono shrink-0">employees.html</span>
                 </div>
-                <p class="text-[11px] text-slate-400 mt-1">Staff roster, supervisor mapping, active headcount master & all 5 approval-authority flags (Primary Approver, Director Ratifier, Final Approver, Finance Head, Master Data Admin).</p>
+                <p class="text-[11px] text-slate-400 mt-1">Staff roster, supervisor mapping, active headcount master & the 4 approval-authority flags (Primary Approver, Director Ratifier, Final Approver, Finance Head) — plus a separate "Can View All Leads" checkbox, unrelated to approvals.</p>
                 <span class="inline-block mt-1.5 px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 text-[9px] font-bold uppercase tracking-wide">Admin / Leadership Only</span>
               </a>
               <a href="attendance.html" class="block p-2 bg-slate-800/80 hover:bg-slate-800 rounded-lg border border-slate-700/80 transition-all hover:border-sky-500 group">
@@ -714,14 +722,17 @@
               </tr>
               <tr>
                 <td class="p-3 font-semibold text-white">🗄️ Master Data (Add / Edit / Delete)</td>
-                <td class="p-3 text-fuchsia-400 font-extrabold" colspan="4">Restricted to the named <strong>Master Data Admin</strong> flag (or Director) only — see note below. Not automatic for any role, including Super Admin/Admin.</td>
+                <td class="p-3 text-fuchsia-400 font-extrabold" colspan="4">Restricted to <strong>Super Admin / Admin roles only</strong>, checked directly by role — see note below.</td>
               </tr>
             </tbody>
           </table>
         </div>
         <div class="p-3.5 bg-purple-950/30 border border-purple-800/60 rounded-xl text-xs text-purple-100 leading-relaxed">
           <strong class="text-purple-300 block mb-1">🔐 Approval & Master Data Authority (independent of Role):</strong>
-          Five named flags — <strong>Primary Approver</strong>, <strong>Director Ratifier</strong>, <strong>Final Approver</strong>, <strong>Finance Head</strong>, and <strong>Master Data Admin</strong> — are assigned per employee on the Employees page. The first, second and third drive the 2-stage approval gate on quotations/orders/invoices (Primary Approver = blocking stage 1, Director Ratifier/Final Approver = non-blocking stage 2 — either one is enough), <strong>Finance Head</strong> covers payment verification and write-off sign-off, and all four surface in the "✅ Approvals" menu with a live pending-count badge. <strong>Senior self-exemption:</strong> if a Primary Approver raises their own quotation/order/invoice, both approval stages are skipped entirely and it's approved instantly — this does not extend to records raised by their own staff. <strong>Master Data Admin</strong> is different — it's a standing edit-authority (not a per-item queue) that controls who can Add/Edit/Delete/Bulk-Upload on the standalone "🗄️ Master Data" menu; everyone else can still view every list, just not change it. All five flags are separate from Super Admin / Admin / Manager / Staff roles — an Admin does not automatically hold any of them unless flagged. <strong>Mr. Ravichandran (Director) holds universal authority</strong>: his sign-off/edit satisfies any of the five gates. As of this revision, Primary Approver is held by Subhashini, Dipa & Anitha; Final Approver by Murugan (alongside the Director); Master Data Admin by the Director plus Murugan and Anitha. Separately (base <strong>role</strong>, not a flag): Mrs. Anitha, Mrs. Subhashini and Ms. Dipa now also hold the <strong>Super Admin</strong> role itself, the same as Mr. Murugan — giving them the same Executive Dashboard, Reports and Master Data menu visibility he has, on top of whatever approval flags are listed above.
+          Four named flags — <strong>Primary Approver</strong>, <strong>Director Ratifier</strong>, <strong>Final Approver</strong>, and <strong>Finance Head</strong> — are assigned per employee on the Employees page. The first, second and third drive the 2-stage approval gate on quotations/orders/invoices (Primary Approver = blocking stage 1, Director Ratifier/Final Approver = non-blocking stage 2 — either one is enough), <strong>Finance Head</strong> covers payment verification and write-off sign-off, and all four surface in the "✅ Approvals" menu with a live pending-count badge. <strong>Senior self-exemption:</strong> if a Primary Approver raises their own quotation/order/invoice, both approval stages are skipped entirely and it's approved instantly — this does not extend to records raised by their own staff. Primary Approver additionally carries a per-vertical restriction (left unchecked = sees all verticals' approvals). All four flags are separate from Super Admin / Admin / Manager / Staff roles — an Admin does not automatically hold any of them unless flagged. <strong>Mr. Ravichandran (Director) holds universal authority</strong>: his sign-off/edit satisfies any of the four gates.
+          <div class="mt-2 p-2.5 bg-slate-900/70 border border-slate-700 rounded-lg text-slate-300">
+            <strong class="text-slate-200">About "Master Data Admin":</strong> this is <em>not</em> a 5th assignable flag — Master Data editing is gated purely by the <strong>Super Admin / Admin role</strong> (see the Master Data section below), with no separate per-employee checkbox for it today.
+          </div>
         </div>
       </section>
 
@@ -733,75 +744,190 @@
             <p class="text-xs text-slate-400">Leads CRM, Quotation Approval Gates, Invoicing Governance, Orders & AR Write-Offs</p>
           </div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-2">
-            <h4 class="font-bold text-emerald-400 text-sm flex items-center space-x-1.5">
-              <span>📈 Leads & Pipeline CRM</span>
-            </h4>
-            <p class="text-slate-300 leading-relaxed">
-              Track commercial deals through the sales pipeline: Contacted &rarr; Qualified (or Trashed) &rarr; Quoted &rarr; Negotiation &rarr; Order Received &rarr; Won (or Lost / Postponed). Quoted, Order Received, and Won update themselves automatically the moment a Quotation is sent, a PO is booked, or an Invoice is raised — you only need to set the stage by hand for Contacted, Qualified, Negotiation, Trashed, Lost, and Postponed.
-            </p>
-            <ul class="list-disc list-inside text-slate-400 space-y-1 pt-1">
-              <li>Lead Owner auto-fills to the logged-in user; Lead Source, Industry Vertical, Project Sector, Vertical Classification & Currency all come from live, admin-editable Master Data lists.</li>
-              <li>Product Name cascades off Industry Vertical + Project Sector; HSN Code, Technical Spec & Price auto-populate read-only from the Product Master once selected.</li>
-              <li><strong>Site/Plant Name</strong> (multi-location clients), <strong>State/Target Cluster</strong> (new-geography pushes) and <strong>Referred By/Consultant</strong> (industry consultant referrals, never a dealer) are optional — fill in only when they apply, and all three carry forward automatically to the Quotation and Order.</li>
-              <li>Filter pipeline by stage, source, and vertical.</li>
-            </ul>
+        <div class="p-3.5 bg-indigo-950/30 border border-indigo-800/60 rounded-xl text-xs text-indigo-100 leading-relaxed">
+          <strong class="text-indigo-300 block mb-1">🔐 The same 2-stage approval pattern appears on Quotations, Orders and Invoices — learn it once:</strong>
+          <strong>Stage 1 (blocking):</strong> the designated <strong>Primary Approver</strong> for that record must sign off before it can be sent/dispatched/booked — nothing moves forward without this. <strong>Stage 2 (non-blocking):</strong> a <strong>Final Approver</strong> or the <strong>Director</strong> records ratification afterward, for oversight — it does not hold anything up. <strong>Senior self-exemption:</strong> if a Primary Approver raises their own record, both stages are skipped and it's approved instantly (this never extends to records raised by their own staff).
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+
+          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+            <h4 class="font-bold text-emerald-400 text-sm flex items-center space-x-1.5"><span>📈 Equipment Sales Leads (leads.html)</span></h4>
+            <img src="/img/guide/12-leads.png" alt="Equipment Sales Leads screen showing the pipeline stage funnel and lead list" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+            <p class="text-slate-300 leading-relaxed">The CRM entry point for every capital-equipment deal. Stages: Contacted &rarr; Qualified (or Trashed) &rarr; Quoted &rarr; Negotiation &rarr; Order Received &rarr; Won (or Lost / Postponed). <strong>Quoted, Order Received and Won move automatically</strong> the moment a Quotation is sent, a PO is booked, or an Invoice is raised — you only set the rest by hand.</p>
+            <ol class="list-decimal list-inside space-y-1 text-slate-400">
+              <li>Click <strong>+ New Lead</strong>. Lead Owner auto-fills to you; pick Lead Source, Industry Vertical, Project Sector, Vertical Classification & Currency from the dropdowns.</li>
+              <li>Add at least one product line — Product Name cascades off Industry Vertical + Project Sector; HSN Code, Spec & Price auto-fill read-only once picked.</li>
+              <li>Add 1&ndash;5 contacts, each needing a Name + Mobile/Phone; mark one as primary.</li>
+              <li>Fill <strong>Next Follow-up Date</strong> &mdash; mandatory while the lead stays open, and this is what drives the Dashboard's Pending Action Leads list.</li>
+              <li>Optional but useful: Site/Plant Name, State/Target Cluster, Referred By/Consultant &mdash; all three carry forward automatically to the Quotation and Order once created.</li>
+            </ol>
+            <div class="p-2.5 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️ Common mistakes:</strong> forgetting Next Follow-up Date (blocks saving an open lead); marking a late-stage dead deal "Trashed" instead of "Lost" (Trashed is only valid before Qualified — use Lost with a reason afterward); leaving Site/Plant Name blank on a multi-site client.</div>
+            <div class="p-2.5 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋 Reviewer checklist:</strong> <em>Weekly</em> &mdash; any lead with no follow-up logged in 7+ days, or stuck in one stage too long. <em>Monthly/Quarterly</em> &mdash; Lead Source mix & conversion (feeds Roadmap Point 6), Target Cluster entries (feeds Point 4).</div>
           </div>
-          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-2">
-            <h4 class="font-bold text-emerald-400 text-sm flex items-center space-x-1.5">
-              <span>📝 Quotations & 2-Stage Approvals</span>
-            </h4>
-            <p class="text-slate-300 leading-relaxed">
-              Structured proposal generation, locked to its source Lead, with the same 2-stage sign-off for every quote regardless of discount:
-            </p>
-            <ul class="list-disc list-inside text-slate-400 space-y-1 pt-1">
-              <li>Search & link a Lead — Customer, Contact, Email/Mobile, Vertical auto-fill and lock.</li>
-              <li>One active quotation per Lead — a duplicate cannot be raised.</li>
-              <li><strong>Stage 1 (blocking):</strong> Primary Approver (Subhashini, Dipa, or Anitha) sign-off required before the quote can be emailed. <strong>Stage 2 (non-blocking):</strong> Final Approver (Murugan or the Director) sign-off recorded afterward. A Primary Approver raising their own quote skips both stages instantly.</li>
-              <li>Every quote email auto-CCs <code>measuredichennai@gmail.com</code>. Pending-approval quotes always sort to the top; already-invoiced ones hide by default (searchable).</li>
-            </ul>
+
+          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+            <h4 class="font-bold text-emerald-400 text-sm flex items-center space-x-1.5"><span>📝 Equipment Quotations (quotations.html)</span></h4>
+            <img src="/img/guide/13-quotations.png" alt="Equipment Quotations screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+            <p class="text-slate-300 leading-relaxed">Turns a qualified Lead into a formal, itemized commercial offer.</p>
+            <ol class="list-decimal list-inside space-y-1 text-slate-400">
+              <li>Click <strong>+ New Quotation</strong> and search/link a Lead &mdash; Customer, Contact, Email/Mobile & Vertical auto-fill and lock. <strong>One active quotation per Lead</strong>: the system blocks linking a Lead that already has one, so revise/delete the existing one instead of duplicating.</li>
+              <li>Add at least one item line (mandatory) and set Next Follow-up Date while a decision is pending.</li>
+              <li>Save &mdash; it now waits for the <strong>Primary Approver</strong> (blocking) before it can be emailed.</li>
+              <li>Once approved, click <strong>Send</strong> with a recipient email &mdash; this dispatches it (auto-CC'd to the company's own address), marks it "Sent to Customer," and auto-advances the Lead to "Quoted."</li>
+              <li>Editing an already-sent quotation requires typing a reason &mdash; no exceptions.</li>
+            </ol>
+            <div class="p-2.5 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️ Common mistakes:</strong> trying to re-link a Lead that already has a live quote; forgetting the mandatory edit-reason; assuming "approved" means "sent" &mdash; approval only unlocks sending, a human still clicks Send.</div>
+            <div class="p-2.5 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋 Reviewer checklist:</strong> <em>Weekly</em> &mdash; quotations waiting on Primary Approver for several days. <em>Monthly/Quarterly</em> &mdash; Quote&rarr;Order conversion rate; discount % compliance (feeds Roadmap Point 10).</div>
           </div>
-          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-2">
-            <h4 class="font-bold text-emerald-400 text-sm flex items-center space-x-1.5">
-              <span>🧾 Invoices & Compliance</span>
-            </h4>
-            <p class="text-slate-300 leading-relaxed">
-              Tax and Proforma invoicing with the same 2-stage gate applied to every invoice, no value threshold:
-            </p>
-            <ul class="list-disc list-inside text-slate-400 space-y-1 pt-1">
-              <li>Automatic 18% GST calculation, HSN/SAC & PAN compliance.</li>
-              <li>Primary Approver sign-off blocks client dispatch; Director ratification is recorded non-blocking afterward.</li>
-              <li>Seamless sync with AR collection aging.</li>
-            </ul>
+
+          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+            <h4 class="font-bold text-emerald-400 text-sm flex items-center space-x-1.5"><span>📦 Equipment Orders (orders.html)</span></h4>
+            <img src="/img/guide/14-orders.png" alt="Equipment Orders screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+            <p class="text-slate-300 leading-relaxed">Books a confirmed customer PO against an <strong>Approved</strong> quotation &mdash; nothing here is typed free-hand once a quote is picked.</p>
+            <ol class="list-decimal list-inside space-y-1 text-slate-400">
+              <li>Pick the Customer, then their Approved, not-yet-booked Quotation (auto-selects if only one exists) &mdash; Order Value, GST and 1st Advance terms lock in from it.</li>
+              <li>Fill the <strong>Sales Contribution Split</strong>: every contributor needs a % and a Role (Lead Generation / Follow-up / Objection Handling / Negotiation / Closing / Other). It must total <strong>exactly 100%</strong> &mdash; use "Fix to 100%" to auto-balance. This split is what feeds each person's Target Achievement on the Leaderboard.</li>
+              <li>Enter BG/PG amount, expiry and retention terms if applicable.</li>
+              <li>Save &mdash; same 2-stage approval as Quotations.</li>
+            </ol>
+            <div class="p-2.5 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️ Common mistakes:</strong> leaving the split at anything but exactly 100% (blocks saving); not giving every contributor a Role (also blocks saving); trying to manually edit Order Value instead of picking the right Quotation.</div>
+            <div class="p-2.5 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋 Reviewer checklist:</strong> <em>Weekly</em> &mdash; orders stuck awaiting approval. <em>Monthly/Quarterly</em> &mdash; this is the core event behind Roadmap Points 1 & 12 (Run-Rate/KRA vs AOP); check the split isn't being gamed (one person always at 100%).</div>
           </div>
-          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-2">
-            <h4 class="font-bold text-emerald-400 text-sm flex items-center space-x-1.5">
-              <span>📦 Orders & Contracts</span>
-            </h4>
-            <p class="text-slate-300 leading-relaxed">
-              Book a customer PO against their Approved quotation — valuation, tax and 1st advance terms are locked and pulled straight from the quote, never typed in.
-            </p>
-            <ul class="list-disc list-inside text-slate-400 space-y-1 pt-1">
-              <li>Customer dropdown &rarr; only that customer's Approved, not-yet-booked quotations appear.</li>
-              <li>Mandatory 100% Sales Contribution Split, entered manually, feeds each contributor's AOP achievement in real time.</li>
-              <li>Same 2-stage approval as quotations/invoices; already-invoiced orders hide by default (searchable).</li>
-              <li>BG/PG amount, expiry, and retention terms entered manually per contract.</li>
-            </ul>
+
+          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+            <h4 class="font-bold text-emerald-400 text-sm flex items-center space-x-1.5"><span>🧾 Equipment Invoices (invoices.html)</span></h4>
+            <img src="/img/guide/15-invoices.png" alt="Equipment Invoices screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+            <p class="text-slate-300 leading-relaxed">Raises Proforma or Tax billing against a booked Order. <strong>Restricted to the Finance & Accounts department</strong> regardless of role.</p>
+            <ol class="list-decimal list-inside space-y-1 text-slate-400">
+              <li>Create a Proforma first if needed, then convert it to a Tax Invoice with one click once ready.</li>
+              <li>Milestone tag defaults to "Standard Commercial Milestone" or auto-fills from the order's advance % (e.g. "25% Advance on PO Acceptance").</li>
+              <li>Enter Customer GSTIN &mdash; validated to exactly 15 characters in the standard format (leave blank only for a genuinely unregistered customer).</li>
+              <li>Save &mdash; same 2-stage approval; <strong>dispatch to client is blocked until Primary Approver sign-off.</strong></li>
+            </ol>
+            <div class="p-2.5 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️ Common mistakes:</strong> a malformed GSTIN (rejected with a format example); trying to dispatch before approval (explicitly blocked); someone outside Finance & Accounts trying to raise one (blocked entirely).</div>
+            <div class="p-2.5 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋 Reviewer checklist:</strong> <em>Weekly</em> &mdash; invoices awaiting approval too long; Proformas not yet converted after delivery. <em>Monthly/Quarterly</em> &mdash; feeds Roadmap Points 3, 8 & 9, all computed from <strong>invoiced</strong> value, not order value.</div>
           </div>
-          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-2">
-            <h4 class="font-bold text-emerald-400 text-sm flex items-center space-x-1.5">
-              <span>💳 Payments & AR Write-Offs</span>
-            </h4>
-            <p class="text-slate-300 leading-relaxed">
-              Accounts Receivable (AR) management with Finance Head payment verification and 3-way write-off/goodwill sign-off.
-            </p>
-            <ul class="list-disc list-inside text-slate-400 space-y-1 pt-1">
-              <li>Every advance / part / final payment needs Finance Head sign-off before it counts as recognized revenue anywhere in the app.</li>
-              <li>Write-off/goodwill client & invoice pickers are strictly limited to accounts with real pending AR.</li>
-              <li><strong>3-Way Sign-Off:</strong> Primary Approver + Finance Head + Director must all approve. Once approved, the amount reduces Net Profit in the P&amp;L, Trade Receivables on the Balance Sheet, and appears as a non-cash memo in the Cash Flow Statement.</li>
-            </ul>
+
+          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+            <h4 class="font-bold text-emerald-400 text-sm flex items-center space-x-1.5"><span>💳 Payments & Collections (payments.html)</span></h4>
+            <img src="/img/guide/16-payments.png" alt="Payments & Collections screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+            <p class="text-slate-300 leading-relaxed">Records money actually received, and separately handles write-offs/goodwill on amounts that will never be collected.</p>
+            <ol class="list-decimal list-inside space-y-1 text-slate-400">
+              <li>Log a received payment against its invoice. <strong>It does not count as recognized revenue anywhere in the app until the Finance Head verifies it</strong> &mdash; this is a real, separate step, not automatic.</li>
+              <li>Settlement receipts/reminders dispatch by email and log to the audit trail automatically.</li>
+              <li>For AR that truly won't be collected: raise a Write-Off/Goodwill request (amount capped at the current balance). It needs <strong>all three</strong> &mdash; Primary Approver, Finance Head, <em>and</em> Director &mdash; to sign off before the invoice balance actually reduces; any one of the three can reject it.</li>
+              <li>Mark PG/BG security as "released and collected" separately once returned.</li>
+            </ol>
+            <div class="p-2.5 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️ Common mistakes:</strong> assuming a logged payment is already "revenue" (it isn't until Finance Head verifies); an adjustment request larger than the remaining balance (blocked); expecting a write-off to clear with only 1&ndash;2 of the 3 sign-offs.</div>
+            <div class="p-2.5 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋 Reviewer checklist:</strong> <em>Weekly</em> &mdash; unverified payments in queue; adjustment requests missing a sign-off. <em>Monthly/Quarterly</em> &mdash; the primary input to Roadmap Point 11 (DSO/Overdue Value); a Finance Head backlog here silently inflates DSO.</div>
           </div>
+
+          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+            <h4 class="font-bold text-emerald-400 text-sm flex items-center space-x-1.5"><span>🗂️ Audit & Activity Trail (audit-logs.html)</span></h4>
+            <img src="/img/guide/17-audit-logs.png" alt="Audit & Activity Trail screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+            <p class="text-slate-300 leading-relaxed">A read-only universal ledger &mdash; every create/edit/approve/delete action across the <strong>whole app</strong>, with who did it, when, and a before/after diff. There's nothing to fill in here; it's pure oversight, used reactively ("who changed this invoice and when") rather than on a fixed schedule.</p>
+            <div class="p-2.5 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋 Reviewer checklist:</strong> no fixed cadence applies &mdash; check it when something looks wrong and you need to know who touched it. Admin/Leadership-only.</div>
+          </div>
+
+        </div>
+      </section>
+
+      <section id="sec-service" class="bg-slate-900 border border-orange-900/60 rounded-2xl p-6 shadow-xl space-y-4 print-card">
+        <div class="flex items-center space-x-3 pb-3 border-b border-slate-800">
+          <div class="w-8 h-8 rounded-xl bg-orange-500/20 text-orange-400 font-black flex items-center justify-center text-sm border border-orange-500/30">3b</div>
+          <div>
+            <h3 class="text-lg font-black text-white">Service & Quality Modules</h3>
+            <p class="text-xs text-slate-400">Service & Spares Leads → Service Tickets, Warranty, Spare Parts & the full AMC lifecycle (8 screens)</p>
+          </div>
+        </div>
+        <div class="text-xs text-slate-300 leading-relaxed space-y-4">
+          <p>A Service & Spares Lead carries one field, <strong>Type</strong> (Spare Parts Lead / Paid Service Lead / AMC Comprehensive / AMC Renewal / Calibration & Certification / Breakdown Repair), which decides everything downstream — its badge color and which "Convert" button appears (to a Service Ticket, or to a Quotation pre-filled with the right quote type).</p>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+              <h4 class="font-bold text-orange-300 text-sm">🧲 Service & Spares Leads (service-leads.html)</h4>
+              <img src="/img/guide/18-service-leads.png" alt="Service & Spares Leads screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+              <p>Shared intake funnel for all 3 verticals below. Pick an existing Customer (not a new prospect) — Equipment Model & Serial cascade from the Client Equipment Master, and Contact details auto-suggest from past records. Stages: Inquiry Ingestion → Site Inspection Scheduled → Scope & Pricing Evaluated → Quotation Submitted → Commercial Negotiation → Contract Won/Confirmed.</p>
+              <div class="p-2 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️</strong> Always use the "Convert" buttons (to a Ticket or pre-filled Quotation) instead of retyping — and double check <strong>Type</strong>, since it drives everything that follows.</div>
+              <div class="p-2 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋</strong> Weekly — any lead stuck at one stage. Monthly — stage-to-stage drop-off by Type.</div>
+            </div>
+
+            <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+              <h4 class="font-bold text-orange-300 text-sm">🔧 Service Tickets & QC (service-tickets.html)</h4>
+              <img src="/img/guide/19-service-tickets.png" alt="Service Tickets & QC screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+              <p>Breakdown/repair desk. Customer → Model → Serial cascades; set Complaint Category & Severity (Low/Medium/High). Board: Open → In Progress → Pending Parts/Escalated → Resolved → Closed. <strong>Automatic repeat-defect detection:</strong> if the same Serial had a ticket closed within the last 10 days, a "REPETITIVE DEFECT DETECTED" banner fires, auto-escalates to High severity, and flags it for root-cause QC audit. SLA response window pulls live from the SLA Response Tier Master based on severity.</p>
+              <div class="p-2 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️</strong> Always enter the Serial Number — skipping it breaks repeat-defect detection entirely.</div>
+              <div class="p-2 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋</strong> Weekly — open/escalated count, any repeat-defect flags. Monthly — resolution-rate by technician.</div>
+            </div>
+
+            <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+              <h4 class="font-bold text-orange-300 text-sm">🛡️ Warranty & Equipment Health (warranty-management.html)</h4>
+              <img src="/img/guide/20-warranty-management.png" alt="Warranty & Equipment Health screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+              <p>Tracks installed-base warranty coverage. Enter Equipment + Serial and a warranty start date + duration — expiry is calculated automatically, and status (Active / Expiring Soon / Expired) is computed, never set by hand. "Log Warranty Claim/RMA" auto-numbers a claim (RMA-&lt;year&gt;-&lt;3-digit&gt;) with a root-cause field, logged to the audit trail.</p>
+              <div class="p-2 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️</strong> There's no 1-click "convert to AMC" button when warranty expires — starting an AMC renewal conversation is a manual follow-up you have to remember to do.</div>
+              <div class="p-2 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋</strong> Monthly — "Expiring Soon" count, to start AMC renewal conversations before coverage lapses.</div>
+            </div>
+
+            <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+              <h4 class="font-bold text-orange-300 text-sm">⚙️ Spare Parts Sales Hub (parts-sales.html)</h4>
+              <img src="/img/guide/21-parts-sales.png" alt="Spare Parts Sales Hub screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+              <p>Spare parts catalog & margin management. Enter Part Name/Category (from Master Data), Cost Price and Selling Price — <strong>margin % calculates live as you type</strong>, both on the form and in the listing table. Margin ≥40% shows green, below shows amber as a visual cue only (not a hard block).</p>
+              <div class="p-2 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️</strong> Keep Cost Price and Selling Price in the same unit — mixing units silently produces a nonsense margin %.</div>
+              <div class="p-2 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋</strong> Monthly — average margin % stat, any part under the 40% amber line.</div>
+            </div>
+          </div>
+
+          <p class="pt-1"><strong class="text-orange-300">AMC (Annual Maintenance Contracts) — 4 screens:</strong></p>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+              <h4 class="font-bold text-orange-300 text-sm">📑 AMC Contracts & PM Visits (amc-contracts.html)</h4>
+              <img src="/img/guide/22-amc-contracts.png" alt="AMC Contracts & PM Visits screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+              <p>Registry of booked AMC contracts with quarterly Preventive Maintenance (PM) visit tracking — each quarter has its own Completed/Pending status. Status (Active/Expiring Soon/Expired) computes automatically, same as Warranty. "Generate Renewal Quotation" links to the general Quotations screen with <code>quoteType=AMC</code> — note that <strong>amc-quotes.html (below) is a separate screen</strong> that can also produce an AMC quotation, so two different paths can both end up creating one.</p>
+              <div class="p-2 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️</strong> Mark each PM visit Completed right after the site visit — an unmarked visit silently understates data-entry completeness used elsewhere.</div>
+              <div class="p-2 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋</strong> Monthly — PM visits done vs. due this quarter, Expiring Soon value. Quarterly — renewal pipeline.</div>
+            </div>
+
+            <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+              <h4 class="font-bold text-orange-300 text-sm">📝 AMC & Service Quotations (amc-quotes.html)</h4>
+              <img src="/img/guide/23-amc-quotes.png" alt="AMC & Service Quotations screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+              <p>Itemized AMC commercial proposals. Pick Customer and Plant Site (or "+ Add New Site"), AMC Classification/Duration/PM Frequency/Response SLA (all Master Data-driven), Spare Parts Discount % (defaults 15%), Annual Value, Equipment Coverage, Special Terms.</p>
+              <div class="p-2 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️ Known limitation:</strong> the status dropdown offers "Pending Approval," but saving a quote here currently sets it straight to <strong>Approved</strong> every time — there is no real pending-approval step on this particular screen yet, unlike Quotations/Orders/Invoices. Don't expect a sign-off step to block it.</div>
+              <div class="p-2 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋</strong> Monthly — Conversion Rate (Converted ÷ Total).</div>
+            </div>
+
+            <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+              <h4 class="font-bold text-orange-300 text-sm">📦 AMC & Service Orders (amc-orders.html)</h4>
+              <img src="/img/guide/24-amc-orders.png" alt="AMC & Service Orders screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+              <p>Booked AMC contracts/service agreements. Use "Convert to AMC Order" on an AMC Quotation — it carries the data across and flips the source quote to "Converted to Order." There's effectively just one status here: Active.</p>
+              <div class="p-2 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋</strong> Monthly — Active orders vs. Approved quotes not yet converted (conversion lag).</div>
+            </div>
+
+            <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+              <h4 class="font-bold text-orange-300 text-sm">🧾 AMC & Service Invoices (amc-invoices.html)</h4>
+              <img src="/img/guide/25-amc-invoices.png" alt="AMC & Service Invoices screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+              <p>Milestone-based AMC billing with SAC (Services Accounting Code) tax invoices. Pick a Milestone Billing Description (dropdown + free-text "Other"), enter the amount. Only two states: <strong>Approved</strong> (default on save) and <strong>Paid</strong>, toggled with one "Mark Paid" button that stamps/clears the payment date.</p>
+              <div class="p-2 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️</strong> Forgetting to click "Mark Paid" after collection leaves AR tracking stale.</div>
+              <div class="p-2 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋</strong> Weekly — unpaid milestone list. Monthly — total paid vs. outstanding.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="sec-approvals" class="bg-slate-900 border border-rose-900/60 rounded-2xl p-6 shadow-xl space-y-4 print-card">
+        <div class="flex items-center space-x-3 pb-3 border-b border-slate-800">
+          <div class="w-8 h-8 rounded-xl bg-rose-500/20 text-rose-400 font-black flex items-center justify-center text-sm border border-rose-500/30">2b</div>
+          <div>
+            <h3 class="text-lg font-black text-white">Approvals Hub (approvals.html)</h3>
+            <p class="text-xs text-slate-400">One inbox for everything awaiting your sign-off, company-wide</p>
+          </div>
+        </div>
+        <div class="text-xs text-slate-300 leading-relaxed space-y-3">
+          <img src="/img/guide/10-approvals.png" alt="Approvals Hub screen showing pending items across Quotations, Orders, Invoices, Payments and Travel Claims" class="rounded-xl border border-slate-700 w-full shadow-lg" loading="lazy" />
+          <p>This page only shows sections you actually hold authority over, and only when non-empty: <strong>Travel Expense Claims</strong> (if you're someone's Reporting Manager), <strong>Quotations / Orders / Invoices</strong> — Primary or Final Approval (if you hold that flag), <strong>Travel Pre-Approvals</strong> (Manager/Director), <strong>Payments</strong> — Finance Verification, and <strong>Write-Offs/Goodwill</strong> sign-off.</p>
+          <p>You see something here if you hold one of the 4 named authority flags (Primary Approver, Final Approver, Finance Head, Director Ratifier — all assigned on the Employee Directory) <strong>or</strong> are literally someone's Reporting Manager — travel claims route to a manager that way regardless of any flag.</p>
+          <div class="p-2.5 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️ Common mistake:</strong> a manager with no approval flags assuming this page will be empty for them — they'll still see their direct reports' travel claims here, since that route doesn't need a flag.</div>
+          <div class="p-2.5 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋 Reviewer checklist:</strong> this is a live daily queue for anyone holding a flag, not a periodic report — the badge color (amber = pending, green = all clear) is the at-a-glance signal to act on immediately.</div>
         </div>
       </section>
 
@@ -814,31 +940,39 @@
           </div>
         </div>
         <p class="text-xs text-slate-300 leading-relaxed">
-          17 dropdown-list masters spanning every vertical, plus CSV bulk upload, all under one menu that used to be buried inside Sales:
+          20 dropdown-list masters spanning every vertical, plus CSV bulk upload, all under one menu that used to be buried inside Sales:
         </p>
+
+        <img src="/img/guide/11-master-data.png" alt="Master Data & Bulk Import screen showing the 20 master-list tabs and the Add/Bulk Upload/Template buttons" class="rounded-xl border border-slate-700 w-full shadow-lg" loading="lazy" />
+
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
           <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-2">
-            <h4 class="font-bold text-teal-300 text-sm">What it manages</h4>
+            <h4 class="font-bold text-teal-300 text-sm">What it manages (20 tabs)</h4>
             <ul class="list-disc list-inside text-slate-400 space-y-1">
-              <li><strong>Sales/CRM:</strong> Lead Source, Industry Vertical, Project Sector, Vertical Classification, Currency, Products & Technical Specs.</li>
-              <li><strong>Service & Spare Parts:</strong> Client Installed Equipment, Complaint/Fault Category, SLA Response Policy, Spare Part Category.</li>
+              <li><strong>Sales/CRM:</strong> Lead Source, Industry Vertical, Project Sector, Vertical Classification, Currency, Products & Technical Specs, HSN Codes, Companies, Clients, Projects.</li>
+              <li><strong>Service & Spare Parts:</strong> Client Equipment Roster, Complaint/Fault Category, SLA Response Policy, Spare Part Category, Components.</li>
               <li><strong>AMC:</strong> AMC Contract Tier, PM Visit Frequency, AMC Invoicing Milestone, AMC Contract Duration.</li>
-              <li><strong>Finance & Entities:</strong> Bank Details, Clients, Projects.</li>
-              <li>CSV bulk upload works on whichever dataset tab is open, with a downloadable template per tab.</li>
+              <li><strong>Finance & Entities:</strong> Company Bank Accounts.</li>
+              <li>Pick a tab, then <strong>"+ Add Master Record"</strong> for one item, or <strong>"Download Template" → fill → "Bulk Upload CSV"</strong> for many — scoped to whichever tab is open.</li>
             </ul>
           </div>
           <div class="p-4 bg-amber-950/30 rounded-xl border border-amber-800/60 space-y-2">
-            <h4 class="font-bold text-amber-300 text-sm">Who can change it</h4>
+            <h4 class="font-bold text-amber-300 text-sm">Who can change it (today, in the running app)</h4>
             <ul class="list-disc list-inside text-slate-300 space-y-1">
               <li><strong>View:</strong> every signed-in user — needed so every page's dropdowns populate correctly.</li>
-              <li><strong>Add / Edit / Delete / Bulk Upload:</strong> only the <strong>Master Data Admin</strong> flag (or Director) — see RBAC above. Enforced both in the app screen and by the Firestore database itself.</li>
-              <li>Currently: the Director, Mr. Murugan, and Mrs. Anitha.</li>
+              <li><strong>Add / Edit / Delete / Bulk Upload:</strong> <strong>Super Admin and Admin roles only</strong>, checked directly by role — not by a separate assignable flag.</li>
             </ul>
           </div>
         </div>
+
         <div class="p-3.5 bg-sky-950/30 border border-sky-800/60 rounded-xl text-xs text-sky-100 leading-relaxed">
           <strong class="text-sky-300 block mb-1">🏷️ Vertical tagging is consistent (and required) across both product catalogs:</strong>
           There are two separate product-like lists that serve different purposes - <strong>Products &amp; Technical Specs</strong> (big-ticket equipment quoted through Leads/Quotations) and the <strong>Spare Parts Sales Hub's own catalog</strong> (stocked service/replacement components, with inventory fields Products doesn't need). They're deliberately kept separate, but both now require a <strong>Vertical</strong> (Projects / Onboard / Crane / Service and Parts) using the same Vertical Classification list - so the Add Lead form's Product Name dropdown, and any future vertical-based filtering on Spare Parts, are always driven by real, consistently-tagged data instead of an optional field admins might skip.
+        </div>
+
+        <div class="p-3.5 bg-rose-950/30 border border-rose-800/60 rounded-xl text-xs text-rose-100 leading-relaxed">
+          <strong class="text-rose-300 block mb-1">☠️ Danger zone — "Delete Leads by Number":</strong>
+          A Super Admin/Admin-only tool on this page that permanently deletes specific leads by their lead number, both on this device and in the shared cloud database. It shows a preview before you commit, but once confirmed <strong>it cannot be undone</strong>. Only use it to clean up genuine test/duplicate data, never on a lead that's progressed into a real Quotation/Order/Invoice chain.
         </div>
       </section>
 
@@ -851,31 +985,30 @@
           </div>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-2">
-            <h4 class="font-bold text-indigo-300 text-sm flex items-center space-x-1.5">
-              <span>💰 Expenses & Profit Center</span>
-            </h4>
-            <p class="text-slate-300 leading-relaxed">
-              Log project-wise operational expenses, direct material costs, travel claims, and overheads.
-            </p>
-            <ul class="list-disc list-inside text-slate-400 space-y-1 pt-1">
-              <li>Multi-project split allocation and category categorization.</li>
-              <li>Compare total vertical revenue against vertical operating expenses.</li>
-              <li>Track net profit margin % per project and customer account.</li>
-            </ul>
+          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+            <h4 class="font-bold text-indigo-300 text-sm flex items-center space-x-1.5"><span>💰 Expenses & Profit Center (expenses.html)</span></h4>
+            <img src="/img/guide/26-expenses.png" alt="Expenses & Profit Center screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+            <p class="text-slate-300 leading-relaxed">Seven tabs: Travel Pre-Approvals & Extensions, Expense & Travel Ledger, Revenue & Multi-Project Expense Splitting, Master Expense Limits Policy, Project Profit Center, Budget vs Actual, and the full Financial Statements (P&L, Balance Sheet, Cash Flow).</p>
+            <ol class="list-decimal list-inside space-y-1 text-slate-400">
+              <li><strong>Before</strong> travel: click <strong>"+ Submit Travel Claim"</strong> for pre-approval. It routes to the claimant's actual Reporting Manager (set on their Employee record) — falls back to the Director if no manager is set.</li>
+              <li><strong>After</strong> a spend: click <strong>"+ Log Expense"</strong> directly, under the right category and project split.</li>
+              <li>Review profit per project/customer under Project Profit Center and Budget vs Actual.</li>
+            </ol>
+            <div class="p-2 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️</strong> A claim has nowhere to route if the claimant's Employee record has no Reporting Manager set — fix that on Employee Directory first. Don't confuse "Log Expense" (after the fact) with "Submit Travel Claim" (before travel, needs pre-approval).</div>
+            <div class="p-2 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋</strong> Weekly — clear the Travel Pre-Approvals queue. Monthly/Quarterly — Project Profit Center, Budget vs Actual, and the full P&L/Balance Sheet/Cash Flow.</div>
           </div>
-          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-2">
-            <h4 class="font-bold text-indigo-300 text-sm flex items-center space-x-1.5">
-              <span>💵 Payroll & CTC Administration</span>
-            </h4>
-            <p class="text-slate-300 leading-relaxed">
-              Complete monthly salary ledger, statutory deductions (PF/ESI/TDS), and employee CTC breakdown.
-            </p>
-            <ul class="list-disc list-inside text-slate-400 space-y-1 pt-1">
-              <li>Basic, HRA, Special Allowance, and Performance Incentives breakdown.</li>
-              <li>Disbursement tracking and monthly payroll disbursement logs.</li>
-              <li>Automated salary calculation adjusted for monthly attendance loss-of-pay (LOP).</li>
-            </ul>
+          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+            <h4 class="font-bold text-indigo-300 text-sm flex items-center space-x-1.5"><span>💵 Payroll & CTC Administration (payroll.html)</span></h4>
+            <img src="/img/guide/27-payroll.png" alt="Payroll & CTC Administration screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+            <p class="text-slate-300 leading-relaxed">Admin/Leadership-only, and <strong>read-only/computed</strong> — there's nothing to manually enter per employee here; it all derives from Attendance.</p>
+            <ol class="list-decimal list-inside space-y-1 text-slate-400">
+              <li>Pick a <strong>Payroll Period</strong> from the dropdown.</li>
+              <li>Review the table: Fixed Gross, LOP Cut, Statutory PF/ESI, Advance Recovered, Net Salary, Status per employee.</li>
+              <li>Open any row's printable Payslip (Basic/HRA/Conveyance/Special Allowance breakdown, deductions, net-in-words, signature lines).</li>
+              <li>Click <strong>"Process & Approve Payroll"</strong> to finalize the period once attendance for the month is final.</li>
+            </ol>
+            <div class="p-2 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️ Heads up:</strong> the Payroll Period dropdown currently lists a fixed set of months — if the month you need isn't there yet, that list needs to be extended (ask for this to be updated as time goes on).</div>
+            <div class="p-2 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋</strong> Monthly — run "Process & Approve Payroll" after attendance is final; spot-check LOP deductions against Attendance's own history for 2-3 employees.</div>
           </div>
         </div>
       </section>
@@ -888,18 +1021,25 @@
             <p class="text-xs text-slate-400">Roster, punch logs, leaves, direct reportees, org hierarchy</p>
           </div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-2">
-            <h4 class="font-bold text-amber-300 text-sm">👥 Employee Directory</h4>
-            <p class="text-slate-300">Complete staff roster including role, department, reporting supervisor, contact details, and account active status.</p>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+            <h4 class="font-bold text-amber-300 text-sm">👥 Employee Directory (employees.html)</h4>
+            <img src="/img/guide/28-employees.png" alt="Employee Directory screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+            <p class="text-slate-300">Staff roster, and the actual place where every approval flag is assigned. Key fields: <strong>Reports To</strong> (drives the whole manager hierarchy — My Team, travel-claim routing, everything), 4 "Approval Authority" checkboxes (Primary Approver — with an optional per-vertical restriction, Director Ratifier, Final Approver, Finance Head — each with an inline plain-English note on what it gates), a separate "Can View All Leads" checkbox, and Payroll & Bank Details (Monthly CTC, Bank Name/Account/IFSC, PAN).</p>
+            <div class="p-2 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋</strong> Quarterly — review who holds each approval flag and whether it still matches who should hold that authority; confirm every revenue-carrying employee has a Reporting Manager set.</div>
           </div>
-          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-2">
-            <h4 class="font-bold text-amber-300 text-sm">⏰ Attendance & Leaves</h4>
-            <p class="text-slate-300">Daily punch-in / punch-out time tracking, shift duration calculation, leave requests, and manager approval workflow.</p>
+          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3">
+            <h4 class="font-bold text-amber-300 text-sm">⏰ Attendance & Leaves (attendance.html)</h4>
+            <img src="/img/guide/29-attendance.png" alt="Attendance & Leaves screen" class="rounded-lg border border-slate-700 w-full shadow-lg" loading="lazy" />
+            <p class="text-slate-300">Actual Punch In/Out now happens on the <strong>DWM page</strong> (see Performance & Strategy below), not here — this screen shows status/history and handles corrections. History shows Punch In/Out times, GPS location (clickable map link when real coordinates exist), worked hours, DWM completion, and a manager ratification badge (Pending/Ratified/Modified/Rejected). Use <strong>"Request Correction"</strong> only for a missed <em>past</em> day (mandatory reason) — today always uses the normal DWM flow instead.</p>
+            <div class="p-2 bg-amber-950/30 border border-amber-800/50 rounded-lg text-amber-200"><strong>⚠️</strong> You can't request a "correction" for today — that's blocked by design.</div>
+            <div class="p-2 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋</strong> Weekly — scan for repeated "Not Punched In" days.</div>
           </div>
-          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-2">
-            <h4 class="font-bold text-amber-300 text-sm">🏢 My Team Workspace</h4>
-            <p class="text-slate-300">Dedicated manager dashboard showing direct reportees, team attendance summary, and pending review requests.</p>
+          <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-3 lg:col-span-2">
+            <h4 class="font-bold text-amber-300 text-sm">🏢 My Team Workspace (my-team.html)</h4>
+            <img src="/img/guide/30-my-team.png" alt="My Team workspace screen" class="rounded-lg border border-slate-700 w-full max-w-xl mx-auto shadow-lg" loading="lazy" />
+            <p class="text-slate-300">A manager's (or Admin's, company-wide) home base for their direct reports. Each person's card shows today's DWM status, today's Attendance, and a hierarchy-aware weighted KPI % (a manager's own card rolls up their <em>whole</em> sub-tree's revenue, not just their individual target). Also has Create Login / Reset Password, and dedicated panels for <strong>pending attendance corrections</strong> and <strong>pending score ratifications</strong> awaiting this manager's decision — this is the only place those two surface for action.</p>
+            <div class="p-2 bg-emerald-950/30 border border-emerald-800/50 rounded-lg text-emerald-100"><strong>📋</strong> Daily/Weekly for any manager — clear pending corrections and ratifications here; don't let them pile up.</div>
           </div>
         </div>
       </section>
