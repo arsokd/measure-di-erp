@@ -246,3 +246,28 @@
     document.addEventListener('DOMContentLoaded', function() {
       checkAuth([]);
     });
+
+    // Guide language toggle (English / Tamil / Hindi). Screenshots and
+    // section numbers are language-neutral; only [data-lang="xx"] text
+    // blocks switch. Choice is remembered per browser via localStorage.
+    function setGuideLanguage(lang) {
+      if (['en', 'ta', 'hi'].indexOf(lang) === -1) lang = 'en';
+      document.body.setAttribute('data-guide-lang', lang);
+      try { localStorage.setItem('guideLang', lang); } catch (e) {}
+      ['en', 'ta', 'hi'].forEach(function(l) {
+        var btn = document.getElementById('lang-btn-' + l);
+        if (!btn) return;
+        if (l === lang) {
+          btn.classList.add('bg-[#982B68]', 'text-white');
+          btn.classList.remove('text-slate-400');
+        } else {
+          btn.classList.remove('bg-[#982B68]', 'text-white');
+          btn.classList.add('text-slate-400');
+        }
+      });
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+      var saved = null;
+      try { saved = localStorage.getItem('guideLang'); } catch (e) {}
+      setGuideLanguage(saved || 'en');
+    });
