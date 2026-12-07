@@ -2201,6 +2201,25 @@ Object.assign(window.RevOpsStore, {
 
         window.RevOpsStore.saveCollection(colName, localItems);
         if (typeof onDataUpdated === 'function') onDataUpdated(localItems);
+
+        // Most pages (e.g. the Executive Dashboard) compute their headline
+        // numbers ONCE, synchronously, right at page load - before any of
+        // these ~40 Firestore listeners have had time to actually deliver
+        // their first real snapshot (that always takes at least one
+        // network round trip). Nothing previously re-ran that calculation
+        // once the real data did arrive, so the page was permanently stuck
+        // showing whatever (possibly empty/stale) data happened to be
+        // cached at that exact instant - this is what made a real admin's
+        // Dashboard show ₹0 revenue on a real production account, not a
+        // quota-exhausted demo. A page opts in with one line:
+        // `window.RevOpsStore.onAnySync = renderDashboardData;` Debounced
+        // so ~40 near-simultaneous snapshots settle into one real re-render.
+        if (typeof window.RevOpsStore.onAnySync === 'function') {
+          clearTimeout(window.RevOpsStore._onAnySyncTimer);
+          window.RevOpsStore._onAnySyncTimer = setTimeout(function() {
+            try { window.RevOpsStore.onAnySync(); } catch (eRerender) { console.warn('onAnySync re-render failed:', eRerender); }
+          }, 400);
+        }
       }, function(err) {
         console.warn("Firestore snapshot listener error for " + colName + ":", err.message || err);
       });

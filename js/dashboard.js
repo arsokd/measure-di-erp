@@ -48,6 +48,17 @@
           window.RevOpsStore.initSeedData();
         }
         if (typeof checkAuth === 'function' && checkAuth(['super_admin', 'admin', 'manager', 'staff'])) {
+          // The very first renderDashboardData() call below always runs
+          // before any of the Firestore real-time listeners checkAuth just
+          // started have delivered their first real snapshot (that takes at
+          // least one network round trip) - so it can only draw from
+          // whatever was already cached on this device. Registering this
+          // means the dashboard automatically redraws itself with the real
+          // numbers the moment live data actually arrives, instead of
+          // staying stuck on a stale (or empty, on a device that never
+          // successfully cached anything before) snapshot until some
+          // unrelated user action happens to trigger a redraw.
+          window.RevOpsStore.onAnySync = renderDashboardData;
           populateEmployeeDropdown();
           renderDashboardData();
           renderLiveActivityStream();
