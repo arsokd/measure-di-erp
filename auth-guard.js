@@ -842,16 +842,23 @@ function checkAuth(allowedRoles) {
       }
     } catch (eLastActive) {}
 
-    // Keep active session role, name, email and ID synchronized
+    // Keep active session role, name, email and ID synchronized.
+    // Wrapped in try/catch per write: localStorage can be full (quota
+    // exceeded) on a browser that has accumulated a lot of cached data -
+    // an uncaught exception here would otherwise abort the rest of
+    // checkAuth(), including the users/{uid} self-heal block right below,
+    // which is what Firestore's security rules actually check before
+    // allowing a write. A full local cache must never be able to silently
+    // block real cloud saves like that again.
     if (currentEmp.role && localStorage.getItem('userRole') !== currentEmp.role) {
-      localStorage.setItem('userRole', currentEmp.role);
+      try { localStorage.setItem('userRole', currentEmp.role); } catch (eQuota1) { console.warn('localStorage write skipped (quota full?) for userRole:', eQuota1); }
       userRole = currentEmp.role;
     }
     if (currentEmp.fullName && localStorage.getItem('userName') !== currentEmp.fullName) {
-      localStorage.setItem('userName', currentEmp.fullName);
+      try { localStorage.setItem('userName', currentEmp.fullName); } catch (eQuota2) { console.warn('localStorage write skipped (quota full?) for userName:', eQuota2); }
     }
     if (currentEmp.email && localStorage.getItem('userEmail') !== currentEmp.email) {
-      localStorage.setItem('userEmail', currentEmp.email);
+      try { localStorage.setItem('userEmail', currentEmp.email); } catch (eQuota3) { console.warn('localStorage write skipped (quota full?) for userEmail:', eQuota3); }
     }
     // Approval authority flags (Primary Approver / Director Ratifier / Finance
     // Head) — kept in sync the same way role is, so a flag change on the
@@ -866,7 +873,7 @@ function checkAuth(allowedRoles) {
       if (currentEmp[flagKey] === undefined) return;
       var flagVal = String(currentEmp[flagKey] === true);
       if (localStorage.getItem(flagKey) !== flagVal) {
-        localStorage.setItem(flagKey, flagVal);
+        try { localStorage.setItem(flagKey, flagVal); } catch (eQuota4) { console.warn('localStorage write skipped (quota full?) for ' + flagKey + ':', eQuota4); }
       }
     });
 
@@ -1383,11 +1390,16 @@ function switchActiveUserSession(targetEmpId) {
   var emps = window.RevOpsStore.getCollection('employees') || [];
   var targetUser = emps.find(function(e) { return e.employeeId === targetEmpId; });
   if (targetUser) {
-    localStorage.setItem('employeeId', targetUser.employeeId);
-    localStorage.setItem('userName', targetUser.name);
-    localStorage.setItem('userEmail', targetUser.email || (targetUser.name.toLowerCase().replace(/\s+/g, '') + '@measuredi.com'));
-    localStorage.setItem('userRole', targetUser.role || 'staff');
-    
+    try {
+      localStorage.setItem('employeeId', targetUser.employeeId);
+      localStorage.setItem('userName', targetUser.name);
+      localStorage.setItem('userEmail', targetUser.email || (targetUser.name.toLowerCase().replace(/\s+/g, '') + '@measuredi.com'));
+      localStorage.setItem('userRole', targetUser.role || 'staff');
+    } catch (eQuota) {
+      alert("Couldn't switch session: this browser's local storage is full. Clear site data for this app (or use Incognito) and try again.");
+      return;
+    }
+
     // Notify user & reload page with new RBAC context
     console.log("Switched active user session to:", targetUser.name, targetUser.role);
     window.location.reload();

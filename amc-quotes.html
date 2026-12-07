@@ -512,16 +512,23 @@
           grandTotal: Math.round(val * 1.18),
           equipmentCoverage: document.getElementById('inp-quote-equipment').value.trim(),
           terms: document.getElementById('inp-quote-terms').value.trim(),
-          status: 'Approved',
-          approvalLevel: 'MD Approved',
           createdDate: new Date().toISOString().slice(0, 10),
           createdBy: localStorage.getItem('userName') || 'Service Manager'
         };
 
         if (id) {
+          // Editing an existing quote must never reset its real status
+          // (e.g. "Sent to Client" / "Converted to Order") back to
+          // Approved - this screen has no actual approval gate yet, so
+          // status/approvalLevel are preserved exactly as they were,
+          // not overwritten on every save.
           var idx = quotes.findIndex(function(q) { return q.id === id; });
           if (idx !== -1) quotes[idx] = Object.assign(quotes[idx], quoteObj);
         } else {
+          // New quote: no approval workflow exists on this screen yet
+          // (unlike Quotations/Orders/Invoices), so it starts Approved.
+          quoteObj.status = 'Approved';
+          quoteObj.approvalLevel = 'MD Approved';
           quotes.unshift(quoteObj);
         }
 
