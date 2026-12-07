@@ -11,6 +11,14 @@ if (typeof window.getFormattedToday !== 'function') {
 }
 var getFormattedToday = window.getFormattedToday;
 window.RevOpsStore.initSeedData = function() {
+ // Whole-function safety net: a browser whose localStorage is already
+ // full (quota exceeded) must never let an uncaught exception anywhere
+ // in this large seeding routine abort whatever page-specific init code
+ // runs right after it on that page - that's what silently broke saving
+ // in regular Chrome (but not Incognito, which always starts empty)
+ // before this was added. Individual seeding steps below already guard
+ // themselves where practical; this is the backstop for the rest.
+ try {
  // Configuration master lists (Lead Source, Industry Vertical, Project
  // Sector, Vertical Classification, Currency) — idempotent, runs every
  // time regardless of the version gate below, but only fills a collection
@@ -1093,6 +1101,11 @@ if (!skipDemoReseed && !localStorage.getItem('expenses')) {
  // Service Lead creation and carried through every downstream document
  // (Quotation, Order, Invoice, Service Ticket, AMC, Warranty) so the
  // right name/address/GSTIN/logo appears everywhere consistently.
+ // Wrapped: a browser with a full local-storage quota must not let this
+ // throw uncaught - it runs on every page load via initSeedData(), and an
+ // uncaught exception here would otherwise abort whatever page-specific
+ // init code runs right after it on that same page.
+ try {
  if (!localStorage.getItem('companyMaster') || JSON.parse(localStorage.getItem('companyMaster') || '[]').length === 0) {
  localStorage.setItem('companyMaster', JSON.stringify([
  {
@@ -1130,6 +1143,9 @@ if (!skipDemoReseed && !localStorage.getItem('expenses')) {
 
  localStorage.setItem('revops_seeded_v25', 'true');
  localStorage.setItem('revops_seeded_v27', 'true');
+ } catch (eSeedQuota) {
+ console.warn('Seed init warning in checkAuth: ', eSeedQuota);
+ }
  }
 
  // Real FY2026-27 Sales + Service KRA/AOP cascade, sourced from the
@@ -1140,6 +1156,9 @@ if (!skipDemoReseed && !localStorage.getItem('expenses')) {
  // isLeadershipOrAdmin() in firestore.rules anyway).
  if (typeof window.RevOpsStore.applyRealSalesServiceKraAop2027 === 'function') {
    window.RevOpsStore.applyRealSalesServiceKraAop2027();
+ }
+ } catch (eInitSeedData) {
+   console.warn('initSeedData encountered an error (likely localStorage quota) - some seed/demo data may not have been written, but this never blocks real saves to Firestore:', eInitSeedData);
  }
 };
 
