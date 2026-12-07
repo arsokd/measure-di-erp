@@ -206,6 +206,15 @@ var currentLeadContacts = [];
       }
 
       function initLeadsPage() {
+        // The funnel bar + table render at the end of this function always
+        // run before Firestore's real-time listeners (just started by
+        // checkAuth) have delivered their first real snapshot - so this
+        // registers an automatic redraw the moment live data actually
+        // arrives, instead of staying stuck on whatever was cached before
+        // this page load (which, on a device whose local storage has been
+        // full for a while, can be badly out of date or even empty).
+        window.RevOpsStore.onAnySync = function() { renderFunnelBar(); renderLeadsTable(); };
+
         var employees = window.RevOpsStore.getCollection('employees') || [];
 
         populateLeadVerticalFilter();

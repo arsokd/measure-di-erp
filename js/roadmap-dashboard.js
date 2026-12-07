@@ -27,6 +27,12 @@
 
 document.addEventListener('DOMContentLoaded', function() {
   if (checkAuth(['super_admin', 'admin'])) {
+    // renderRoadmapDashboard() below always runs before Firestore's
+    // real-time listeners (just started by checkAuth) have delivered their
+    // first real snapshot, so every metric would otherwise be computed from
+    // whatever happened to already be cached on this device. This redraws
+    // the whole page automatically the moment live data actually arrives.
+    window.RevOpsStore.onAnySync = renderRoadmapDashboard;
     populateRoadmapFilters();
     renderRoadmapDashboard();
   }
