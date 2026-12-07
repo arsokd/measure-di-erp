@@ -222,21 +222,35 @@
           if (!employeeId) employeeId = (employeeRecord && (employeeRecord.employeeId || employeeRecord.id)) || uid;
           var empName = (employeeRecord && (employeeRecord.fullName || employeeRecord.name)) || cred.user.displayName || 'User';
 
-          localStorage.setItem('userRole', role);
-          localStorage.setItem('userName', empName);
-          localStorage.setItem('userEmail', loginEmail);
-          localStorage.setItem('employeeId', employeeId);
-          // Approval authority — separate from role, assigned per-person via
-          // the Employees page (see employees.html "Approval Authority").
-          localStorage.setItem('isPrimaryApprover', String(isPrimaryApprover || (employeeRecord && employeeRecord.isPrimaryApprover === true)));
-          localStorage.setItem('isDirector', String(isDirector || (employeeRecord && employeeRecord.isDirector === true)));
-          localStorage.setItem('isFinalApprover', String(isFinalApprover || (employeeRecord && employeeRecord.isFinalApprover === true)));
-          localStorage.setItem('isFinanceHead', String(isFinanceHead || (employeeRecord && employeeRecord.isFinanceHead === true)));
-          // Lead Registry visibility — separate from role entirely: only
-          // whoever holds this flag (plus the Director, who always can)
-          // sees every lead; everyone else sees only leads they created or
-          // are assigned to, regardless of role (see leads.js).
-          localStorage.setItem('canViewAllLeads', String(canViewAllLeads || (employeeRecord && employeeRecord.canViewAllLeads === true)));
+          // Wrapped: a browser whose localStorage is already full (quota
+          // exceeded from a lot of accumulated cached app data) would
+          // otherwise throw here uncaught, aborting the rest of this login
+          // flow - including the single-session token write and the
+          // navigate-away below - and make the app misbehave in ways that
+          // look like "nothing saves," with no indication why. A full local
+          // cache must never be able to silently break login or saving.
+          try {
+            localStorage.setItem('userRole', role);
+            localStorage.setItem('userName', empName);
+            localStorage.setItem('userEmail', loginEmail);
+            localStorage.setItem('employeeId', employeeId);
+            // Approval authority — separate from role, assigned per-person via
+            // the Employees page (see employees.html "Approval Authority").
+            localStorage.setItem('isPrimaryApprover', String(isPrimaryApprover || (employeeRecord && employeeRecord.isPrimaryApprover === true)));
+            localStorage.setItem('isDirector', String(isDirector || (employeeRecord && employeeRecord.isDirector === true)));
+            localStorage.setItem('isFinalApprover', String(isFinalApprover || (employeeRecord && employeeRecord.isFinalApprover === true)));
+            localStorage.setItem('isFinanceHead', String(isFinanceHead || (employeeRecord && employeeRecord.isFinanceHead === true)));
+            // Lead Registry visibility — separate from role entirely: only
+            // whoever holds this flag (plus the Director, who always can)
+            // sees every lead; everyone else sees only leads they created or
+            // are assigned to, regardless of role (see leads.js).
+            localStorage.setItem('canViewAllLeads', String(canViewAllLeads || (employeeRecord && employeeRecord.canViewAllLeads === true)));
+          } catch (eQuotaLogin) {
+            console.warn("Local storage is full - session flags may not persist on this device until it's cleared:", eQuotaLogin);
+            if (window.RevOpsStore && typeof window.RevOpsStore.showSyncWarningBanner === 'function') {
+              window.RevOpsStore.showSyncWarningBanner("This browser's local storage is full, which can affect saving. Clear site data for this app (Chrome Settings → Privacy → Site settings) and log in again.");
+            }
+          }
 
           // Single-active-session enforcement: this device's own copy of a
           // fresh random token, plus the authoritative copy in Firestore
@@ -249,7 +263,7 @@
           // could otherwise be abandoned by the page unload and silently
           // never reach Firestore at all.
           var sessionToken = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + '_' + Math.random().toString(36).slice(2));
-          localStorage.setItem('sessionToken', sessionToken);
+          try { localStorage.setItem('sessionToken', sessionToken); } catch (eQuotaToken) { console.warn('localStorage full - sessionToken not stored locally:', eQuotaToken); }
           if (window.db) {
             try {
               await window.db.collection('activeSessions').doc(uid).set({

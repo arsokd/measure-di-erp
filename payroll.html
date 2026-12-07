@@ -53,10 +53,7 @@
           <div class="flex items-center space-x-2 bg-slate-50 p-1.5 rounded-xl border border-slate-200">
             <span class="text-xs font-bold text-slate-500 pl-2">Payroll Period:</span>
             <select id="payroll-month-select" onchange="renderPayrollTable()" class="px-3 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="2026-07">July 2026</option>
-              <option value="2026-06">June 2026</option>
-              <option value="2026-05">May 2026</option>
-              <option value="2026-04">April 2026</option>
+              <!-- Populated dynamically by populatePayrollMonthSelect() - was hardcoded to 4 fixed months before, which needed manual edits every few months. -->
             </select>
           </div>
 
@@ -240,9 +237,28 @@
     <script>
       document.addEventListener('DOMContentLoaded', function() {
         if (checkAuth(['super_admin', 'admin'])) {
+          populatePayrollMonthSelect();
           renderPayrollTable();
         }
       });
+
+      // Builds the Payroll Period list as the last 12 real calendar months
+      // ending at the current month, newest first, instead of a fixed set
+      // of months that would otherwise need a manual code edit every so often.
+      function populatePayrollMonthSelect() {
+        var select = document.getElementById('payroll-month-select');
+        if (!select || select.options.length > 0) return;
+        var monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+        var now = new Date();
+        var options = [];
+        for (var i = 0; i < 12; i++) {
+          var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+          var value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+          var label = monthNames[d.getMonth()] + ' ' + d.getFullYear();
+          options.push('<option value="' + value + '">' + label + '</option>');
+        }
+        select.innerHTML = options.join('');
+      }
 
       function renderPayrollTable() {
         var period = document.getElementById('payroll-month-select').value;
