@@ -301,16 +301,37 @@ Object.assign(window.RevOpsStore, {
     }
   },
 
+  // In-memory cache, kept in sync with every saveCollection() call
+  // regardless of whether the localStorage write underneath it actually
+  // succeeds. Without this, a browser whose local storage is already full
+  // (quota exceeded) would silently freeze: the live Firestore listener
+  // (subscribeRealtimeSync) keeps merging in new/changed records correctly
+  // in its own memory and calls saveCollection() with the fresh data, but
+  // every page's render function re-reads via getCollection() - which, with
+  // only localStorage to fall back on, would keep returning whatever stale
+  // snapshot was last successfully cached before the quota filled up. That
+  // is why this showed up as "I can see the new record on my phone/in
+  // Incognito/on another laptop, just not in this one Chrome" - every one
+  // of those has its own, not-yet-full local storage. Firestore itself was
+  // never behind; only this one render path was reading a frozen copy.
+  _memCache: {},
+
   getCollection: function(colName) {
+    if (Object.prototype.hasOwnProperty.call(this._memCache, colName)) {
+      return this._memCache[colName];
+    }
     try {
       var raw = localStorage.getItem(colName);
-      return raw ? JSON.parse(raw) : [];
+      var parsed = raw ? JSON.parse(raw) : [];
+      this._memCache[colName] = parsed;
+      return parsed;
     } catch(e) {
       return [];
     }
   },
 
   saveCollection: function(colName, items) {
+    this._memCache[colName] = items;
     try {
       localStorage.setItem(colName, JSON.stringify(items));
       return true;
