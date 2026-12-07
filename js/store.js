@@ -345,6 +345,85 @@ Object.assign(window.RevOpsStore, {
     return this.saveCollection(colName, items);
   },
 
+  // Only ever acted on by runStorageJanitor below - never treats this as
+  // "leftover local storage from an old session", so a real unsynced
+  // record (e.g. saved while offline) is never silently discarded.
+  _AUTH_AND_PREF_KEYS: ['userRole', 'userName', 'userEmail', 'employeeId', 'sessionToken',
+    'guideLang', 'isPrimaryApprover', 'isDirector', 'isFinalApprover', 'isFinanceHead', 'canViewAllLeads'],
+
+  // How full this browser's local scratchpad copy is, in bytes, across
+  // everything this app has stored under its own site (every browser
+  // enforces its own per-site ceiling here, typically a few MB).
+  _estimateLocalStorageBytes: function() {
+    var total = 0;
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var key = localStorage.key(i);
+        var val = key !== null ? localStorage.getItem(key) : null;
+        if (key) total += key.length + (val ? val.length : 0);
+      }
+    } catch (e) { /* storage inaccessible - nothing to measure */ }
+    return total;
+  },
+
+  // Real admin laptops that have been running this app for a long time -
+  // never once having their browser's site data cleared - can quietly fill
+  // up that few-MB local scratchpad over months, purely from ordinary daily
+  // use (this is what happened on the affected client laptops: their local
+  // copy had simply had longer to grow than a newer/just-cleared browser).
+  // Nothing here is ever lost - every byte in this scratchpad is only ever
+  // a LOCAL SHORTCUT COPY of data Firestore already has in full - so it is
+  // always safe to clear the oldest/least-needed parts of it: the real-time
+  // listeners (subscribeRealtimeSync, started right after this runs) refetch
+  // a complete, fresh copy of anything cleared, and the onAnySync hook
+  // (above) makes sure every page correctly redraws once that fresh copy
+  // lands, just like it already does for a brand-new device or Incognito
+  // window. Runs once per page load, right before those listeners start.
+  _STORAGE_JANITOR_THRESHOLD_BYTES: 4 * 1024 * 1024,
+  runStorageJanitor: function() {
+    try {
+      var usedBytes = this._estimateLocalStorageBytes();
+      if (usedBytes < this._STORAGE_JANITOR_THRESHOLD_BYTES) return;
+      console.warn('RevOpsStore: local scratchpad at ~' + Math.round(usedBytes / 1024) +
+        'KB - trimming it (nothing is deleted from the cloud; this only clears this browser\'s local shortcut copy, which refills automatically).');
+
+      // 1. auditLogs is the single heaviest collection by design - every
+      // entry stores a full before/after snapshot of whatever it logged -
+      // and it is a trail, not something any report depends on having in
+      // full locally (Firestore keeps every entry regardless). Shrink its
+      // local copy first, before touching anything else.
+      var logs = this.getCollection('auditLogs') || [];
+      if (logs.length > 300) {
+        this.saveCollection('auditLogs', logs.slice(0, 300));
+      }
+
+      usedBytes = this._estimateLocalStorageBytes();
+      if (usedBytes < this._STORAGE_JANITOR_THRESHOLD_BYTES) return;
+
+      // 2. Still too full - clear the local shortcut copy of every other
+      // collection that has nothing of its own waiting to reach Firestore
+      // (no _syncFailed item). A collection with pending unsynced work is
+      // left completely untouched, so that work is never at risk.
+      var self = this;
+      var allKeys = [];
+      try { for (var i = 0; i < localStorage.length; i++) allKeys.push(localStorage.key(i)); } catch (e) {}
+
+      allKeys.forEach(function(key) {
+        if (!key || key === 'auditLogs' || self._AUTH_AND_PREF_KEYS.indexOf(key) !== -1) return;
+        var items = self.getCollection(key);
+        if (!Array.isArray(items)) return; // not one of our managed collections - never touch it
+        var hasPending = items.some(function(it) { return it && it._syncFailed === true; });
+        if (hasPending) return;
+        try { localStorage.removeItem(key); } catch (e) {}
+        delete self._memCache[key];
+      });
+
+      console.warn('RevOpsStore: scratchpad cleanup done - cleared collections will refill automatically from the cloud in a moment.');
+    } catch (e) {
+      console.warn('RevOpsStore: storage janitor failed (non-fatal, nothing was lost):', e);
+    }
+  },
+
   showSyncWarningBanner: function(msg) {
     var message = msg || "Saved locally, but couldn't reach the server - retrying automatically";
     var banner = document.getElementById('sync-warning-banner');

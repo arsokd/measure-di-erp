@@ -1308,6 +1308,7 @@ if (typeof window !== "undefined") {
  window.RevOpsStore.initSeedData();
  }
  setTimeout(function() {
+ if (window.RevOpsStore && window.RevOpsStore.runStorageJanitor) window.RevOpsStore.runStorageJanitor();
  if (window.RevOpsStore && window.RevOpsStore.initSync) window.RevOpsStore.initSync();
  }, 300);
  });
