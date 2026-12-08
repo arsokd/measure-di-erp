@@ -133,6 +133,25 @@ document.addEventListener('DOMContentLoaded', function() {
         }
       }
 
+      // Which company (Measure DI / Aditya) this employee's work is
+      // reported under - drives the Company filter on Dashboard/Performance
+      // pages (filtering an employee's own attendance, DWM, targets etc.,
+      // not just the directly company-tagged sales records).
+      function populateEmployeeCompanyDropdown() {
+        var select = document.getElementById('inp-company');
+        if (!select) return;
+        var items = (window.RevOpsStore.getCollection('companyMaster') || []).filter(function(it) { return it.isActive !== false; });
+        var currentVal = select.value;
+        select.innerHTML = items.map(function(it) {
+          return '<option value="' + escapeHtml(it.id) + '">' + escapeHtml(it.name) + '</option>';
+        }).join('');
+        if (currentVal && items.some(function(it) { return it.id === currentVal; })) {
+          select.value = currentVal;
+        } else if (items.some(function(it) { return it.id === 'company_measuredi'; })) {
+          select.value = 'company_measuredi';
+        }
+      }
+
       function openEmployeeModal() {
         document.getElementById('emp-doc-id').value = "";
         document.getElementById('emp-modal-title').innerText = "Add New Employee";
@@ -142,6 +161,7 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('inp-full-name').value = "";
         document.getElementById('inp-designation').value = "";
         populateEmployeeVerticalDropdown();
+        populateEmployeeCompanyDropdown();
         document.getElementById('inp-sub-vertical').value = "";
         document.getElementById('inp-email').value = "";
         document.getElementById('inp-mobile').value = "";
@@ -194,6 +214,8 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('inp-designation').value = emp.designation;
         populateEmployeeVerticalDropdown();
         document.getElementById('inp-vertical').value = normalizeVerticalClassification(emp.vertical) || 'Projects';
+        populateEmployeeCompanyDropdown();
+        document.getElementById('inp-company').value = emp.companyId || 'company_measuredi';
         document.getElementById('inp-sub-vertical').value = emp.subVertical || '';
         document.getElementById('inp-emp-doj').value = emp.dateOfJoining || '';
         document.getElementById('inp-email').value = emp.email;
@@ -473,6 +495,7 @@ document.addEventListener('DOMContentLoaded', function() {
           fullName: document.getElementById('inp-full-name').value.trim(),
           designation: document.getElementById('inp-designation').value.trim(),
           vertical: document.getElementById('inp-vertical').value,
+          companyId: document.getElementById('inp-company').value,
           subVertical: document.getElementById('inp-sub-vertical').value.trim(),
           reportsTo: document.getElementById('inp-reports-to').value,
           dateOfJoining: document.getElementById('inp-emp-doj').value,

@@ -139,6 +139,15 @@
               </select>
             </div>
 
+            <!-- Company Filter (Measure DI / Aditya) -->
+            <div>
+              <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Company</label>
+              <select id="dash-company-select" onchange="onFilterChange()" class="w-full bg-slate-800 text-white text-xs border border-slate-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer">
+                <option value="All">All Companies</option>
+                <!-- Populated dynamically from companyMaster -->
+              </select>
+            </div>
+
             <!-- Employee Filter -->
             <div>
               <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Employee</label>
