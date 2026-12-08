@@ -60,6 +60,7 @@
           // unrelated user action happens to trigger a redraw.
           window.RevOpsStore.onAnySync = renderDashboardData;
           populateEmployeeDropdown();
+          populateCompanyDropdown();
           renderDashboardData();
           renderLiveActivityStream();
         }
@@ -75,7 +76,7 @@
         var employees = window.RevOpsStore.getCollection('employees') || [];
         var sel = document.getElementById('dash-employee-select');
         if (!sel) return;
-        
+
         sel.innerHTML = '<option value="All">All Team Members</option>';
         employees.forEach(function(emp) {
           if (emp.employeeId === 'E-001') return; // Exclude MD E-001
@@ -84,6 +85,22 @@
           opt.innerText = emp.fullName + " (" + emp.employeeId + " - " + emp.vertical + ")";
           sel.appendChild(opt);
         });
+      }
+
+      // Populates Measure DI / Aditya options and restores whatever was
+      // last selected (here or on another filtered page - this choice is
+      // shared across pages, not just remembered locally).
+      function populateCompanyDropdown() {
+        var sel = document.getElementById('dash-company-select');
+        if (!sel) return;
+        var companies = (window.RevOpsStore.getCollection('companyMaster') || []).filter(function(c) { return c.isActive !== false; });
+        sel.innerHTML = '<option value="All">All Companies</option>' + companies.map(function(c) {
+          return '<option value="' + c.id + '">' + c.name + '</option>';
+        }).join('');
+        var saved = window.RevOpsStore.getSelectedCompany();
+        if (saved && (saved === 'All' || companies.some(function(c) { return c.id === saved; }))) {
+          sel.value = saved;
+        }
       }
 
       function applyPreset(presetKey) {
@@ -151,6 +168,9 @@
         document.getElementById('dash-fy-select').value = '2025-26';
         document.getElementById('dash-vertical-select').value = 'All';
         document.getElementById('dash-employee-select').value = 'All';
+        var companySel = document.getElementById('dash-company-select');
+        if (companySel) companySel.value = 'All';
+        window.RevOpsStore.setSelectedCompany('All');
         document.getElementById('dash-start-date').value = "";
         document.getElementById('dash-end-date').value = "";
         customStartDate = null;
@@ -380,6 +400,18 @@
         var selectedFy = document.getElementById('dash-fy-select').value;
         var selectedVertical = document.getElementById('dash-vertical-select').value;
         var selectedEmpId = document.getElementById('dash-employee-select').value;
+        var companySel = document.getElementById('dash-company-select');
+        var selectedCompany = companySel ? companySel.value : 'All';
+        window.RevOpsStore.setSelectedCompany(selectedCompany);
+
+        // Company filter (Measure DI / Aditya) - Orders/Leads carry their
+        // own companyId directly; employees (and anything keyed off an
+        // employeeId, like AOP targets) are scoped via the employee's own
+        // Company field on the Employees page instead.
+        employees = window.RevOpsStore.filterRecordsByCompany(employees, selectedCompany);
+        rawOrders = window.RevOpsStore.filterRecordsByCompany(rawOrders, selectedCompany);
+        rawLeads = window.RevOpsStore.filterRecordsByCompany(rawLeads, selectedCompany);
+        aopTargets = window.RevOpsStore.filterRecordsByEmployeeCompany(aopTargets, selectedCompany, 'employeeId');
 
         // Active Period Range
         var periodInfo = getPeriodRange(selectedFy, currentPreset);
@@ -534,7 +566,9 @@
       // getServiceSparesOpportunities), nothing new invented here.
       function renderPmsSnapshotWidgets(employees) {
         // 1. Commitments Status (as of today, company-wide).
-        var commitments = window.RevOpsStore.getCollection('commitments') || [];
+        var commitments = window.RevOpsStore.filterRecordsByEmployeeCompany(
+          window.RevOpsStore.getCollection('commitments') || [], window.RevOpsStore.getSelectedCompany(), 'employeeId'
+        );
         var todayISO = typeof getLocalTodayISO === 'function' ? getLocalTodayISO() : new Date().toISOString().slice(0, 10);
         var completedCount = 0, overdueCount = 0, openCount = 0;
         commitments.forEach(function(c) {

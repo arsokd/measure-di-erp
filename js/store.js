@@ -3695,6 +3695,51 @@ Object.assign(window.RevOpsStore, {
     return 'company_measuredi';
   },
 
+  // Shared Company filter (Dashboard + Performance pages). Persisted so a
+  // choice made on one filtered page carries over to the next, the same
+  // way the existing date-range presets already work - stored under one
+  // shared key rather than per-page, deliberately.
+  _COMPANY_FILTER_KEY: 'selectedCompanyFilter',
+  getSelectedCompany: function() {
+    try {
+      return localStorage.getItem(this._COMPANY_FILTER_KEY) || 'All';
+    } catch (e) { return 'All'; }
+  },
+  setSelectedCompany: function(companyId) {
+    try { localStorage.setItem(this._COMPANY_FILTER_KEY, companyId || 'All'); } catch (e) {}
+  },
+
+  // For records that carry their OWN companyId directly (Leads,
+  // Quotations, Orders, Invoices, AMC*). A record with no companyId at
+  // all (saved before multi-company existed) is treated as Measure DI,
+  // matching getCompanyById's own fallback above.
+  filterRecordsByCompany: function(records, companyId) {
+    var selected = companyId || this.getSelectedCompany();
+    if (!Array.isArray(records) || selected === 'All') return records || [];
+    return records.filter(function(r) { return (r.companyId || 'company_measuredi') === selected; });
+  },
+
+  // For records that have no company of their own (attendance, DWM,
+  // KRA/AOP targets, commitments, reviews, training log, ...) but DO
+  // carry an employeeId - looks up which company that employee is
+  // tagged under (Employees page) and filters by that instead. Returns
+  // the input unchanged for "All" or when companyId can't be resolved
+  // (e.g. a contractor/employeeId not found - never silently hides a
+  // record just because of a lookup miss).
+  filterRecordsByEmployeeCompany: function(records, companyId, employeeIdField) {
+    var selected = companyId || this.getSelectedCompany();
+    if (!Array.isArray(records) || selected === 'All') return records || [];
+    var field = employeeIdField || 'employeeId';
+    var employees = this.getCollection('employees') || [];
+    var companyByEmpId = {};
+    employees.forEach(function(e) { companyByEmpId[e.employeeId] = e.companyId || 'company_measuredi'; });
+    return records.filter(function(r) {
+      var empId = r[field];
+      var empCompany = empId && Object.prototype.hasOwnProperty.call(companyByEmpId, empId) ? companyByEmpId[empId] : null;
+      return empCompany === null ? true : empCompany === selected;
+    });
+  },
+
   // Standard 15-character GSTIN format: 2-digit state code, 10-char PAN,
   // 1-digit entity number, 'Z' by default, 1 checksum character.
   isValidGstin: function(gstin) {
