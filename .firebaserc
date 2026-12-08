@@ -1,5 +1,14 @@
 {
   "projects": {
     "default": "measure-di-erp-e79e9"
+  },
+  "targets": {
+    "measure-di-erp-e79e9": {
+      "hosting": {
+        "live": [
+          "measure-di-k30-erp"
+        ]
+      }
+    }
   }
 }
