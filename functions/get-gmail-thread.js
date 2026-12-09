@@ -160,6 +160,6 @@ async function netlifyHandler(event) {
 }
 
 export const getGmailThread = onRequest(
-  { secrets: ['SERVICE_ACCOUNT_KEY', 'GMAIL_CREDENTIALS_KEY'] },
+  { secrets: ['SERVICE_ACCOUNT_KEY', 'GMAIL_CREDENTIALS_KEY', 'GMAIL_SERVICE_ACCOUNT_KEY'] },
   adaptNetlifyHandler(netlifyHandler)
 );

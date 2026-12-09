@@ -126,11 +126,53 @@ real Gmail" feature.
   project's Service Accounts list was checked directly — only 3 unrelated
   accounts there). It lives in some *other* Google Cloud project not yet
   identified.
-- **Next step**: get the FULL un-truncated email from that Workspace
-  Admin page (click into the row, or use its "Download client info"
-  link) to find the real project name, then in that project's Cloud
-  Console → IAM & Admin → Service Accounts → that account → Keys →
-  Add Key → Create new key (JSON).
+- **RESOLVED (2026-12-09)**: full email found via Workspace Admin →
+  Security → API Controls → Domain-wide Delegation (had to sign in as
+  `info@measuredi.com` — this is the account with actual Super Admin
+  rights; neither `ars.okd@gmail.com` nor `measuredichennai@gmail.com`
+  has it, despite the latter owning the Firebase/Cloud side of things).
+  Full email: **`erp-mail-sender@measure-di-erp-mail.iam.gserviceaccount.com`**
+  → so the Google Cloud **project ID is `measure-di-erp-mail`** — a
+  project not visible to `measuredichennai@gmail.com` (checked all 6 of
+  its projects, all empty of this account), so it's presumably under
+  `info@measuredi.com`'s own Google Cloud access instead.
+- **DEAD END on the original account**: tried all 3 known Google accounts
+  (`ars.okd@gmail.com`, `measuredichennai@gmail.com`, `info@measuredi.com`)
+  against the `measure-di-erp-mail` project directly — all 3 get "You need
+  additional access," meaning none of them administers it. It's owned by
+  some unidentified 4th account/party. Abandoned rather than chased further.
+- **NEW PATH TAKEN instead (2026-12-09), fully working**: created a brand
+  new service account **`erp-gmail-sender@measure-di-erp-e79e9.iam.gserviceaccount.com`**
+  (Unique ID / OAuth Client ID `105488182021142025564`) directly inside
+  the real, owner-controlled `measure-di-erp-e79e9` project (via
+  `measuredichennai@gmail.com`). Downloaded its JSON key. Registered it for
+  domain-wide delegation in Workspace Admin (signed in as `info@measuredi.com`
+  — confirmed this is the actual Super Admin account; neither
+  `ars.okd@gmail.com` nor `measuredichennai@gmail.com` has Workspace Super
+  Admin rights) with the same two scopes the old orphaned account had:
+  `gmail.send` + `gmail.readonly`. Confirmed live in the Domain-wide
+  Delegation table.
+- **PAUSED MID-FLIGHT (2026-12-09), resume exactly here**: the owner has
+  the JSON key file for `erp-gmail-sender@measure-di-erp-e79e9...` already
+  downloaded on their own computer. Owner doesn't have a working
+  `firebase` CLI terminal handy, so we switched to doing the secret
+  update through the browser instead (Google Cloud Secret Manager UI,
+  not Firebase CLI). **Exact next step**: in the browser, signed in as
+  `measuredichennai@gmail.com`, go to
+  `https://console.cloud.google.com/security/secret-manager?project=measure-di-erp-e79e9`,
+  find the secret named `GMAIL_SERVICE_ACCOUNT_KEY` (should already exist
+  as a placeholder — see "Secrets status" table above), open it, add a
+  **new version** by uploading that downloaded JSON file. We had NOT
+  reached that page yet when the session paused — owner asked for a ~30
+  min break right as this step was starting.
+- **After that secret is set**: redeploy the Cloud Function(s) that use
+  `js/_shared/gmail-client.js`, then do a real end-to-end send test.
+- The old, inaccessible `erp-mail-sender@measure-di-erp-mail` entry in
+  Domain-wide Delegation can stay (harmless, unused) or be removed later
+  once this new path is confirmed working — don't remove it yet.
+- Full investigation trail (which accounts were tried, why the original
+  service account's project is unreachable) is preserved above in case
+  the owner wants to revisit finding that 4th/unknown account later.
 - **Simpler path than originally planned**: don't bother re-encrypting a
   new blob for `GMAIL_CREDENTIALS_KEY` — `gmail-client.js` already has a
   plain fallback: set `GMAIL_SERVICE_ACCOUNT_KEY` (not
