@@ -124,11 +124,12 @@ Google).
 measure-di-erp-e79e9`):
 | Secret | Status |
 |---|---|
-| `SERVICE_ACCOUNT_KEY` | ✅ real value set |
+| `SERVICE_ACCOUNT_KEY` | ✅ real value set, but was **corrupted (just `{`) since its creation on Dec 7** — fixed 2026-12-09, see below |
+| `GMAIL_SERVICE_ACCOUNT_KEY` | ✅ real value set 2026-12-09 — the working Gmail-sending credential, see below |
 | `BREVO_API_KEY` | ✅ real value set (fresh key generated in Brevo, not copied from Netlify — Netlify had it masked) |
 | `BREVO_SENDER_EMAIL` | ✅ real value set |
 | `GOOGLE_SHEET_WEBHOOK_URL` | ✅ real value set |
-| `GMAIL_CREDENTIALS_KEY` | ⚠️ placeholder (`not-configured-yet`) — see below |
+| `GMAIL_CREDENTIALS_KEY` | ⚠️ still placeholder (`not-configured-yet`), but no longer matters — `send-gmail.js`/`get-gmail-thread.js` no longer read it at all (see below), so it can stay as-is indefinitely |
 | `TELEGRAM_BOT_TOKEN` | ⚠️ placeholder — deferred, owner said "later" |
 | `TELEGRAM_ALLOWED_USER_IDS` | ⚠️ placeholder — same |
 
@@ -203,25 +204,79 @@ real Gmail" feature.
   step needed. Function URLs confirmed live:
   - `https://sendgmail-7mwepjrtxa-uc.a.run.app`
   - `https://getgmailthread-7mwepjrtxa-uc.a.run.app`
-- **Next step (not yet done)**: a real end-to-end send test through the
-  actual app UI — confirm an email genuinely goes out via real Gmail
-  (not the Brevo fallback) using the new service account. Then this
-  whole Gmail-native-sending item can move to "Done" above.
+- **DONE (2026-12-09)**: found and fixed a second bug blocking the real
+  send test — `gmail-client.js` checks `GMAIL_CREDENTIALS_KEY` (the old
+  encrypted-bundle path) BEFORE `GMAIL_SERVICE_ACCOUNT_KEY` (the new
+  plain fallback), and since `GMAIL_CREDENTIALS_KEY` still held its old
+  placeholder value, every attempt failed trying to decrypt a
+  nonexistent bundle instead of ever reaching the working key. Removed
+  `GMAIL_CREDENTIALS_KEY` from `send-gmail.js`'s and
+  `get-gmail-thread.js`'s `secrets: [...]` arrays entirely (commit
+  `e41b6d2`) so the code falls through correctly. Redeployed both via
+  Cloud Shell — confirmed fixed (this exact decrypt error stopped
+  happening on the next test).
+- **Real send test — in progress, here's exactly where it stands**: once
+  the decrypt bug was fixed, a NEW, legitimate error appeared (not a
+  bug — this is the feature correctly refusing a bad test setup):
+  > `Could not authenticate as ars.okd@gmail.com via domain-wide
+  > delegation: unauthorized_client... This only works for real
+  > @measuredi.com Workspace mailboxes with delegation authorized in
+  > the Admin Console.`
+  This is expected: domain-wide delegation can only impersonate real
+  mailboxes inside the `measuredi.com` Workspace, and the test was run
+  logged into the app as `ars.okd@gmail.com` (a personal Gmail account
+  used for admin/dev access to the app), not a real employee mailbox.
+- **Exact next step to resume tomorrow**: in the app (still on
+  `https://measure-di-k30-erp.web.app`), use the **"Switch Session
+  User"** dropdown (left sidebar, below the profile card) to switch to
+  an employee who has a real `@measuredi.com` mailbox — e.g. **Murugan
+  Kumar**, sales owner on several quotations (QT-2026-019, -020, -024,
+  etc.). Then retry: open DevTools Console (F12), click "Send Client"
+  on one of his quotations, put your own email in "To Client Contact
+  Email" as the test recipient, send, and check the Console for either
+  a clean success or a new, different error. If it finally sends
+  cleanly, check the actual received email's headers/sender to confirm
+  it's real Gmail, not Brevo — then this whole Gmail-native-sending
+  item can move to "Done" above.
 - The old, inaccessible `erp-mail-sender@measure-di-erp-mail` entry in
   Domain-wide Delegation can stay (harmless, unused) or be removed later
   once the send test confirms the new path works — don't remove it yet.
 - Full investigation trail (which accounts were tried, why the original
   service account's project is unreachable) is preserved above in case
   the owner wants to revisit finding that 4th/unknown account later.
-- **Simpler path than originally planned**: don't bother re-encrypting a
-  new blob for `GMAIL_CREDENTIALS_KEY` — `gmail-client.js` already has a
-  plain fallback: set `GMAIL_SERVICE_ACCOUNT_KEY` (not
-  `GMAIL_CREDENTIALS_KEY`) to the full raw downloaded JSON directly, no
-  encryption step needed at all.
-- This was paused mid-session (owner said "head is swinging") after
-  several rounds of hunting across Hostinger/Google Admin/Google Cloud
-  Console tabs — pick it up gently, one step at a time, same as the rest
-  of this migration.
+- Separate, unrelated bug noticed along the way and NOT yet fixed:
+  `js/quotations.js`'s `renderPrintableQuoteArea()` (~line 1885) calls
+  `window.RevOpsStore.getCompanyById(q.companyId)` with no null-guard,
+  unlike the safe `resolveCompany()` pattern used elsewhere
+  (`js/email-service.js`) — intermittently throws `Cannot read
+  properties of null (reading 'tradeName')` and blocks sending
+  entirely when it happens (seen on 2+ different quotations during
+  tonight's testing, same browser session, so likely a companyMaster
+  sync-timing race rather than one bad record). Worth a proper fix
+  later: add the same fallback-to-Measure-DI guard `resolveCompany()`
+  already has.
+- **⚠️ IMPORTANT — none of tonight's fixes touched Netlify/production
+  yet**: everything above (the new service account, the secret fixes,
+  the `GMAIL_CREDENTIALS_KEY`-removal code fix) was only done on the
+  **Firebase** side (`functions/` folder, `measure-di-erp-e79e9`
+  Firebase project). There's a **separate, parallel copy** at
+  `netlify/functions/_shared/gmail-client.js` that has the exact same
+  `GMAIL_CREDENTIALS_KEY`-checked-before-`GMAIL_SERVICE_ACCOUNT_KEY` bug
+  (confirmed by reading it tonight), and Netlify's own env vars (set in
+  the Netlify dashboard, totally separate from Firebase Secret Manager)
+  almost certainly still only have the old placeholder. Per `CLAUDE.md`,
+  **Netlify `main` is today's actual production** — so real users are
+  NOT yet getting the fix. Once the Firebase-side test above is
+  confirmed fully working, the same two changes need to be mirrored to
+  `netlify/functions/send-gmail.js` + `netlify/functions/get-gmail-
+  thread.js` (remove `GMAIL_CREDENTIALS_KEY` from wherever Netlify reads
+  its secrets config) and a `GMAIL_SERVICE_ACCOUNT_KEY` env var added in
+  the Netlify dashboard with the same JSON key value, before this is
+  genuinely done for the owner's real team.
+- Session paused here for the night (owner going to bed) — pick up
+  tomorrow starting at "Switch Session User" above, one step at a time.
+  Once that's confirmed working, don't forget the Netlify-side mirror
+  above before calling this fully shipped.
 
 **Telegram bot — deferred, next steps when resumed**: don't regenerate
 the bot's token from BotFather (would immediately break the bot on
@@ -250,15 +305,24 @@ Firebase address.
 - **`demo` branch / demo Netlify site**: fully up to date through the
   Company filter rollout (commit `25cc068`) — auto-deploys within
   minutes of every push, always current.
-- **`main` branch (GitHub)**: fully up to date through `25cc068` too —
-  every commit described above is pushed.
+- **`main` branch (GitHub)**: up to date through `e41b6d2` (tonight's
+  Gmail-sending fixes to `functions/`, PROGRESS.md updates) — pushed,
+  not yet cherry-picked to `demo`.
 - **Production Netlify site** (`measuredi-k30-erp.netlify.app`, manual
   publish only): the owner last manually published after the
   **storage-janitor fix** (commit `09771f8`). Everything after that —
-  the Firebase Node-runtime fix, the Firebase hosting rename, and the
-  **entire multi-company Company filter rollout** — is on GitHub/demo
-  but has **not yet been manually published to production**. Remind the
-  owner this is still pending next time this comes up.
+  the Firebase Node-runtime fix, the Firebase hosting rename, the
+  **entire multi-company Company filter rollout**, AND tonight's Gmail-
+  sending fixes — is on GitHub/demo but has **not yet been manually
+  published to production**. Remind the owner this is still pending
+  next time this comes up.
+- **Tonight's Gmail-sending fixes specifically only reached Firebase**,
+  not Netlify at all — see the "⚠️ IMPORTANT" note under Gmail-native-
+  sending above. `netlify/functions/_shared/gmail-client.js` still has
+  the same bug Firebase's copy had, unfixed, and Netlify's own env vars
+  (separate system from Firebase Secret Manager) don't have the new
+  service account key yet either. Production Netlify users get NO
+  benefit from tonight's work until that's mirrored over.
 
 ---
 

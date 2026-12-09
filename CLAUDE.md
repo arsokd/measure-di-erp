@@ -62,6 +62,63 @@ locally/with the owner, `npm run build` must be run manually first. Don't
 trust HANDOFF.md's "no build step, static files served directly" line —
 that's stale.
 
+## Google account roles (hard-won 2026-12-09 — don't re-derive this)
+
+Three Google accounts are in play, with genuinely different, non-
+overlapping access. Mixing these up wastes a lot of time:
+
+- **`info@measuredi.com`** — the real **Google Workspace Super Admin**
+  for the `measuredi.com` domain. This is the ONLY account that can open
+  Workspace Admin (`admin.google.com`) → Security → API Controls →
+  Domain-wide Delegation. Neither of the other two accounts below has
+  this access at all (confirmed: both get a plain 403).
+- **`measuredichennai@gmail.com`** — owns and fully controls the
+  **Firebase/Google Cloud side**: the `measure-di-erp-e79e9` project
+  (real production Firestore/Functions/Hosting) and `measure-di-erp-
+  demo` (the demo site's separate project), plus has its own Cloud
+  **organization** (`measuredichennai-org` — note there are confusingly
+  TWO different orgs with this exact same display name, different IDs;
+  the project-picker "ALL" tab is needed to tell them apart, "RECENT"
+  isn't enough). Use this account for anything in Cloud Console/Secret
+  Manager/Cloud Shell for `measure-di-erp-e79e9`.
+- **`ars.okd@gmail.com`** — the developer's own account. Owns the
+  GitHub repo (`arsokd/measure-di-erp`) and has day-to-day admin login
+  access to the K-30 ERP app itself, but is just a personal Gmail
+  account with no special Workspace or Cloud Console access of its own.
+  **Important implication**: this is also the account the app logs
+  Firebase-Auth sessions in as by default ("Developer (ars.okd)") — so
+  testing the real-Gmail-send feature while logged in as this user will
+  ALWAYS fail (domain-wide delegation can only impersonate real
+  `@measuredi.com` mailboxes). Use the app's "Switch Session User"
+  feature to test as a real employee instead.
+
+## Secrets gotchas (found 2026-12-09)
+
+- **Service account keys cap at 10 per account.** Hit this on
+  `firebase-adminsdk-fbsvc@measure-di-erp-e79e9` — had to delete an old
+  unused key before a new one could be created.
+- **Always upload secret values as a file**, never paste/type them into
+  Secret Manager's text box. `SERVICE_ACCOUNT_KEY` was discovered
+  corrupted (its entire value was a single stray `{` character) since
+  the day it was created — almost certainly a copy-paste mishap that
+  broke password reset, the Telegram bot, and Brevo email silently for
+  weeks. Use Secret Manager's "Upload file" option every time instead.
+- **`js/_shared/gmail-client.js` and `netlify/functions/_shared/gmail-
+  client.js` (two separate copies, Firebase and Netlify) check
+  `GMAIL_CREDENTIALS_KEY` (old encrypted-bundle approach) BEFORE
+  `GMAIL_SERVICE_ACCOUNT_KEY` (current plain-JSON approach).** If
+  `GMAIL_CREDENTIALS_KEY` holds any non-empty value — even an old
+  placeholder — the code always tries that path first and never reaches
+  `GMAIL_SERVICE_ACCOUNT_KEY`, no matter how correct the latter is. Fix:
+  don't inject `GMAIL_CREDENTIALS_KEY` into a function/environment at
+  all if you want it to use `GMAIL_SERVICE_ACCOUNT_KEY`.
+- **Firebase and Netlify secrets are two completely separate systems.**
+  A secret fixed in Firebase's Secret Manager has zero effect on
+  Netlify's env vars (set in the Netlify dashboard) — both sides need
+  the same fix applied independently. See `PROGRESS.md`'s Gmail-native-
+  sending section for exactly what's mirrored vs. not, as of the last
+  session.
+
 ## Multi-company: Measure DI vs. Aditya Technologies
 
 Two real legal entities, same underlying team: `companyMaster` has
