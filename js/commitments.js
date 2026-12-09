@@ -18,6 +18,7 @@ function canDeleteCommitment() {
 
 function initCommitmentsPage() {
   populateCommitmentDropdowns();
+  window.RevOpsStore.populateCompanySelect('commit-company-filter');
   renderCommitmentsTable();
 }
 
@@ -163,7 +164,7 @@ function deleteCommitment(docId) {
 window.deleteCommitment = deleteCommitment;
 
 function renderCommitmentsTable() {
-  var all = window.RevOpsStore.getCollection('commitments') || [];
+  var all = window.RevOpsStore.filterRecordsByEmployeeCompany(window.RevOpsStore.getCollection('commitments') || [], window.RevOpsStore.getSelectedCompany(), 'employeeId');
   var todayISO = getLocalTodayISO();
 
   var searchQuery = (document.getElementById('inp-commit-search').value || '').toLowerCase().trim();

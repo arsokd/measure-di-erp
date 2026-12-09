@@ -8,6 +8,7 @@
 document.addEventListener('DOMContentLoaded', function() {
   if (checkAuth(['super_admin', 'admin'])) {
     populateRollupMonthSelect();
+    window.RevOpsStore.populateCompanySelect('rollup-company-select');
     renderK30Rollup();
   }
 });
@@ -44,14 +45,15 @@ function renderK30Rollup() {
   var yearMonth = (select && select.value) || _rollCurrentYearMonth();
   var financialYear = getFinancialYear(yearMonth + '-01');
 
-  var employees = (window.RevOpsStore.getCollection('employees') || []).filter(function(e) {
+  var companyFilter = window.RevOpsStore.getSelectedCompany();
+  var employees = window.RevOpsStore.filterRecordsByCompany((window.RevOpsStore.getCollection('employees') || []).filter(function(e) {
     return e.isActive !== false && e.employeeId !== 'E-001';
-  });
-  var orders = window.RevOpsStore.getCollection('orders') || [];
-  var commitments = window.RevOpsStore.getCollection('commitments') || [];
-  var attendance = window.RevOpsStore.getCollection('attendance') || [];
-  var dwmActivities = window.RevOpsStore.getCollection('dwmActivities') || [];
-  var aopTargets = window.RevOpsStore.getCollection('aopTargets') || [];
+  }), companyFilter);
+  var orders = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getCollection('orders') || [], companyFilter);
+  var commitments = window.RevOpsStore.filterRecordsByEmployeeCompany(window.RevOpsStore.getCollection('commitments') || [], companyFilter, 'employeeId');
+  var attendance = window.RevOpsStore.filterRecordsByEmployeeCompany(window.RevOpsStore.getCollection('attendance') || [], companyFilter, 'employeeId');
+  var dwmActivities = window.RevOpsStore.filterRecordsByEmployeeCompany(window.RevOpsStore.getCollection('dwmActivities') || [], companyFilter, 'employeeId');
+  var aopTargets = window.RevOpsStore.filterRecordsByEmployeeCompany(window.RevOpsStore.getCollection('aopTargets') || [], companyFilter, 'employeeId');
 
   // 1. Revenue This Month + Industry breakdown.
   var wonOrdersThisMonth = orders.filter(function(o) {

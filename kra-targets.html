@@ -73,6 +73,9 @@
             <select id="kra-emp-filter" onchange="renderKraTable()" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-[55vw] sm:max-w-xs truncate">
               <!-- Populated dynamically -->
             </select>
+            <select id="kra-company-filter" onchange="window.RevOpsStore.setSelectedCompany(this.value); renderKraTable();" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <!-- Populated dynamically: All Companies + Measure DI + Aditya -->
+            </select>
           </div>
         </div>
 
@@ -286,6 +289,7 @@
           });
         }
 
+        window.RevOpsStore.populateCompanySelect('kra-company-filter');
         renderKraTable();
       }
 
@@ -294,7 +298,7 @@
         var myEmpId = localStorage.getItem('employeeId');
         var filterFy = document.getElementById('kra-fy-filter') ? document.getElementById('kra-fy-filter').value : '2026-27';
         var filterEmp = document.getElementById('kra-emp-filter') && document.getElementById('kra-emp-filter').value ? document.getElementById('kra-emp-filter').value : 'All';
-        var kras = window.RevOpsStore.getCollection('kraTargets') || [];
+        var kras = window.RevOpsStore.filterRecordsByEmployeeCompany(window.RevOpsStore.getCollection('kraTargets') || [], window.RevOpsStore.getSelectedCompany(), 'employeeId');
         var employees = window.RevOpsStore.getCollection('employees') || [];
 
         var tbody = document.getElementById('kra-tbody');

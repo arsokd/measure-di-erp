@@ -145,6 +145,18 @@ function populateRoadmapFilters() {
     }).join('');
   }
 
+  var companySelect = document.getElementById('roadmap-company-select');
+  if (companySelect) {
+    var companies = (window.RevOpsStore.getCollection('companyMaster') || []).filter(function(c) { return c.isActive !== false; });
+    companySelect.innerHTML = '<option value="All">All Companies</option>' + companies.map(function(c) {
+      return '<option value="' + escapeHtml(c.id) + '">' + escapeHtml(c.name) + '</option>';
+    }).join('');
+    var savedCompany = window.RevOpsStore.getSelectedCompany();
+    if (savedCompany && (savedCompany === 'All' || companies.some(function(c) { return c.id === savedCompany; }))) {
+      companySelect.value = savedCompany;
+    }
+  }
+
   var cadenceBar = document.getElementById('roadmap-cadence-toggle');
   if (cadenceBar) {
     cadenceBar.innerHTML = ROADMAP_CADENCES.map(function(c) {
@@ -152,6 +164,12 @@ function populateRoadmapFilters() {
         (c === _rmActiveCadence ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-500 hover:bg-slate-50') + '">' + c + '</button>';
     }).join('');
   }
+}
+
+function onRoadmapCompanyFilterChange() {
+  var sel = document.getElementById('roadmap-company-select');
+  window.RevOpsStore.setSelectedCompany(sel ? sel.value : 'All');
+  renderRoadmapDashboard();
 }
 
 function setRoadmapCadence(cadence) {
@@ -180,6 +198,9 @@ function resetRoadmapFilters() {
   if (empSelect) empSelect.value = '';
   var vertSelect = document.getElementById('roadmap-vertical-select');
   if (vertSelect) vertSelect.value = '';
+  var companySelect = document.getElementById('roadmap-company-select');
+  if (companySelect) companySelect.value = 'All';
+  window.RevOpsStore.setSelectedCompany('All');
   renderRoadmapDashboard();
 }
 
@@ -444,11 +465,12 @@ function _rmCompletenessHtml(label, filled, total) {
 // historical value, not a single "now" number copy-pasted backwards).
 
 function _rmPointDefs() {
-  var orders = window.RevOpsStore.getCollection('orders') || [];
-  var invoices = window.RevOpsStore.getCollection('invoices') || [];
-  var leads = window.RevOpsStore.getCollection('leads') || [];
-  var quotations = window.RevOpsStore.getCollection('quotations') || [];
-  var employees = window.RevOpsStore.getCollection('employees') || [];
+  var _rmCompany = window.RevOpsStore.getSelectedCompany();
+  var orders = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getCollection('orders') || [], _rmCompany);
+  var invoices = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getCollection('invoices') || [], _rmCompany);
+  var leads = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getCollection('leads') || [], _rmCompany);
+  var quotations = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getCollection('quotations') || [], _rmCompany);
+  var employees = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getCollection('employees') || [], _rmCompany);
   var activeEmployees = employees.filter(function(e) { return e.isActive !== false && e.employeeId !== 'E-001'; });
 
   function nonCancelledInvoices() { return invoices.filter(function(inv) { return inv.status !== 'Cancelled'; }); }
@@ -495,8 +517,8 @@ function _rmPointDefs() {
         {
           cadence: 'Weekly', label: 'Renewal Due Actioned', format: 'percent', formula: 'AMC contracts re-ordered before/at expiry ÷ AMC contracts expiring within 60 days × 100',
           compute: function(period) {
-            var contracts = window.RevOpsStore.getCollection('amcContracts') || [];
-            var amcOrders = window.RevOpsStore.getCollection('amcOrders') || [];
+            var contracts = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getCollection('amcContracts') || [], _rmCompany);
+            var amcOrders = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getCollection('amcOrders') || [], _rmCompany);
             var due = contracts.filter(function(c) {
               var end = _rmParseDate(c.endDate);
               if (!end) return false;
@@ -513,8 +535,8 @@ function _rmPointDefs() {
         {
           cadence: 'Monthly', label: 'AMC Quote → Order Conversion', format: 'percent', formula: 'AMC Orders created this month ÷ AMC Quotations created this month × 100',
           compute: function(period) {
-            var amcQuotes = window.RevOpsStore.getCollection('amcQuotations') || [];
-            var amcOrders = window.RevOpsStore.getCollection('amcOrders') || [];
+            var amcQuotes = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getCollection('amcQuotations') || [], _rmCompany);
+            var amcOrders = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getCollection('amcOrders') || [], _rmCompany);
             var quotesIn = amcQuotes.filter(function(q) { return _rmInPeriod(q.createdDate, period); });
             var ordersIn = amcOrders.filter(function(o) { return _rmInPeriod(o.startDate, period); });
             return { value: quotesIn.length > 0 ? (ordersIn.length / quotesIn.length) * 100 : 0, note: ordersIn.length + ' orders from ' + quotesIn.length + ' quotes' };
@@ -523,7 +545,7 @@ function _rmPointDefs() {
         {
           cadence: 'Quarterly', label: 'Service Revenue % of Total', format: 'percent', formula: 'AMC invoiced value ÷ (Equipment invoiced value + AMC invoiced value) × 100',
           compute: function(period) {
-            var amcInvoices = window.RevOpsStore.getCollection('amcInvoices') || [];
+            var amcInvoices = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getCollection('amcInvoices') || [], _rmCompany);
             var equip = nonCancelledInvoices().filter(function(i) { return _rmInPeriod(i.invoiceDate, period); }).reduce(function(s, i) { return s + (Number(i.grandTotal) || 0); }, 0);
             var service = amcInvoices.filter(function(i) { return _rmInPeriod(i.invoiceDate, period); }).reduce(function(s, i) { return s + (Number(i.grandTotal) || 0); }, 0);
             return { value: (equip + service) > 0 ? (service / (equip + service)) * 100 : 0, note: formatINR(service) + ' service of ' + formatINR(equip + service) };

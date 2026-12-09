@@ -7,6 +7,7 @@
 document.addEventListener('DOMContentLoaded', function() {
   if (checkAuth(['super_admin', 'admin'])) {
     populateProductivityMonthSelect();
+    window.RevOpsStore.populateCompanySelect('prod-company-select');
     renderProductivityDashboard();
   }
 });
@@ -43,9 +44,10 @@ function renderProductivityDashboard() {
   var select = document.getElementById('prod-month-select');
   var yearMonth = (select && select.value) || _prodCurrentYearMonth();
 
-  var employees = (window.RevOpsStore.getCollection('employees') || []).filter(function(e) {
+  var companyFilter = window.RevOpsStore.getSelectedCompany();
+  var employees = window.RevOpsStore.filterRecordsByCompany((window.RevOpsStore.getCollection('employees') || []).filter(function(e) {
     return e.isActive !== false && e.employeeId !== 'E-001'; // Business Head leads everyone, excluded same as Reports
-  });
+  }), companyFilter);
   var attendance = window.RevOpsStore.getCollection('attendance') || [];
   var dwmActivities = window.RevOpsStore.getCollection('dwmActivities') || [];
 
@@ -65,7 +67,7 @@ function renderProductivityDashboard() {
     };
   }).sort(function(a, b) { return b.overallPct - a.overallPct; });
 
-  var pendingCount = attendance.filter(function(a) {
+  var pendingCount = window.RevOpsStore.filterRecordsByEmployeeCompany(attendance, companyFilter, 'employeeId').filter(function(a) {
     return a.scoreRatificationStatus === 'Pending' && a.date && a.date.indexOf(monthPrefix1) !== -1;
   }).length;
 
