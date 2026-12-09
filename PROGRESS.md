@@ -296,7 +296,23 @@ Firebase address.
   confirmed as completed before other work took priority. Worth
   double-checking before telling the wider team to switch.
 - A real custom domain on Firebase Hosting (optional, nice-to-have).
-- Retiring Netlify (intentionally last, no rush).
+- **Retiring Netlify — owner's stated plan (2026-12-09 night): "we
+  should discontinue from Netlify from tomorrow onwards, if everything
+  goes well."** Conditioned on tomorrow's Gmail send test actually
+  succeeding end-to-end (see the Gmail-native-sending section above —
+  that's still mid-flight as of tonight). Before actually cutting over:
+  1. Finish the Gmail send test (resume point: "Switch Session User").
+  2. Mirror the Gmail fixes to Netlify too, OR skip that entirely if
+     Netlify is being retired anyway — ask the owner which, since
+     mirroring a fix to a system about to be shut off may be wasted
+     work.
+  3. Do the "Full live click-through test" above on the Firebase
+     address specifically (not Netlify) as the final go/no-go check.
+  4. Only after owner explicitly confirms "go" — point DNS/whatever the
+     team actually uses day-to-day at the Firebase address, and only
+     then actually tear down the Netlify site. Don't do step 4
+     automatically just because step 3 passes; this is a real
+     production cutover and needs an explicit yes.
 
 ---
 
