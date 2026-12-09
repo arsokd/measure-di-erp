@@ -24,11 +24,13 @@
 
 ### Netlify Deployment
 
-- **Site Name**: `k-30-erp` (or `k-30_erp`)
-- **Live URL**: `https://k-30-erp.netlify.app`
+- **Production**: `measuredi-k30-erp` → `https://measuredi-k30-erp.netlify.app` (`main` branch, manual publish only — auto-publish is locked)
+- **Demo/staging**: `measuredi-k30-erp-demo` → `https://measuredi-k30-erp-demo.netlify.app` (`demo` branch, auto-deploys)
 - **Build Command**: `npm run build`
 - **Publish Directory**: `dist`
-- **Node Version**: `20.x`
+- **Node Version**: `20.x` (Netlify build env — Firebase Cloud Functions run Node 22, see `firebase.json`)
+
+A Firebase migration is also underway — see `PROGRESS.md` and `FIREBASE_MIGRATION_CHECKLIST.md`.
 
 Refer to [`NETLIFY_DEPLOYMENT_GUIDE.md`](./NETLIFY_DEPLOYMENT_GUIDE.md) for full step-by-step setup and GitHub CI/CD integration.
 

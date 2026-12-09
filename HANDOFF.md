@@ -9,15 +9,17 @@ the rough edges.
 
 ## What this app actually is
 
-Despite the `package.json`/`vite`/`dist` scaffolding in this repo
-(left over from how the project was originally generated), **the live
-app is plain static HTML + vanilla JS — there is no build step.**
-Every page (`expenses.html`, `dashboard.html`, `employees.html`, etc.)
-is a standalone HTML file at the repo root that pulls in shared
-`<script>` files from `js/`. Netlify serves the repo root directly.
-If you're looking for where a page's logic lives, look for
-`js/<feature>.js` or `js/<feature>-*.js`, or an inline `<script>` at
-the bottom of the HTML file itself for smaller pages.
+**(Corrected — this section used to say there's no build step; there
+is one now.)** Every page (`expenses.html`, `dashboard.html`,
+`employees.html`, etc.) is a standalone HTML file at the repo root that
+pulls in shared `<script>` files from `js/` — that part's still true,
+and is where to look for a page's actual logic (`js/<feature>.js` or
+`js/<feature>-*.js`, or an inline `<script>` at the bottom of the HTML
+file itself for smaller pages). But `npm run build` (`vite build` +
+`copy-assets.js`) now genuinely bundles everything into `dist/`, and
+that's what both Netlify (`netlify.toml`) and the Firebase Hosting
+deploy actually serve — don't assume you can skip the build and just
+edit root files for a change to show up live.
 
 ## Architecture map
 
@@ -72,14 +74,25 @@ Cannot read properties of null` pointing at the missing id.
 
 ## Deployment
 
-There is no staging environment as of this writing (see the open items
-below). Every push to `main` deploys straight to production via
-Netlify's git integration — `git push origin main` is a production
-deploy. There is no PR/review workflow; commits go straight to `main`
-by design (the site owner's explicit preference), so be deliberate
-about what you push, and lean on the CI smoke test and manual
-Playwright checks before pushing anything touching shared/critical
-code (expense claims, approvals, invoicing, auth).
+**(Corrected — this used to say there's no staging environment and
+every push to `main` deploys to production; neither is true anymore.)**
+There are now two Netlify sites: `main` branch → production
+(`measuredi-k30-erp.netlify.app`), and `demo` branch → a staging copy
+(`measuredi-k30-erp-demo.netlify.app`, its own separate Firebase project
+so test data never touches real data) that **does** auto-deploy on push.
+Production's auto-publish is **locked** by the owner's own choice — a
+push to `main` does NOT go live on its own; production only updates when
+the owner manually clicks "Trigger deploy" in the Netlify dashboard.
+Standard flow: commit + push to `main`, cherry-pick the same commit to
+`demo` and push, verify live on the demo site, then remind the owner the
+manual production publish is still needed. See `PROGRESS.md` for exactly
+what's currently on `main`/`demo` vs. actually published to production.
+
+There is no PR/review workflow; commits go straight to `main` by design
+(the site owner's explicit preference), so be deliberate about what you
+push, and lean on the CI smoke test, manual Playwright checks, and the
+demo site before anything touching shared/critical code (expense claims,
+approvals, invoicing, auth) reaches production.
 
 ### Rolling back a bad deploy
 
@@ -114,9 +127,8 @@ work. `git revert` is almost always the safer choice here.
 
 ## Still open (as of this handoff)
 
-- **No staging environment yet.** Recommended: enable Netlify branch
-  deploys and push risky changes to a `staging` branch first for a
-  preview link before merging to `main`.
+- ~~No staging environment yet~~ — **done**: the `demo` branch/site is
+  exactly this now (see "Deployment" above and `PROGRESS.md`).
 - **No automated Firestore backups yet.** Recommended: enable
   scheduled exports via Firebase Console → Firestore Database →
   Backups.

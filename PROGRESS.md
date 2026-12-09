@@ -1,0 +1,197 @@
+# PROGRESS.md
+
+Living status log for this project. **Read this at the start of every
+session** (see `CLAUDE.md`), and **update it** — add a dated entry, or
+edit a section below — whenever you finish something, discover something
+important, or leave something mid-flight. This is the one thing that
+carries forward between sessions; nothing else does.
+
+Owner is non-technical. Keep entries in plain language, not just commit
+hashes.
+
+---
+
+## Done
+
+### Trilingual in-app User Guide
+Comprehensive, English/Tamil/Hindi, screenshot-rich, covers all ~30 app
+screens plus both dashboards and Data Center (`user-guide.html` +
+`js/user-guide.js`). **Standing commitment**: keep this in sync with
+future app changes — don't wait to be asked.
+
+### Production bug: localStorage quota exhaustion
+Real bug, reported by the owner via screenshots: some employees' Chrome
+(long-lived profiles, never cleared) filled up the browser's local
+scratchpad, and several unguarded `localStorage.setItem` calls then threw
+*uncaught*, silently breaking login/session-sync for that one
+browser. Fixed across `login.html`, `auth-guard.js`, `js/seed-data.js`
+(all writes now wrapped in try/catch). Added an in-memory cache layer in
+`js/store.js` (`getCollection`/`saveCollection`) so fresh Firestore data
+stays usable even when the local write itself fails.
+
+### Production bug: stale/₹0 numbers on page load
+Separate, deeper bug: most pages compute their headline numbers
+synchronously at load, before Firestore's real-time listeners have
+delivered anything — nothing previously re-rendered once real data
+arrived. Fixed generically: `window.RevOpsStore.onAnySync` (`js/store.js`,
+inside `subscribeRealtimeSync`), a debounced hook a page points at its own
+render function. Wired into Dashboard, Leads, Roadmap Dashboard.
+**Other pages share this same architectural gap and have not been
+wired up** — extend the same way if a similar "stuck empty/stale" report
+comes in elsewhere.
+
+### Storage janitor (prevents the quota bug recurring)
+`RevOpsStore.runStorageJanitor()`, run once per page load right before
+Firestore listeners start (`js/seed-data.js`). If local storage is
+getting full: trims `auditLogs` first, then clears any other
+collection's local copy that has nothing of its own still waiting to
+sync (never touches auth/session keys or anything with real unsynced
+work). Cleared data refetches itself fresh via the listeners that start
+right after.
+
+### Smaller fixes
+- Master Data page's misleading "Master Data Admin" notice corrected to
+  say Super Admin/Admin (the actual rule).
+- AMC Quotations: editing an existing quote no longer resets its status
+  back to "Approved" (was overwriting a real approval state on every
+  edit).
+- Payroll Period dropdown: was 4 hardcoded options, now generates the
+  real last-12-calendar-months.
+- Roadmap Dashboard menu link: confirmed it already existed (under the
+  "Performance" dropdown) — no fix needed, was a documentation gap in an
+  earlier version of the user guide, now corrected there.
+
+### Multi-company: Measure DI vs. Aditya Technologies
+Employees now carry their own `companyId` (Employees page) — defaults to
+Measure DI for everyone who existed before this. A Company filter (All
+Companies / Measure DI / Aditya), shared across pages, is live on:
+**Executive Dashboard, Roadmap Dashboard (14-Point Review), Productivity
+Dashboard, K-30 Rollup, Commitments, Training Log, KRA Targets,
+Reviews.**
+
+**Deliberately not filtered, with reasons** (don't "fix" these without
+re-reading why first):
+- **DWM, My Scorecard** — single-employee views switched via their own
+  picker, not team aggregates; a Company filter would only narrow that
+  picker, not change any shown number.
+- **AOP Targets** — the targets themselves are ONE blended number per
+  financial year, not split per company. Filtering only the "actual"
+  side against an unsplit target would show a misleading percentage.
+  Needs a decision first: should targets themselves be split per company?
+
+**Still to do**: the owner needs to go into the Employees page and
+reassign whichever staff actually belong to Aditya (everyone currently
+defaults to Measure DI).
+
+### Firebase migration — Hosting + Functions
+All 8 server-side jobs (password reset, Brevo email, Gmail send/read,
+Google Sheet mirror, Telegram bot) converted to Firebase Cloud Functions
+v2, deployed and live. Hosting deployed to a proper named site:
+`https://measure-di-k30-erp.web.app` (not the raw `measure-di-erp-e79e9`
+project-id address). Node runtime bumped to 22 (20 was decommissioned by
+Google).
+
+**Secrets status** (`firebase functions:secrets:set ... --project
+measure-di-erp-e79e9`):
+| Secret | Status |
+|---|---|
+| `SERVICE_ACCOUNT_KEY` | ✅ real value set |
+| `BREVO_API_KEY` | ✅ real value set (fresh key generated in Brevo, not copied from Netlify — Netlify had it masked) |
+| `BREVO_SENDER_EMAIL` | ✅ real value set |
+| `GOOGLE_SHEET_WEBHOOK_URL` | ✅ real value set |
+| `GMAIL_CREDENTIALS_KEY` | ⚠️ placeholder (`not-configured-yet`) — see below |
+| `TELEGRAM_BOT_TOKEN` | ⚠️ placeholder — deferred, owner said "later" |
+| `TELEGRAM_ALLOWED_USER_IDS` | ⚠️ placeholder — same |
+
+Placeholders exist only so `firebase deploy` doesn't fail outright
+(these 3 functions declare the secrets in code and deploy would error if
+the secret didn't exist at all) — the features themselves don't work
+yet with placeholder values.
+
+**Gmail-native-sending — blocked, next steps when resumed**: the owner's
+client requires outbound mail to go through real Gmail (Google
+Workspace), not just Brevo. `js/_shared/gmail-client.js`'s code already
+falls back to Brevo automatically on failure, so email sending itself
+works fine right now — this is specifically about the "send as my own
+real Gmail" feature.
+- Confirmed `measuredi.com`'s MX record really does point to
+  `SMTP.GOOGLE.COM` — it genuinely is on Google Workspace (Hostinger is
+  only the domain/DNS registrar, not the mail host).
+- Found the authorized service account in Google Workspace Admin →
+  Security → API Controls → Domain-wide Delegation: name starts
+  `erp-mail-sender@measure-di-e...` (truncated in the UI), Client ID
+  `101281830344607303520`, scopes `gmail.send` + `gmail.readonly` (exact
+  match for what the code needs).
+- **It is NOT in the `measure-di-erp-e79e9` Google Cloud project** (that
+  project's Service Accounts list was checked directly — only 3 unrelated
+  accounts there). It lives in some *other* Google Cloud project not yet
+  identified.
+- **Next step**: get the FULL un-truncated email from that Workspace
+  Admin page (click into the row, or use its "Download client info"
+  link) to find the real project name, then in that project's Cloud
+  Console → IAM & Admin → Service Accounts → that account → Keys →
+  Add Key → Create new key (JSON).
+- **Simpler path than originally planned**: don't bother re-encrypting a
+  new blob for `GMAIL_CREDENTIALS_KEY` — `gmail-client.js` already has a
+  plain fallback: set `GMAIL_SERVICE_ACCOUNT_KEY` (not
+  `GMAIL_CREDENTIALS_KEY`) to the full raw downloaded JSON directly, no
+  encryption step needed at all.
+- This was paused mid-session (owner said "head is swinging") after
+  several rounds of hunting across Hostinger/Google Admin/Google Cloud
+  Console tabs — pick it up gently, one step at a time, same as the rest
+  of this migration.
+
+**Telegram bot — deferred, next steps when resumed**: don't regenerate
+the bot's token from BotFather (would immediately break the bot on
+Netlify too, since a Telegram bot only has one valid token at a time).
+Instead, look up the *original* token in the owner's own Telegram chat
+history with `@BotFather` (it's shown in full, in plain text, in the
+message from when the bot was first created — that chat history never
+expires). Once found, set it the same safe way as the other secrets
+(Notepad → save as file → `--data-file`), then — only once genuinely
+ready to cut over, not before — point the bot's webhook at the new
+Firebase address.
+
+**Not yet done**:
+- Full live click-through test of the new Firebase address as the real
+  admin user (login, Dashboard numbers, password reset, send an email,
+  browse a few pages) — this was asked for twice but never explicitly
+  confirmed as completed before other work took priority. Worth
+  double-checking before telling the wider team to switch.
+- A real custom domain on Firebase Hosting (optional, nice-to-have).
+- Retiring Netlify (intentionally last, no rush).
+
+---
+
+## ⚠️ Deploy status — read this before assuming anything is live
+
+- **`demo` branch / demo Netlify site**: fully up to date through the
+  Company filter rollout (commit `25cc068`) — auto-deploys within
+  minutes of every push, always current.
+- **`main` branch (GitHub)**: fully up to date through `25cc068` too —
+  every commit described above is pushed.
+- **Production Netlify site** (`measuredi-k30-erp.netlify.app`, manual
+  publish only): the owner last manually published after the
+  **storage-janitor fix** (commit `09771f8`). Everything after that —
+  the Firebase Node-runtime fix, the Firebase hosting rename, and the
+  **entire multi-company Company filter rollout** — is on GitHub/demo
+  but has **not yet been manually published to production**. Remind the
+  owner this is still pending next time this comes up.
+
+---
+
+## Pending / parked (lower priority, not recently re-raised)
+
+- "Prep tomorrow's client dry-run (Lead→Quote→Order→Invoice)" — from an
+  earlier phase of this engagement, unclear if still relevant; ask
+  before acting on it.
+- FY2026-27 bulk data backfill, Stage B/C (Stage A/templates done).
+
+---
+
+## How to add an entry
+
+Append a short dated note under **Done** (move it up from Pending if
+relevant) when you finish something real. Keep the "Deploy status"
+section above accurate — it's the thing most likely to cause a mistake
+if it drifts out of date.
