@@ -13,6 +13,35 @@ hashes.
 
 ## Done
 
+### Production bug: SERVICE_ACCOUNT_KEY secret corrupted since Dec 7
+Discovered 2026-12-09 while doing the real send test for Gmail-native-
+sending. `SERVICE_ACCOUNT_KEY` (Firebase Functions secret,
+`measure-di-erp-e79e9` project) had only ONE version, created
+12/7/26, and its entire value was a single stray `{` character —
+broken since creation, not something this session caused. This secret
+is read by `functions/send-gmail.js`, `functions/get-gmail-thread.js`,
+`functions/reset-password.js`, `functions/change-own-password.js`,
+`functions/cleanup-legacy-passwords.js`, `functions/send-email.js`
+(Brevo), and `functions/telegram-webhook.js` — so password reset,
+Telegram bot, and Brevo-fallback email sending may have been silently
+broken this whole time too. Matches `PROGRESS.md`'s own earlier note
+that the full live click-through test was never actually confirmed
+done. **FIXED (2026-12-09)**: that service account already had the max 10
+keys allowed, so deleted the oldest (Aug 8, 2026) to make room,
+generated a fresh key, uploaded it as `SERVICE_ACCOUNT_KEY` version 2
+via Secret Manager's file-upload button (verified valid JSON via Cloud
+Shell: `type: service_account`, `client_email:
+firebase-adminsdk-fbsvc@measure-di-erp-e79e9...`), then redeployed ALL
+8 functions (`firebase deploy --only functions`) so every function
+picks up the corrected secret, not just the two Gmail ones. All 8
+deployed successfully: changeOwnPassword, cleanupLegacyPasswords,
+getGmailThread, resetPassword, sendEmail, sendGmail, sheetSync,
+telegramWebhook.
+**Still needed**: a real test of password reset / change password /
+Telegram bot to confirm this fix actually restored them (we only
+directly confirmed the fix via the quotation-send-email flow) — worth
+doing before telling the team everything's fine on Firebase.
+
 ### Trilingual in-app User Guide
 Comprehensive, English/Tamil/Hindi, screenshot-rich, covers all ~30 app
 screens plus both dashboards and Data Center (`user-guide.html` +

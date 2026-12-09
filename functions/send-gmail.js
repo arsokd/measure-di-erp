@@ -313,6 +313,6 @@ async function netlifyHandler(event) {
 }
 
 export const sendGmail = onRequest(
-  { secrets: ['SERVICE_ACCOUNT_KEY', 'GMAIL_CREDENTIALS_KEY', 'GMAIL_SERVICE_ACCOUNT_KEY'] },
+  { secrets: ['SERVICE_ACCOUNT_KEY', 'GMAIL_SERVICE_ACCOUNT_KEY'] },
   adaptNetlifyHandler(netlifyHandler)
 );
