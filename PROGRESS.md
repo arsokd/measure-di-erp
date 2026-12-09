@@ -152,24 +152,35 @@ real Gmail" feature.
   Admin rights) with the same two scopes the old orphaned account had:
   `gmail.send` + `gmail.readonly`. Confirmed live in the Domain-wide
   Delegation table.
-- **PAUSED MID-FLIGHT (2026-12-09), resume exactly here**: the owner has
-  the JSON key file for `erp-gmail-sender@measure-di-erp-e79e9...` already
-  downloaded on their own computer. Owner doesn't have a working
-  `firebase` CLI terminal handy, so we switched to doing the secret
-  update through the browser instead (Google Cloud Secret Manager UI,
-  not Firebase CLI). **Exact next step**: in the browser, signed in as
-  `measuredichennai@gmail.com`, go to
-  `https://console.cloud.google.com/security/secret-manager?project=measure-di-erp-e79e9`,
-  find the secret named `GMAIL_SERVICE_ACCOUNT_KEY` (should already exist
-  as a placeholder — see "Secrets status" table above), open it, add a
-  **new version** by uploading that downloaded JSON file. We had NOT
-  reached that page yet when the session paused — owner asked for a ~30
-  min break right as this step was starting.
-- **After that secret is set**: redeploy the Cloud Function(s) that use
-  `js/_shared/gmail-client.js`, then do a real end-to-end send test.
+- **DONE (2026-12-09)**: created the brand-new `GMAIL_SERVICE_ACCOUNT_KEY`
+  secret in Secret Manager (`measure-di-erp-e79e9` project) — it didn't
+  exist before, only the old placeholder `GMAIL_CREDENTIALS_KEY` did —
+  and uploaded the new service account's JSON key as its value.
+- **DONE (2026-12-09)**: found the Cloud Functions' `secrets: [...]`
+  arrays in `functions/send-gmail.js` and `functions/get-gmail-thread.js`
+  only listed `SERVICE_ACCOUNT_KEY` + `GMAIL_CREDENTIALS_KEY` — missing
+  `GMAIL_SERVICE_ACCOUNT_KEY` entirely, so `gmail-client.js`'s fallback
+  check for it would never have actually received a value at runtime.
+  Added it to both, committed, pushed to `main` (commit `e9056bc`).
+- **DONE (2026-12-09)**: deployed both functions via Google Cloud Shell
+  (owner had no local `firebase` CLI set up, so used the free in-browser
+  terminal at console.cloud.google.com instead — cloned the repo there,
+  `npm install` in `functions/`, `firebase login --no-localhost`, then
+  `firebase deploy --only functions:sendGmail,functions:getGmailThread
+  --project measure-di-erp-e79e9`). **Deploy succeeded** — Firebase
+  automatically granted the Cloud Functions runtime service account
+  (`805261041805-compute@developer.gserviceaccount.com`) the
+  `secretmanager.secretAccessor` role on the new secret, no manual IAM
+  step needed. Function URLs confirmed live:
+  - `https://sendgmail-7mwepjrtxa-uc.a.run.app`
+  - `https://getgmailthread-7mwepjrtxa-uc.a.run.app`
+- **Next step (not yet done)**: a real end-to-end send test through the
+  actual app UI — confirm an email genuinely goes out via real Gmail
+  (not the Brevo fallback) using the new service account. Then this
+  whole Gmail-native-sending item can move to "Done" above.
 - The old, inaccessible `erp-mail-sender@measure-di-erp-mail` entry in
   Domain-wide Delegation can stay (harmless, unused) or be removed later
-  once this new path is confirmed working — don't remove it yet.
+  once the send test confirms the new path works — don't remove it yet.
 - Full investigation trail (which accounts were tried, why the original
   service account's project is unreachable) is preserved above in case
   the owner wants to revisit finding that 4th/unknown account later.
