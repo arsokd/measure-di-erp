@@ -3709,6 +3709,24 @@ Object.assign(window.RevOpsStore, {
     try { localStorage.setItem(this._COMPANY_FILTER_KEY, companyId || 'All'); } catch (e) {}
   },
 
+  // Fills a <select id="selectId"> with "All Companies" + every active
+  // company, and restores whatever was last selected (here or on another
+  // filtered page) - the one piece of markup every Company-filtered page
+  // repeats identically, so each page's own JS just calls this once
+  // instead of re-deriving it.
+  populateCompanySelect: function(selectId) {
+    var sel = document.getElementById(selectId);
+    if (!sel) return;
+    var companies = (this.getCollection('companyMaster') || []).filter(function(c) { return c.isActive !== false; });
+    sel.innerHTML = '<option value="All">All Companies</option>' + companies.map(function(c) {
+      return '<option value="' + c.id + '">' + c.name + '</option>';
+    }).join('');
+    var saved = this.getSelectedCompany();
+    if (saved && (saved === 'All' || companies.some(function(c) { return c.id === saved; }))) {
+      sel.value = saved;
+    }
+  },
+
   // For records that carry their OWN companyId directly (Leads,
   // Quotations, Orders, Invoices, AMC*). A record with no companyId at
   // all (saved before multi-company existed) is treated as Measure DI,
@@ -3737,6 +3755,28 @@ Object.assign(window.RevOpsStore, {
       var empId = r[field];
       var empCompany = empId && Object.prototype.hasOwnProperty.call(companyByEmpId, empId) ? companyByEmpId[empId] : null;
       return empCompany === null ? true : empCompany === selected;
+    });
+  },
+
+  // Same idea as filterRecordsByEmployeeCompany, for a record that lists
+  // SEVERAL employees instead of one (e.g. a Training Log session's
+  // attendeeEmployeeIds) - keeps the record for the selected company if
+  // ANY attendee belongs to it, so a mixed-company session is never
+  // silently hidden from either company's view.
+  filterRecordsByAnyAttendeeCompany: function(records, companyId, attendeeIdsField) {
+    var selected = companyId || this.getSelectedCompany();
+    if (!Array.isArray(records) || selected === 'All') return records || [];
+    var field = attendeeIdsField || 'attendeeEmployeeIds';
+    var employees = this.getCollection('employees') || [];
+    var companyByEmpId = {};
+    employees.forEach(function(e) { companyByEmpId[e.employeeId] = e.companyId || 'company_measuredi'; });
+    return records.filter(function(r) {
+      var ids = r[field];
+      if (!Array.isArray(ids) || ids.length === 0) return true;
+      return ids.some(function(empId) {
+        var empCompany = Object.prototype.hasOwnProperty.call(companyByEmpId, empId) ? companyByEmpId[empId] : null;
+        return empCompany === null || empCompany === selected;
+      });
     });
   },
 

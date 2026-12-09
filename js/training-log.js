@@ -23,6 +23,7 @@ function initTrainingLogPage() {
   if (addBtnWrap && !canManageTraining()) {
     addBtnWrap.innerHTML = '<p class="text-[10px] text-slate-500">Only Admin/Super Admin/Manager can log a new session.</p>';
   }
+  window.RevOpsStore.populateCompanySelect('training-company-filter');
   renderTrainingStats();
   renderTrainingTable();
 }
@@ -185,7 +186,7 @@ function _trainingCurrentQuarterStart() {
 }
 
 function renderTrainingStats() {
-  var all = window.RevOpsStore.getCollection('trainingLog') || [];
+  var all = window.RevOpsStore.filterRecordsByAnyAttendeeCompany(window.RevOpsStore.getCollection('trainingLog') || [], window.RevOpsStore.getSelectedCompany(), 'attendeeEmployeeIds');
   var currentYm = _trainingCurrentYearMonth();
 
   var thisMonthSessions = all.filter(function(t) { return (t.date || '').indexOf(currentYm) === 0; });
@@ -218,7 +219,7 @@ function renderTrainingStats() {
 }
 
 function renderTrainingTable() {
-  var all = window.RevOpsStore.getCollection('trainingLog') || [];
+  var all = window.RevOpsStore.filterRecordsByAnyAttendeeCompany(window.RevOpsStore.getCollection('trainingLog') || [], window.RevOpsStore.getSelectedCompany(), 'attendeeEmployeeIds');
   var searchQuery = (document.getElementById('inp-training-search').value || '').toLowerCase().trim();
   var categoryFilter = document.getElementById('training-category-filter').value;
 

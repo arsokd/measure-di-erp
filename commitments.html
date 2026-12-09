@@ -97,6 +97,9 @@
           <option value="In Progress">In Progress</option>
           <option value="Completed">Completed</option>
         </select>
+        <select id="commit-company-filter" onchange="window.RevOpsStore.setSelectedCompany(this.value); renderCommitmentsTable();" class="bg-slate-900 text-white text-xs border border-slate-700 rounded-xl px-3 py-2 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <!-- Populated dynamically: All Companies + Measure DI + Aditya -->
+        </select>
         <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-300 cursor-pointer px-2">
           <input type="checkbox" id="commit-overdue-only" onchange="renderCommitmentsTable()" class="rounded text-rose-500" />
           <span>Overdue only</span>
