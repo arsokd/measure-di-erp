@@ -89,8 +89,29 @@ overlapping access. Mixing these up wastes a lot of time:
   Firebase-Auth sessions in as by default ("Developer (ars.okd)") — so
   testing the real-Gmail-send feature while logged in as this user will
   ALWAYS fail (domain-wide delegation can only impersonate real
-  `@measuredi.com` mailboxes). Use the app's "Switch Session User"
-  feature to test as a real employee instead.
+  `@measuredi.com` mailboxes). To test it, do a **real login** (login
+  page, email + password) as a real `@measuredi.com` employee — or,
+  simplest, have that employee run the test from their own login.
+  **Do NOT use the app's "Switch Session User" feature for this** (an
+  earlier version of this file said to — that was wrong, corrected
+  2026-12-10): see "Switch Session User is display-only" below.
+
+## "Switch Session User" is display-only (found 2026-12-10)
+
+`switchActiveUserSession()` in `auth-guard.js` only rewrites
+`employeeId` / `userName` / `userEmail` / `userRole` in localStorage
+and reloads — it never signs in to Firebase Auth again. Every Cloud
+Function / Netlify function that acts "as the user" (e.g.
+`send-gmail.js` picks the mailbox from `decodedToken.email`) reads the
+**verified Firebase Auth ID token**, so it still sees the real login
+(`ars.okd@gmail.com`), whatever the switcher shows. That's correct
+security, not a bug. Use the switcher only for checking what a page
+*looks like* to another role/employee; anything server-side needs a
+real login as that person. Also remember the app enforces **one
+active session per person** (`activeSessions/{uid}` in Firestore,
+shared by Netlify `main` and Firebase since they use the same
+project): logging in as a real employee anywhere signs *their* own
+session out.
 
 ## Secrets gotchas (found 2026-12-09)
 

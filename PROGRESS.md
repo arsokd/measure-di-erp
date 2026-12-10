@@ -258,6 +258,28 @@ real Gmail" feature.
   employee (e.g. Murugan) kicks *their* own session out — either use an
   account nobody else is actively using, or tell that employee first /
   have them do the test themselves from their own login.
+- **Status 2026-12-10 — owner chose option (b)**: a real `@measuredi.com`
+  employee will run the send test **from their own login**. Instructions
+  given to the owner to forward to them:
+  1. Use **`https://measure-di-k30-erp.web.app`** (Firebase), NOT the
+     usual `netlify.app` address — the Gmail fix only exists on Firebase.
+  2. Log in with their own `@measuredi.com` email + password (their
+     Netlify session may get signed out — expected, log back in later).
+  3. F12 → Console tab, keep it open.
+  4. Quotations → open one of their own quotations → "Send Client".
+  5. Put the **owner's email** (not the real client's) in "To Client
+     Contact Email", send.
+  6. Screenshot: the on-screen message + the Console (red lines).
+  If `Cannot read properties of null (reading 'tradeName')` appears,
+  refresh (F5) and retry once — that's the known, separate
+  `renderPrintableQuoteArea()` bug noted below.
+  Then the owner opens the received email → ⋮ → "Show original" and
+  screenshots the header, so we can confirm it came via real Gmail
+  (not Brevo).
+- **Waiting on**: those two screenshots. Next session: read them, and if
+  it's a clean real-Gmail send, move Gmail-native-sending to "Done",
+  then ask the owner the Netlify question (mirror the fix vs. skip it
+  because Netlify is being retired — see "Retiring Netlify" below).
 - The old, inaccessible `erp-mail-sender@measure-di-erp-mail` entry in
   Domain-wide Delegation can stay (harmless, unused) or be removed later
   once the send test confirms the new path works — don't remove it yet.
