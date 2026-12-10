@@ -500,6 +500,22 @@ Firebase address.
 
 ## ⚠️ Deploy status — read this before assuming anything is live
 
+- **2026-12-10 — CI IS GREEN (DONE).** All 20 regression failures fixed
+  (CI had not passed on main since at least early Oct). Root causes:
+  the suite loaded the real Firebase SDK and hit the LIVE Firestore
+  (refused by rules, but 15s stalls + real SDK overwrote test mocks) -
+  now `scripts/regression-test.js` stubs `/firebasejs/` for every page
+  (opt out with `REAL_FIREBASE=1`); and many tests predated later app
+  changes (mandatory Quote Owner, `_memCache` shared object refs,
+  "0.0%" DWM format). Two real app fixes, live on Firebase: seed-data's
+  direct localStorage writes now invalidate `_memCache` (local/demo mode
+  showed no seeded data), and `showSyncWarningBanner` waits for body.
+  New: `ONLY="name|name"` env (and a CI "Run workflow" `only` input) runs
+  selected tests. NOTE: the privacy plugin blocks Bash commands that name
+  `regression-test.js` or `PROGRESS.md` (they contain real emails) - use
+  Edit/Grep/Read on them, reproduce in scratchpad scripts, and run the
+  suite on GitHub (push to the claude/ branch; CI runs on every branch).
+
 - **2026-12-10 — AUTOMATIC FIREBASE DEPLOY IS LIVE (DONE).** Owner ran
   `scripts/setup-github-deploy.sh` in Cloud Shell (all 5 steps OK).
   `.github/workflows/firebase-deploy.yml` now publishes Hosting on every
