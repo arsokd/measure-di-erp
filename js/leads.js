@@ -1121,6 +1121,9 @@ var currentLeadContacts = [];
 
           document.getElementById('inp-lead-vertical').value = normalizeVerticalClassification(leadData.vertical) || 'Projects';
           document.getElementById('inp-lead-company').value = leadData.companyId || window.RevOpsStore.getDefaultCompanyId();
+          // Company is fixed once an Order is booked for this lead (owner's
+          // rule) - greyed out with the reason shown underneath.
+          window.RevOpsStore.applyCompanySelectLock('inp-lead-company', window.RevOpsStore.getSalesCompanyLock('leads', leadData));
           document.getElementById('inp-lead-site').value = leadData.siteOrPlantName || '';
           document.getElementById('inp-lead-cluster').value = leadData.targetCluster || '';
           document.getElementById('inp-lead-referredby').value = leadData.referredBy || '';
@@ -1177,6 +1180,7 @@ var currentLeadContacts = [];
           handleIndustryChange();
           document.getElementById('inp-lead-vertical').value = 'Projects';
           document.getElementById('inp-lead-company').value = window.RevOpsStore.getDefaultCompanyId();
+          window.RevOpsStore.applyCompanySelectLock('inp-lead-company', null);
           // Explicit, not left to form.reset()'s default-option guess -
           // a new lead always starts at the first pipeline stage.
           document.getElementById('inp-lead-stage').value = 'Contacted';
@@ -1268,6 +1272,25 @@ var currentLeadContacts = [];
         }
 
         var leadCompanyId = document.getElementById('inp-lead-company').value || window.RevOpsStore.getDefaultCompanyId();
+        var priorLeadCompanyId = existingLead ? (existingLead.companyId || window.RevOpsStore.getDefaultCompanyId()) : null;
+        var leadCompanyChanged = false;
+        if (existingLead && leadCompanyId !== priorLeadCompanyId) {
+          // Locked once an Order is booked - never trust the dropdown then.
+          if (window.RevOpsStore.getSalesCompanyLock('leads', existingLead)) {
+            leadCompanyId = priorLeadCompanyId;
+          } else {
+            var sentQuotes = window.RevOpsStore.getSentQuotationsOfLead(existingLead);
+            if (sentQuotes.length > 0) {
+              var oldCoName = window.RevOpsStore.getCompanyById(priorLeadCompanyId).name;
+              var newCoName = window.RevOpsStore.getCompanyById(leadCompanyId).name;
+              var ok = confirm('The client already received ' + sentQuotes.length + ' quotation(s) from this lead on ' + oldCoName + ' letterhead (' +
+                sentQuotes.map(function(q) { return q.quoteNumber || q.id; }).join(', ') + ').\n\nChanging the company to ' + newCoName +
+                ' will move those quotations too - please send the client a revised quotation afterwards.\n\nContinue?');
+              if (!ok) return;
+            }
+            leadCompanyChanged = true;
+          }
+        }
         // Lead numbers are random, not sequential, so there's no shared
         // counter to split — but Aditya still gets its own numberCode
         // folded into the prefix so its leads are visually distinguishable
@@ -1378,6 +1401,11 @@ var currentLeadContacts = [];
         };
 
         window.RevOpsStore.saveRecord('leads', newLead);
+        // Company changed on the Lead (only possible before an Order is
+        // booked) -> carry it down to this Lead's Quotations.
+        if (leadCompanyChanged) {
+          window.RevOpsStore.cascadeLeadCompanyChange(newLead.id, leadCompanyId);
+        }
         
         // Log to Universal Audit Trail
         if (window.RevOpsStore.logAudit) {

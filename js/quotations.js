@@ -924,6 +924,10 @@ var currentEditingQuoteId = null;
             activeQuoteItems = q.items ? JSON.parse(JSON.stringify(q.items)) : [];
             activeQuoteAttachments = q.attachments ? JSON.parse(JSON.stringify(q.attachments)) : [];
             setLeadLinkedFieldsLocked(!!q.leadId);
+            // Once an Order is booked against this quotation the company is
+            // fixed (owner's rule) - this overrides the lead-linked note.
+            var qOrderLock = window.RevOpsStore.getSalesCompanyLock('quotations', q);
+            if (qOrderLock) window.RevOpsStore.applyCompanySelectLock('inp-quote-company', qOrderLock);
 
             // Editing an existing quote always demands a fresh reason -
             // never pre-filled from a previous edit, so it can't be saved
@@ -1053,9 +1057,8 @@ var currentEditingQuoteId = null;
           }
         });
         if (companySelect) {
-          companySelect.disabled = !!locked;
           companySelect.classList.toggle('bg-slate-100', !!locked);
-          companySelect.classList.toggle('cursor-not-allowed', !!locked);
+          window.RevOpsStore.applyCompanySelectLock('inp-quote-company', locked ? { reason: 'follows its Lead - change the company on the Lead.' } : null);
         }
         if (hint) hint.classList.toggle('hidden', !locked);
       }
@@ -1475,6 +1478,16 @@ var currentEditingQuoteId = null;
         var vertical = document.getElementById('inp-quote-vertical').value;
         var industry = document.getElementById('inp-quote-industry').value;
         var companyId = document.getElementById('inp-quote-company').value || window.RevOpsStore.getDefaultCompanyId();
+        // Company rule: a lead-linked quotation always carries its Lead's
+        // company, and once an Order is booked against it the company is
+        // fixed - never trust the dropdown in those cases.
+        var existingQuoteForCo = quoteId ? (window.RevOpsStore.getCollection('quotations') || []).find(function(x) { return x.id === quoteId; }) : null;
+        if (existingQuoteForCo && window.RevOpsStore.getSalesCompanyLock('quotations', existingQuoteForCo)) {
+          companyId = existingQuoteForCo.companyId || window.RevOpsStore.getDefaultCompanyId();
+        } else if (leadId) {
+          var leadForCo = (window.RevOpsStore.getCollection('leads') || []).find(function(l) { return l.id === leadId || l.leadNumber === leadId; });
+          if (leadForCo) companyId = leadForCo.companyId || window.RevOpsStore.getDefaultCompanyId();
+        }
         var ownerEmpId = document.getElementById('inp-quote-owner').value;
 
         // Site/Plant Name, State/Cluster and Referred By are never edited on

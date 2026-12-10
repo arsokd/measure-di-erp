@@ -615,6 +615,21 @@ var currentTab = 'All';
         calculateInvoiceTotals();
       }
 
+      // Company rule on save: an already-raised invoice keeps its company;
+      // an invoice from a booked Order always takes that Order's company;
+      // only a brand-new standalone invoice uses the dropdown.
+      function resolveInvoiceCompanyForSave(selectedOrderId) {
+        var S = window.RevOpsStore;
+        var docId = document.getElementById('inv-doc-id').value;
+        var existing = docId ? (S.getCollection('invoices') || []).find(function(x) { return x.id === docId; }) : null;
+        if (existing) return existing.companyId || S.getDefaultCompanyId();
+        if (selectedOrderId) {
+          var ord = (S.getCollection('orders') || []).find(function(o) { return o.id === selectedOrderId; });
+          if (ord) return ord.companyId || S.getDefaultCompanyId();
+        }
+        return document.getElementById('inp-inv-company').value || S.getDefaultCompanyId();
+      }
+
       function openInvoiceModal() {
         document.getElementById('inv-doc-id').value = "";
         document.getElementById('invoice-modal-title').innerText = "Raise Commercial Invoice";
@@ -623,6 +638,7 @@ var currentTab = 'All';
         document.getElementById('inp-inv-type').value = "Tax Invoice";
         populateInvoiceVerticalDropdown();
         populateInvoiceCompanyDropdown();
+        window.RevOpsStore.applyCompanySelectLock('inp-inv-company', null);
         document.getElementById('inp-inv-number').value = window.RevOpsStore.generateNextInvoiceNumber(false, document.getElementById('inp-inv-company').value);
         document.getElementById('inp-inv-customer').value = "";
         document.getElementById('inp-inv-gstin').value = "";
@@ -748,6 +764,7 @@ var currentTab = 'All';
         document.getElementById('inp-inv-contact').value = (q.customerContactPerson || '') + (q.customerPhone ? ' / ' + q.customerPhone : '');
         document.getElementById('inp-inv-vertical').value = normalizeVerticalClassification(q.vertical) || 'Projects';
         document.getElementById('inp-inv-company').value = q.companyId || window.RevOpsStore.getDefaultCompanyId();
+        window.RevOpsStore.applyCompanySelectLock('inp-inv-company', { reason: 'follows Quotation ' + (q.quoteNumber || q.id) + '.' });
         regenerateInvoiceNumberIfNew();
         autoDetectInterstateFromGstin();
 
@@ -824,6 +841,7 @@ var currentTab = 'All';
         document.getElementById('inp-inv-contact').value = (ord.contactPerson || '') + (ord.contactPhone ? ' / ' + ord.contactPhone : '');
         document.getElementById('inp-inv-vertical').value = normalizeVerticalClassification(ord.vertical) || 'Projects';
         document.getElementById('inp-inv-company').value = ord.companyId || window.RevOpsStore.getDefaultCompanyId();
+        window.RevOpsStore.applyCompanySelectLock('inp-inv-company', { reason: 'follows Order ' + (ord.poNumber || ord.orderId || ord.id) + ' (booked).' });
         regenerateInvoiceNumberIfNew();
         autoDetectInterstateFromGstin();
 
@@ -993,7 +1011,7 @@ var currentTab = 'All';
           invoiceNumber: document.getElementById('inp-inv-number').value.trim(),
           invoiceType: document.getElementById('inp-inv-type').value,
           vertical: document.getElementById('inp-inv-vertical').value,
-          companyId: document.getElementById('inp-inv-company').value || window.RevOpsStore.getDefaultCompanyId(),
+          companyId: resolveInvoiceCompanyForSave(selectedOrderId),
           customerName: document.getElementById('inp-inv-customer').value.trim(),
           customerGstin: document.getElementById('inp-inv-gstin').value.trim(),
           customerEmail: document.getElementById('inp-inv-email').value.trim(),
@@ -1088,6 +1106,7 @@ var currentTab = 'All';
         document.getElementById('inp-inv-vertical').value = normalizeVerticalClassification(inv.vertical) || 'Projects';
         populateInvoiceCompanyDropdown();
         document.getElementById('inp-inv-company').value = inv.companyId || window.RevOpsStore.getDefaultCompanyId();
+        window.RevOpsStore.applyCompanySelectLock('inp-inv-company', window.RevOpsStore.getSalesCompanyLock('invoices', inv));
         document.getElementById('inp-inv-customer').value = inv.customerName;
         document.getElementById('inp-inv-gstin').value = inv.customerGstin || '';
         document.getElementById('inp-inv-email').value = inv.customerEmail || '';
