@@ -22,8 +22,14 @@ there. Its Quotation form has a Company box but it fills only from
 companyMaster, which appears empty on the live site (→ blank box; also
 the likely root of the `tradeName` crash). Fixed in current `main` by
 `getActiveCompanies()` fallback. `npm run build` on current main checked
-OK here. **Next: owner deploys hosting from Cloud Shell (steps in
-CLAUDE.md "Hosting"), then Claude verifies with curl.**
+OK here. **DONE same day**: owner ran the 4 Cloud Shell steps (repo
+folder there is `~/measure-di-erp`; `npm install` shows harmless
+"install-scripts blocked"/vulnerability warnings - build still works),
+`firebase deploy --only hosting` → "Deploy complete!". Verified with curl
+that live Firebase now serves the Order Company dropdown, lock rule,
+`getActiveCompanies` fallback and Change Company tool (commit
+`deb471b`). Firebase Cloud Functions were NOT redeployed (no function
+changes today).
 
 ### Company lock rule — "Option B" (2026-12-10) — owner's decision
 Company is changeable while a record is a Lead/Quotation; **locked once
