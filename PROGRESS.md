@@ -500,6 +500,17 @@ Firebase address.
 
 ## ⚠️ Deploy status — read this before assuming anything is live
 
+- **2026-12-10 — AUTOMATIC FIREBASE DEPLOY IS LIVE (DONE).** Owner ran
+  `scripts/setup-github-deploy.sh` in Cloud Shell (all 5 steps OK).
+  `.github/workflows/firebase-deploy.yml` now publishes Hosting on every
+  code push to `main`; first test run (commit `b2cc69a`) deployed 130
+  files, live site HTTP 200. Owner no longer runs the 4 Cloud Shell
+  commands for website changes (Cloud Functions changes still manual).
+  New routine: demo first → owner OK → then `main` (= live at once).
+  Also checked: the ~20 failing CI regression tests are identical before
+  and after the company work — pre-existing, not caused by it; fixing
+  them is a separate, still-open job.
+
 - **`demo` branch / demo Netlify site**: fully up to date through the
   Company filter rollout (commit `25cc068`) — auto-deploys within
   minutes of every push, always current.

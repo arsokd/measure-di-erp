@@ -49,18 +49,27 @@ starting non-trivial work:
 
 ## Hosting — currently split across two providers mid-migration
 
-> **UPDATE 2026-12-10 (owner): the team now uses the FIREBASE address
+> **UPDATE 2026-12-10 (owner): the team uses the FIREBASE address
 > (`https://measure-di-k30-erp.web.app`) as the real app — Netlify
-> production is no longer what they use.** Firebase Hosting does NOT
-> auto-deploy: after pushing to `main`, the owner must run, in Google
-> Cloud Shell (signed in as `measuredichennai@gmail.com`), inside their
-> clone of the repo: `git pull origin main` → `npm install` →
-> `npm run build` → `firebase deploy --only hosting --project
-> measure-di-erp-e79e9`. Always remind them of this after a push, and
-> verify afterwards with `curl https://measure-di-k30-erp.web.app/...`
-> (host is allowed in this environment since 2026-12-10). The Netlify
-> `demo` site is still the safe test copy. The notes below about Netlify
-> being production are historical.
+> production is no longer used.** Since 2026-12-10 Firebase Hosting
+> **AUTO-DEPLOYS**: every push to `main` (except docs-only: `*.md`,
+> `.claude/**`) runs `.github/workflows/firebase-deploy.yml`, which builds
+> and runs `firebase deploy --only hosting` (~3 min), signing in keylessly
+> via Workload Identity Federation (pool `github`, provider `github-repo`,
+> SA `github-deployer@measure-di-erp-e79e9`, only `arsokd/measure-di-erp`
+> `refs/heads/main` accepted; created by `scripts/setup-github-deploy.sh`).
+> Cloud Functions are NOT auto-deployed — those still need a manual
+> `firebase deploy --only functions` from Cloud Shell. Check a run with
+> `gh api repos/arsokd/measure-di-erp/actions/runs?head_sha=<sha>`, then
+> `curl https://measure-di-k30-erp.web.app/...` (host allowed here).
+> First run after setup failed "Failed to authenticate" (IAM propagation);
+> a re-run passed — if it recurs, re-run once before debugging.
+> **Consequence: pushing to `main` = live for the team immediately.** New
+> routine (owner-agreed): put changes on `demo` first, owner checks the
+> Netlify demo site, push to `main` only after their OK. The separate
+> CI workflow (`ci.yml`) fails on ~20 pre-existing regression tests
+> (since ≤2026-12-07) and does NOT gate the deploy.
+> The notes below about Netlify being production are historical.
 
 - **Netlify (today's real production)**: `main` branch →
   `https://measuredi-k30-erp.netlify.app`. **Auto-publish is locked** on
@@ -82,10 +91,10 @@ starting non-trivial work:
   anyone actually uses day to day**. See `PROGRESS.md` for exactly which
   secrets/features are fully wired up vs. still on placeholders.
 
-**Standard workflow for a change**: commit to `main`, push, then
-`git checkout demo && git cherry-pick <sha> --no-edit && git push origin
-demo && git checkout main` to carry it to the demo site too, verify it
-live on demo, *then* remind the owner to manually publish production.
+**Standard workflow for a change (since 2026-12-10)**: commit locally,
+cherry-pick to `demo` and push it there first, verify live on the demo
+site, get the owner's OK, *then* push to `main` — which auto-publishes
+the real Firebase app. Don't push code to `main` before that OK.
 
 ## Build step (corrects an outdated note in HANDOFF.md)
 
