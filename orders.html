@@ -100,6 +100,9 @@
               <option value="2024-25">FY 2024-25</option>
               <option value="All">All FYs</option>
             </select>
+            <select id="order-company-filter" onchange="window.RevOpsStore.setSelectedCompany(this.value); renderOrdersTable();" title="Show records of one company only" class="px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs font-semibold text-slate-200 focus:outline-none focus:border-indigo-500">
+              <!-- Filled by RevOpsStore.readCompanyFilter: All Companies + Measure DI + Aditya -->
+            </select>
             <div id="order-filter-wrapper" class="hidden">
               <select id="order-emp-filter" onchange="renderOrdersTable()" class="px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs font-semibold text-slate-200 focus:outline-none focus:border-indigo-500 max-w-[55vw] sm:max-w-xs truncate">
                 <!-- Populated dynamically -->

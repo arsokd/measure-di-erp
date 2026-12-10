@@ -167,6 +167,7 @@ var currentSplits = [];
         var approveId = urlParams.get('approveId');
         if (approveId) {
           document.getElementById('order-fy-filter').value = 'All';
+          if (window.RevOpsStore.readCompanyFilter('order-company-filter') !== 'All') document.getElementById('order-company-filter').value = 'All';
           document.getElementById('order-search-input').value = '';
           renderOrdersTable();
           window.history.replaceState({}, '', 'orders.html');
@@ -856,7 +857,7 @@ var currentSplits = [];
         var filterElem = document.getElementById('order-emp-filter');
         if (filterElem && filterElem.value) selectedFilterEmp = filterElem.value;
 
-        var orders = window.RevOpsStore.getCollection('orders') || [];
+        var orders = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getCollection('orders') || [], window.RevOpsStore.readCompanyFilter('order-company-filter'));
         var employees = window.RevOpsStore.getCollection('employees') || [];
         var invoicedOrderIds = computeInvoicedOrderIds();
 

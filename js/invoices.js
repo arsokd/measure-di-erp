@@ -59,6 +59,7 @@ var currentTab = 'All';
         if (approveId) {
           currentTab = 'All';
           document.getElementById('invoice-fy-filter').value = 'All';
+          if (window.RevOpsStore.readCompanyFilter('invoice-company-filter') !== 'All') document.getElementById('invoice-company-filter').value = 'All';
           document.getElementById('invoice-search-input').value = '';
           renderInvoicesTable();
           window.history.replaceState({}, '', 'invoices.html');
@@ -317,7 +318,7 @@ var currentTab = 'All';
         var empElem = document.getElementById('invoice-emp-filter');
         if (empElem && empElem.value) selectedEmp = empElem.value;
 
-        var invoices = window.RevOpsStore.getCollection('invoices') || [];
+        var invoices = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getCollection('invoices') || [], window.RevOpsStore.readCompanyFilter('invoice-company-filter'));
 
         // Tab Counts & Stats
         var countAll = 0, countProforma = 0, countPending = 0, countApproved = 0, countPartial = 0, countPaid = 0, countOverdue = 0;
