@@ -114,11 +114,14 @@ async function testSalesListCompanyFilter(browser) {
         var sel = document.getElementById(args.prefix + '-company-filter');
         sel.value = v;
         sel.dispatchEvent(new Event('change', { bubbles: true }));
-        var text = document.body.innerText;
+        // Only the list table - the Follow-ups Due popup deliberately lists
+        // every company's due follow-ups, so the whole page would mislead.
+        var tbody = document.getElementById(args.tbody);
+        var text = tbody ? tbody.innerText : '';
         out[v] = { mdi: text.indexOf('CF MDI ' + args.word) !== -1, adi: text.indexOf('CF ADI ' + args.word) !== -1, old: text.indexOf('CF Old NoCompany ' + args.word) !== -1 };
       });
       return out;
-    }, { prefix: prefix, word: word });
+    }, { prefix: prefix, word: word, tbody: pg + '-tbody' });
     assertTrue(seen.All.mdi && seen.All.adi, pg + ': All Companies shows both companies\' records', failures);
     assertTrue(seen.company_measuredi.mdi && !seen.company_measuredi.adi, pg + ': Measure DI filter hides Aditya records', failures);
     assertTrue(seen.company_aditya.adi && !seen.company_aditya.mdi, pg + ': Aditya filter hides Measure DI records', failures);
@@ -140,7 +143,7 @@ async function testSalesListCompanyFilter(browser) {
     return {
       shown: document.getElementById('quote-company-filter').value,
       saved: localStorage.getItem('selectedCompanyFilter'),
-      mdiVisible: document.body.innerText.indexOf('CF MDI QuoteCo') !== -1
+      mdiVisible: document.getElementById('quotations-tbody').innerText.indexOf('CF MDI QuoteCo') !== -1
     };
   });
   assertEqual(deepLink.shown, 'All', 'Approval link: company filter shows All Companies', failures);
