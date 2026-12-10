@@ -65,6 +65,20 @@ async function newPage(browser) {
 // Call this once per page load (after the usual post-goto settle wait,
 // by which point the popup has already rendered if it's going to) in any
 // test where that's a risk.
+// With the Firebase SDK connected (as in CI) the app deliberately never
+// writes its sample employee roster locally, so the employees list starts
+// empty - but several forms (e.g. Quotation "Owner") require picking one.
+// Adds a single test employee E-001 if it isn't there already.
+async function seedRegressionOwner(page) {
+  await page.evaluate(function () {
+    var emps = window.RevOpsStore.getCollection('employees') || [];
+    if (emps.some(function (e) { return e.employeeId === 'E-001'; })) return;
+    window.RevOpsStore.saveCollection('employees', emps.concat([
+      { id: 'emp_regr_owner', employeeId: 'E-001', fullName: 'Regression Owner', role: 'super_admin', vertical: 'Sales', isActive: true, status: 'Active' }
+    ]));
+  });
+}
+
 async function closeAssignedTicketsPopupIfAny(page) {
   await page.evaluate(function () {
     var el = document.getElementById('assigned-tickets-global-popup');
@@ -1348,6 +1362,11 @@ async function testQuoteEditReasonMandatory(browser) {
   await page.waitForTimeout(600);
 
   await page.evaluate(function () {
+    // Owner is a mandatory field on the quote form, filled from the
+    // employees list - give it one so the save isn't blocked on that.
+    window.RevOpsStore.saveCollection('employees', [
+      { id: 'emp_regr_owner', employeeId: 'E-001', fullName: 'Regression Owner', role: 'super_admin', vertical: 'Sales', isActive: true, status: 'Active' }
+    ]);
     window.RevOpsStore.saveCollection('quotations', [
       { id: 'QUO-REGR-REASON', quoteNumber: 'QUO-REGR-REASON', customerName: 'Edit Reason Test Co', revision: 1, status: 'Draft', items: [], grandTotal: 0, netSubtotal: 0, taxAmount: 0, approvalHistory: [] }
     ]);
@@ -1881,6 +1900,13 @@ async function testPasswordPolicyEnforcement(browser) {
   async function newMockedPage(overrides, mockEmail) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     page.on('dialog', async function (d) { await d.dismiss().catch(function () {}); });
+    // The real Firebase SDK (loaded from the CDN after this init script
+    // runs) would replace the mocked window.firebase below with a real,
+    // signed-out one - and change-password.html then bounces to login.
+    // Keep the SDK out so the mock is what the page actually uses.
+    if (mockEmail) {
+      await page.route(/\/firebasejs\//, function (route) { return route.fulfill({ status: 200, contentType: 'text/javascript', body: '' }); });
+    }
     await page.addInitScript(function (args) {
       localStorage.setItem('userRole', args.ov.userRole || 'super_admin');
       localStorage.setItem('userEmail', args.ov.userEmail || 'ravi@measuredi.com');
@@ -2309,10 +2335,12 @@ async function testLeadPipelineStageModel(browser) {
     window.RevOpsStore.saveCollection('leads', [{ id: 'lead_unit_1', customerName: 'Unit Co', status: 'Contacted', stage: 'Contacted' }]);
 
     window.RevOpsStore.advanceLeadStage('lead_unit_1', 'Quoted', { dealValue: 5000 });
-    var afterQuoted = window.RevOpsStore.getCollection('leads').find(function (l) { return l.id === 'lead_unit_1'; });
+    // Copy the values now - getCollection() hands back the live cached
+    // objects, which the Lost step below mutates in place.
+    var afterQuoted = Object.assign({}, window.RevOpsStore.getCollection('leads').find(function (l) { return l.id === 'lead_unit_1'; }));
 
     window.RevOpsStore.advanceLeadStage('lead_unit_1', 'Contacted', {});
-    var afterBackward = window.RevOpsStore.getCollection('leads').find(function (l) { return l.id === 'lead_unit_1'; });
+    var afterBackward = Object.assign({}, window.RevOpsStore.getCollection('leads').find(function (l) { return l.id === 'lead_unit_1'; }));
 
     var leads = window.RevOpsStore.getCollection('leads');
     leads[0].status = 'Lost'; leads[0].stage = 'Lost';
@@ -2811,7 +2839,8 @@ async function testDwmProductivityAndComplianceFixes(browser) {
     const dwmPct = await page.evaluate(function () {
       return document.getElementById('dwm-compliance-val').innerText;
     });
-    assertEqual(dwmPct, '0%', 'An employee with zero DWM activity this month correctly shows 0% compliance (not a false 100%)', failures);
+    // Shown with one decimal ("0.0%") since the shared computeDwmCompliance helper.
+    assertTrue(/^0(\.0+)?%$/.test(dwmPct), 'An employee with zero DWM activity this month correctly shows 0% compliance (not a false 100%), got ' + JSON.stringify(dwmPct), failures);
 
     await page.close();
   }
@@ -3106,6 +3135,9 @@ async function testFollowUpSystem(browser) {
   const { page } = await newPage(browser);
   await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
+  // Quotation "Owner" is mandatory and filled from the employees list -
+  // make sure there is one, or the quote saves below are blocked on it.
+  await seedRegressionOwner(page);
 
   // --- Pure logic: leadNeedsFollowUp / quotationNeedsFollowUp ---
   const needsFollowUp = await page.evaluate(function () {
@@ -4377,7 +4409,8 @@ async function testDwmTickTimePercentAndPlanChanged(browser) {
     var doneCheckbox = document.getElementById('acc-done-' + actId);
     doneCheckbox.checked = true;
     doneCheckbox.dispatchEvent(new Event('change', { bubbles: true }));
-    var afterCheck = (window.RevOpsStore.getCollection('dwmActivities') || []).find(function (a) { return a.id === actId; });
+    // Copy now - the untick below mutates the same cached object in place.
+    var afterCheck = Object.assign({}, (window.RevOpsStore.getCollection('dwmActivities') || []).find(function (a) { return a.id === actId; }));
 
     var refreshedCheckbox = document.getElementById('acc-done-' + actId);
     refreshedCheckbox.checked = false;
@@ -4909,7 +4942,11 @@ async function testGoogleSheetSyncHook(browser) {
   const saveResult = await page.evaluate(async function () {
     var calls = [];
     window.fetch = async function (url, opts) {
-      calls.push({ url: url, body: opts && opts.body ? JSON.parse(opts.body) : null });
+      // Only count the sheet-sync calls - the Firebase SDK makes its own
+      // unrelated background fetches (Request objects) through here too.
+      if (typeof url === 'string' && url.indexOf('sheet-sync') !== -1) {
+        calls.push({ url: url, body: opts && opts.body ? JSON.parse(opts.body) : null });
+      }
       // Simulate the sync endpoint itself failing outright - the real
       // save must still succeed regardless.
       return Promise.reject(new Error('simulated network failure'));
@@ -4950,7 +4987,9 @@ async function testGoogleSheetSyncHook(browser) {
   const updateAndDeleteResult = await page.evaluate(async function () {
     var calls = [];
     window.fetch = async function (url, opts) {
-      calls.push({ url: url, body: opts && opts.body ? JSON.parse(opts.body) : null });
+      if (typeof url === 'string' && url.indexOf('sheet-sync') !== -1) {
+        calls.push({ url: url, body: opts && opts.body ? JSON.parse(opts.body) : null });
+      }
       return { ok: true, json: async function () { return { ok: true }; } };
     };
     await window.RevOpsStore.saveRecord('sheetSyncTestCollection', { id: 'sync_test_1', name: 'Sync Test Record Updated' });
@@ -7698,7 +7737,38 @@ const TESTS = [
   const browser = await chromium.launch(PW_EXECUTABLE ? { executablePath: PW_EXECUTABLE } : {});
   let allFailures = [];
 
+  // Keep every test page OFF the real production Firebase project: the
+  // pages load the real Firebase SDK from the CDN with the live config, so
+  // without this each test talks to the real Firestore (refused by its
+  // security rules, but every refused/stalled call waits up to 15s and
+  // made tests flaky), and real-SDK objects overwrite the window.firebase
+  // mocks some tests install. With the SDK stubbed out the app runs in its
+  // offline/local mode - deterministic, fast, and never touching live data.
+  // Set REAL_FIREBASE=1 to opt out.
+  if (!process.env.REAL_FIREBASE) {
+    const blockFirebaseSdk = function (target) {
+      return target.route(/\/firebasejs\//, function (route) {
+        return route.fulfill({ status: 200, contentType: 'text/javascript', body: '' });
+      });
+    };
+    const origNewPage = browser.newPage.bind(browser);
+    browser.newPage = async function (opts) {
+      const p = await origNewPage(opts);
+      await blockFirebaseSdk(p);
+      return p;
+    };
+    const origNewContext = browser.newContext.bind(browser);
+    browser.newContext = async function (opts) {
+      const ctx = await origNewContext(opts);
+      await blockFirebaseSdk(ctx);
+      return ctx;
+    };
+  }
+
+  // Optional: ONLY="text1|text2" runs just the tests whose name contains one of those texts.
+  const onlyFilter = (process.env.ONLY || '').split('|').map(function (t) { return t.trim(); }).filter(Boolean);
   for (const [name, fn] of TESTS) {
+    if (onlyFilter.length && !onlyFilter.some(function (t) { return name.indexOf(t) !== -1; })) continue;
     process.stdout.write('Checking: ' + name + ' ... ');
     let failures;
     try {

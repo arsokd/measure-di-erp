@@ -10,7 +10,7 @@ if (typeof window.getFormattedToday !== 'function') {
  };
 }
 var getFormattedToday = window.getFormattedToday;
-window.RevOpsStore.initSeedData = function() {
+window.RevOpsStore._initSeedDataInner = function() {
  // Whole-function safety net: a browser whose localStorage is already
  // full (quota exceeded) must never let an uncaught exception anywhere
  // in this large seeding routine abort whatever page-specific init code
@@ -1160,6 +1160,35 @@ if (!skipDemoReseed && !localStorage.getItem('expenses')) {
  } catch (eInitSeedData) {
    console.warn('initSeedData encountered an error (likely localStorage quota) - some seed/demo data may not have been written, but this never blocks real saves to Firestore:', eInitSeedData);
  }
+};
+
+// The seeding routine above writes several collections straight into
+// localStorage, bypassing RevOpsStore.saveCollection() - so the store's
+// in-memory cache (_memCache) could still hold the empty list it read a
+// moment earlier, and the page would never see the freshly seeded data
+// (e.g. demo/local mode showed no employees at all). After seeding, drop
+// the cache entry for exactly those collections whose stored copy really
+// changed, so the next getCollection() re-reads it. Collections that were
+// NOT rewritten keep their cache, which still protects the "local storage
+// full" case the cache exists for.
+window.RevOpsStore._SEED_DIRECT_KEYS = ['employees', 'kraTargets', 'aopTargets', 'orders', 'dwmActivities',
+  'attendance', 'leads', 'payments', 'reviews', 'expenses', 'projectsMaster', 'expenseSplits',
+  'travelPolicyMaster', 'travelApprovals', 'serviceTickets', 'quotations', 'clientsMaster',
+  'sparePartsMaster', 'bankDetailsMaster', 'companyMaster'];
+window.RevOpsStore.initSeedData = function() {
+  var store = window.RevOpsStore;
+  var keys = store._SEED_DIRECT_KEYS;
+  var before = {};
+  try { keys.forEach(function(k) { before[k] = localStorage.getItem(k); }); } catch (e) { before = null; }
+  try {
+    return store._initSeedDataInner();
+  } finally {
+    if (before && store._memCache) {
+      keys.forEach(function(k) {
+        try { if (localStorage.getItem(k) !== before[k]) delete store._memCache[k]; } catch (e) { /* ignore */ }
+      });
+    }
+  }
 };
 
 // ---- Real FY2026-27 KRA/AOP cascade (Sales + Service verticals) ----

@@ -3,7 +3,12 @@ name: CI
 on:
   push:
     branches: ['**']
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Run only regression tests whose name contains this text (use | between several). Blank = all.'
+        required: false
+        default: ''
 
 jobs:
   checks:
@@ -51,3 +56,5 @@ jobs:
 
       - name: Run regression tests
         run: node scripts/regression-test.js http://localhost:8099
+        env:
+          ONLY: ${{ github.event.inputs.only }}
