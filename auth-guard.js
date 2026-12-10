@@ -1568,6 +1568,15 @@ function openDataImportExportModal() {
 
       </div>
 
+      ${isLeadershipOrAdmin() ? `
+      <div class="bg-amber-950/30 p-4 rounded-xl border border-amber-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div>
+          <h4 class="font-bold text-amber-300 text-sm">🏢 Change Company of Old Records</h4>
+          <p class="text-slate-400 text-[11px]">Move old Leads (with their Quotations, Orders and unissued Invoices) between Measure DI and Aditya Technologies. Shows a preview first - nothing changes until you confirm.</p>
+        </div>
+        <button onclick="openCompanyReassignModal()" class="shrink-0 bg-amber-600 hover:bg-amber-500 text-white font-bold px-4 py-2 rounded-lg cursor-pointer">Open tool</button>
+      </div>` : ''}
+
       <div class="border-t border-slate-800 pt-3 flex items-center justify-between text-[11px] text-slate-400">
         <span>🔒 Input Sanitization & Batch Chunk Guardrails Active</span>
         <button onclick="document.getElementById('${modalId}').classList.add('hidden')" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-bold transition-colors cursor-pointer">Close</button>
@@ -1575,6 +1584,170 @@ function openDataImportExportModal() {
     </div>
   `;
   document.body.appendChild(modal);
+}
+
+// ============ Change Company of Old Records (Admin only) ============
+// Step 1 tick records, Step 2 pick the company, Step 3 preview, then
+// Confirm. Logic (what moves / what's skipped) lives in js/store.js
+// (buildCompanyReassignPlan / applyCompanyReassignPlan).
+var _companyReassignPlan = null;
+
+function openCompanyReassignModal() {
+  if (!isLeadershipOrAdmin()) { alert('Only Super Admin / Admin can change the company of records.'); return; }
+  var S = window.RevOpsStore;
+  var modalId = 'revops-company-reassign-modal';
+  var old = document.getElementById(modalId);
+  if (old) old.remove();
+  _companyReassignPlan = null;
+  var companies = S.getActiveCompanies();
+  var coOptions = companies.map(function(c) { return '<option value="' + escapeHtml(c.id) + '">' + escapeHtml(c.name) + '</option>'; }).join('');
+
+  var modal = document.createElement('div');
+  modal.id = modalId;
+  modal.className = 'fixed inset-0 z-[60] bg-slate-950/85 backdrop-blur-md flex items-start justify-center p-4 overflow-y-auto';
+  modal.innerHTML = `
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-4xl shadow-2xl p-6 text-slate-200 space-y-4 my-6 text-xs">
+      <div class="flex items-start justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-white">🏢 Change Company of Old Records</h3>
+          <p class="text-slate-400 text-[11px] mt-0.5">Moving a Lead also moves its Quotations, Orders and not-yet-issued Invoices. Document numbers stay the same. Issued Tax Invoices are never moved.</p>
+        </div>
+        <button onclick="document.getElementById('${modalId}').remove()" class="text-slate-400 hover:text-white text-2xl font-bold cursor-pointer px-1">&times;</button>
+      </div>
+
+      <div class="space-y-2">
+        <div class="font-bold text-amber-300 uppercase tracking-wider text-[11px]">Step 1 - Tick the records to move</div>
+        <div class="flex flex-wrap gap-2">
+          <input id="cr-search" oninput="renderCompanyReassignList()" placeholder="Search customer or number..." class="flex-1 min-w-[200px] bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+          <select id="cr-filter-company" onchange="renderCompanyReassignList()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 text-white">
+            <option value="All">Currently: any company</option>${coOptions.replace(/<option value="([^"]+)">/g, '<option value="$1">Currently: ')}
+          </select>
+          <label class="flex items-center gap-1.5 px-2 text-slate-300 cursor-pointer"><input type="checkbox" id="cr-select-all" onchange="toggleCompanyReassignAll(this.checked)" /> Tick all shown</label>
+        </div>
+        <div id="cr-list" class="max-h-72 overflow-y-auto border border-slate-800 rounded-lg divide-y divide-slate-800"></div>
+        <div id="cr-count" class="text-slate-400 text-[11px]"></div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-bold text-amber-300 uppercase tracking-wider text-[11px]">Step 2 - Move them to</span>
+        <select id="cr-target" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 text-white font-bold">${coOptions}</select>
+        <button onclick="previewCompanyReassign()" class="bg-sky-600 hover:bg-sky-500 text-white font-bold px-4 py-2 rounded-lg cursor-pointer">Step 3 - Preview changes</button>
+      </div>
+
+      <div id="cr-preview" class="hidden space-y-2"></div>
+      <div id="cr-result" class="hidden p-3 rounded-lg"></div>
+    </div>`;
+  document.body.appendChild(modal);
+  var target = document.getElementById('cr-target');
+  var aditya = companies.find(function(c) { return c.id === 'company_aditya'; });
+  if (aditya) target.value = aditya.id;
+  renderCompanyReassignList();
+}
+
+function _companyReassignVisibleRoots() {
+  var S = window.RevOpsStore;
+  var q = ((document.getElementById('cr-search') || {}).value || '').trim().toLowerCase();
+  var fc = (document.getElementById('cr-filter-company') || {}).value || 'All';
+  return S.getCompanyReassignRoots().filter(function(r) {
+    if (fc !== 'All' && r.companyId !== fc) return false;
+    if (!q) return true;
+    return (r.number + ' ' + r.customer).toLowerCase().indexOf(q) !== -1;
+  });
+}
+
+function renderCompanyReassignList() {
+  var S = window.RevOpsStore;
+  var list = document.getElementById('cr-list');
+  if (!list) return;
+  var ticked = {};
+  list.querySelectorAll('input[data-cr-key]:checked').forEach(function(cb) { ticked[cb.getAttribute('data-cr-key')] = 1; });
+  var roots = _companyReassignVisibleRoots();
+  var labels = { lead: 'Lead', quotation: 'Quotation (no lead)', invoice: 'Invoice (no order)' };
+  var shown = roots.slice(0, 500);
+  list.innerHTML = shown.length === 0
+    ? '<div class="p-3 text-slate-500">No records match.</div>'
+    : shown.map(function(r) {
+        var key = r.type + '|' + r.id;
+        return '<label class="flex items-center gap-2 px-3 py-1.5 hover:bg-slate-800/60 cursor-pointer">' +
+          '<input type="checkbox" data-cr-key="' + escapeHtml(key) + '" data-cr-type="' + r.type + '" data-cr-id="' + escapeHtml(r.id) + '" onchange="updateCompanyReassignCount()"' + (ticked[key] ? ' checked' : '') + ' />' +
+          '<span class="w-28 shrink-0 text-[10px] text-slate-400 uppercase">' + labels[r.type] + '</span>' +
+          '<span class="font-mono font-bold text-indigo-300 w-44 shrink-0 truncate">' + escapeHtml(r.number) + '</span>' +
+          '<span class="flex-1 truncate">' + escapeHtml(r.customer) + '</span>' +
+          '<span class="text-slate-500 w-20 shrink-0">' + escapeHtml(r.date) + '</span>' +
+          S.companyBadgeHtml(r.companyId) + '</label>';
+      }).join('') + (roots.length > 500 ? '<div class="p-2 text-amber-300">Showing first 500 of ' + roots.length + ' - use the search box to narrow down.</div>' : '');
+  document.getElementById('cr-select-all').checked = false;
+  updateCompanyReassignCount();
+}
+
+function toggleCompanyReassignAll(on) {
+  document.querySelectorAll('#cr-list input[data-cr-key]').forEach(function(cb) { cb.checked = on; });
+  updateCompanyReassignCount();
+}
+
+function updateCompanyReassignCount() {
+  var n = document.querySelectorAll('#cr-list input[data-cr-key]:checked').length;
+  var el = document.getElementById('cr-count');
+  if (el) el.textContent = n + ' ticked';
+  // Any change after a preview makes that preview out of date.
+  _companyReassignPlan = null;
+  var pv = document.getElementById('cr-preview');
+  if (pv) pv.classList.add('hidden');
+}
+
+function previewCompanyReassign() {
+  var S = window.RevOpsStore;
+  var roots = Array.prototype.map.call(document.querySelectorAll('#cr-list input[data-cr-key]:checked'), function(cb) {
+    return { type: cb.getAttribute('data-cr-type'), id: cb.getAttribute('data-cr-id') };
+  });
+  var target = document.getElementById('cr-target').value;
+  var pv = document.getElementById('cr-preview');
+  document.getElementById('cr-result').classList.add('hidden');
+  if (roots.length === 0) {
+    pv.innerHTML = '<div class="p-3 rounded-lg bg-rose-950 text-rose-300 border border-rose-800">Tick at least one record in Step 1 first.</div>';
+    pv.classList.remove('hidden');
+    return;
+  }
+  var plan = S.buildCompanyReassignPlan(roots, target);
+  _companyReassignPlan = plan;
+  var targetName = S.getCompanyById(target).name;
+  var counts = {};
+  plan.changes.forEach(function(c) { counts[c.kind] = (counts[c.kind] || 0) + 1; });
+  var summary = Object.keys(counts).map(function(k) { return counts[k] + ' ' + k + (counts[k] > 1 ? 's' : ''); }).join(', ') || 'nothing';
+  function row(c, extra) {
+    return '<tr class="border-t border-slate-800"><td class="px-2 py-1">' + c.kind + '</td><td class="px-2 py-1 font-mono">' + escapeHtml(c.number) + '</td><td class="px-2 py-1">' + escapeHtml(c.customer) + '</td><td class="px-2 py-1">' + S.companyBadgeHtml(c.from) + ' &rarr; ' + S.companyBadgeHtml(c.to) + '</td>' + (extra || '') + '</tr>';
+  }
+  var html = '<div class="p-3 rounded-lg bg-sky-950/50 border border-sky-800 text-sky-100"><strong>Preview:</strong> ' + summary + ' will move to <strong>' + escapeHtml(targetName) + '</strong>.' +
+    (plan.unchanged ? ' (' + plan.unchanged + ' already belong to ' + escapeHtml(targetName) + ' - left as is.)' : '') + '</div>';
+  if (plan.changes.length) {
+    html += '<div class="max-h-56 overflow-y-auto border border-slate-800 rounded-lg"><table class="w-full text-left"><thead class="text-slate-400 text-[10px] uppercase"><tr><th class="px-2 py-1">Type</th><th class="px-2 py-1">Number</th><th class="px-2 py-1">Customer</th><th class="px-2 py-1">Company</th></tr></thead><tbody>' + plan.changes.map(function(c) { return row(c); }).join('') + '</tbody></table></div>';
+  }
+  if (plan.skipped.length) {
+    html += '<div class="p-3 rounded-lg bg-amber-950/50 border border-amber-800 text-amber-100"><strong>Not moved (' + plan.skipped.length + '):</strong> issued Tax Invoices stay with their original company because they are already in your accounts and GST returns. If one truly belongs to the other company, your accountant should raise a credit note and a fresh invoice.<ul class="list-disc list-inside mt-1">' +
+      plan.skipped.map(function(c) { return '<li>' + escapeHtml(c.number) + ' - ' + escapeHtml(c.customer) + ' (' + escapeHtml(c.reason.split(' - ')[0]) + ')</li>'; }).join('') + '</ul></div>';
+  }
+  if (plan.changes.length) {
+    html += '<div class="flex gap-2"><button id="cr-confirm-btn" onclick="confirmCompanyReassign()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2 rounded-lg cursor-pointer">Confirm &amp; save ' + plan.changes.length + ' change(s)</button>' +
+      '<button onclick="document.getElementById(\'cr-preview\').classList.add(\'hidden\')" class="bg-slate-700 hover:bg-slate-600 text-white font-bold px-4 py-2 rounded-lg cursor-pointer">Cancel</button></div>';
+  }
+  pv.innerHTML = html;
+  pv.classList.remove('hidden');
+}
+
+function confirmCompanyReassign() {
+  var plan = _companyReassignPlan;
+  if (!plan || !plan.changes.length) return;
+  if (!confirm('Save ' + plan.changes.length + ' company change(s)? Each one is recorded in the Audit Trail.')) return;
+  var btn = document.getElementById('cr-confirm-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+  window.RevOpsStore.applyCompanyReassignPlan(plan).then(function(n) {
+    _companyReassignPlan = null;
+    document.getElementById('cr-preview').classList.add('hidden');
+    var res = document.getElementById('cr-result');
+    res.className = 'p-3 rounded-lg bg-emerald-950 text-emerald-300 border border-emerald-800';
+    res.textContent = 'Done - ' + n + ' record(s) moved. The list below now shows their new company.';
+    renderCompanyReassignList();
+  });
 }
 
 // Data Import Helpers

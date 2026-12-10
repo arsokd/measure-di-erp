@@ -3799,6 +3799,129 @@ Object.assign(window.RevOpsStore, {
     return null;
   },
 
+  // ============ CHANGE COMPANY OF OLD RECORDS (Data Center tool) ============
+  // Admin picks starting records (a Lead, or a Quotation/Invoice with no
+  // Lead) and a target company; everything made from them moves with them:
+  //   Lead -> its Quotations -> their Orders -> those Orders' Invoices.
+  // Document numbers are never changed (already sent to clients).
+  // Issued Tax Invoices are NEVER moved: they were raised under a GSTIN
+  // and are in Tally/GST returns - they're listed as "skipped" instead
+  // (fix = credit note + fresh invoice, an accounting decision).
+
+  // An invoice is safe to move only while it's still internal: any
+  // Proforma, or a Tax Invoice that hasn't been approved/issued yet.
+  isInvoiceCompanyChangeable: function(inv) {
+    if (!inv) return false;
+    if (inv.invoiceType === 'Proforma Invoice') return true;
+    return ['Draft', 'Pending Senior Approval', 'Rejected'].indexOf(inv.status || '') !== -1;
+  },
+
+  // Starting points shown in the picker: every Lead, plus Quotations whose
+  // Lead can't be found and Invoices with no linked Order (old records
+  // entered without the full chain), so nothing is unreachable.
+  getCompanyReassignRoots: function() {
+    var self = this;
+    var leads = this.getCollection('leads') || [];
+    var quotes = this.getCollection('quotations') || [];
+    var orders = this.getCollection('orders') || [];
+    var invoices = this.getCollection('invoices') || [];
+    var leadKeys = {};
+    leads.forEach(function(l) { leadKeys[l.id] = 1; if (l.leadNumber) leadKeys[l.leadNumber] = 1; });
+    var orderKeys = {};
+    orders.forEach(function(o) { orderKeys[o.id] = 1; if (o.orderId) orderKeys[o.orderId] = 1; });
+    var roots = [];
+    leads.forEach(function(l) {
+      roots.push({ type: 'lead', col: 'leads', id: l.id, number: l.leadNumber || l.id, customer: l.customerName || '', date: l.createdDate || '', companyId: l.companyId || self.getDefaultCompanyId() });
+    });
+    quotes.forEach(function(q) {
+      if (q.leadId && leadKeys[q.leadId]) return;
+      roots.push({ type: 'quotation', col: 'quotations', id: q.id, number: q.quoteNumber || q.id, customer: q.customerName || '', date: q.createdDate || '', companyId: q.companyId || self.getDefaultCompanyId() });
+    });
+    invoices.forEach(function(inv) {
+      if (inv.orderId && orderKeys[inv.orderId]) return;
+      roots.push({ type: 'invoice', col: 'invoices', id: inv.id, number: inv.invoiceNumber || inv.id, customer: inv.customerName || '', date: inv.invoiceDate || '', companyId: inv.companyId || self.getDefaultCompanyId() });
+    });
+    return roots;
+  },
+
+  // Works out exactly what would change - nothing is saved here.
+  // roots: [{type:'lead'|'quotation'|'invoice', id}]
+  // Returns { changes: [...], skipped: [...], unchanged: n }.
+  buildCompanyReassignPlan: function(roots, targetCompanyId) {
+    var self = this;
+    var leads = this.getCollection('leads') || [];
+    var quotes = this.getCollection('quotations') || [];
+    var orders = this.getCollection('orders') || [];
+    var invoices = this.getCollection('invoices') || [];
+    var seen = {};
+    var plan = { changes: [], skipped: [], unchanged: 0 };
+
+    function consider(col, rec, number, kind) {
+      var key = col + '|' + rec.id;
+      if (seen[key]) return;
+      seen[key] = 1;
+      var from = rec.companyId || self.getDefaultCompanyId();
+      var entry = { col: col, kind: kind, id: rec.id, number: number || rec.id, customer: rec.customerName || '', from: from, to: targetCompanyId };
+      if (from === targetCompanyId) { plan.unchanged++; return; }
+      if (col === 'invoices' && !self.isInvoiceCompanyChangeable(rec)) {
+        entry.reason = 'Issued ' + (rec.invoiceType || 'Tax Invoice') + ' (status: ' + (rec.status || '-') + ') - already in accounts/GST. Not moved: needs a credit note + fresh invoice if it really belongs to the other company.';
+        plan.skipped.push(entry);
+        return;
+      }
+      plan.changes.push(entry);
+    }
+    function invoicesOfOrder(o) {
+      invoices.filter(function(inv) { return inv.orderId && (inv.orderId === o.id || inv.orderId === o.orderId); })
+        .forEach(function(inv) { consider('invoices', inv, inv.invoiceNumber, 'Invoice'); });
+    }
+    function cascadeOrder(o) { consider('orders', o, o.poNumber || o.orderId, 'Order'); invoicesOfOrder(o); }
+    function cascadeQuote(q) {
+      consider('quotations', q, q.quoteNumber, 'Quotation');
+      orders.filter(function(o) { return o.quotationId && (o.quotationId === q.id || o.quotationId === q.quoteNumber); }).forEach(cascadeOrder);
+    }
+
+    (roots || []).forEach(function(r) {
+      if (r.type === 'lead') {
+        var l = leads.find(function(x) { return x.id === r.id; });
+        if (!l) return;
+        consider('leads', l, l.leadNumber, 'Lead');
+        var lKeys = [l.id, l.leadNumber].filter(Boolean);
+        quotes.filter(function(q) { return q.leadId && lKeys.indexOf(q.leadId) !== -1; }).forEach(cascadeQuote);
+        // A direct Order made from this Lead with no Quotation in between
+        orders.filter(function(o) { return o.leadId && lKeys.indexOf(o.leadId) !== -1; }).forEach(cascadeOrder);
+      } else if (r.type === 'quotation') {
+        var q = quotes.find(function(x) { return x.id === r.id; });
+        if (q) cascadeQuote(q);
+      } else if (r.type === 'invoice') {
+        var inv = invoices.find(function(x) { return x.id === r.id; });
+        if (inv) consider('invoices', inv, inv.invoiceNumber, 'Invoice');
+      }
+    });
+    return plan;
+  },
+
+  // Saves a plan from buildCompanyReassignPlan. Changes ONLY companyId on
+  // each record (whole record re-saved, the same way the forms do), and
+  // writes one Audit Trail entry per record. Returns a Promise of the
+  // number of records changed.
+  applyCompanyReassignPlan: function(plan) {
+    var self = this;
+    var saves = [];
+    (plan && plan.changes || []).forEach(function(ch) {
+      var items = self.getCollection(ch.col) || [];
+      var rec = items.find(function(x) { return x.id === ch.id; });
+      if (!rec) return;
+      var updated = Object.assign({}, rec, { companyId: ch.to, updatedAt: new Date().toISOString() });
+      saves.push(Promise.resolve(self.saveRecord(ch.col, updated)).catch(function(e) { console.warn('Company change save failed', ch, e); }));
+      if (self.logAudit) {
+        self.logAudit(ch.col, ch.id, 'Company Changed',
+          ch.kind + ' ' + ch.number + ' moved from ' + self.getCompanyById(ch.from).name + ' to ' + self.getCompanyById(ch.to).name + ' (Data Center - Change Company tool)',
+          { companyId: ch.from }, { companyId: ch.to });
+      }
+    });
+    return Promise.all(saves).then(function() { return saves.length; });
+  },
+
   // Bulk upload (Data Center) for the sales chain: decides each row's
   // companyId. Order of preference:
   //   1. the row's own "company" cell (or legacy "companyId" column);

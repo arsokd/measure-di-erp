@@ -13,6 +13,31 @@ hashes.
 
 ## Done
 
+### "Change Company of Old Records" tool (2026-12-10) — ON DEMO ONLY
+Owner asked to re-classify old records in bulk. Re-uploading via Data
+Center would DUPLICATE them (`bulkUploadItems` only adds), so built a
+dedicated Admin-only tool instead: **Data Center → "Change Company of
+Old Records" → Open tool**. Step 1 tick Leads (search/filter; also lists
+Quotations with no Lead and Invoices with no Order), Step 2 pick target
+company, Step 3 preview, then Confirm.
+- Cascades Lead → its Quotations → their Orders (and direct Orders on
+  the Lead) → those Orders' Invoices.
+- **Issued Tax Invoices are never moved** (already in Tally/GST returns)
+  — listed as "Not moved"; fix is credit note + fresh invoice (owner's
+  accountant). Movable invoices: any Proforma, or Tax Invoice still
+  Draft / Pending Senior Approval / Rejected
+  (`isInvoiceCompanyChangeable`).
+- Document numbers are never changed (already sent to clients).
+- Each change → one Audit Trail entry ("Company Changed").
+- Code: `getCompanyReassignRoots` / `buildCompanyReassignPlan` /
+  `applyCompanyReassignPlan` in `js/store.js`; screen
+  `openCompanyReassignModal` etc. in `auth-guard.js`.
+- Verified in headless browser with sample chain (lead+quote+order+
+  proforma+issued tax invoice): 4 moved, tax invoice skipped, 4 audit
+  entries, no page errors. User Guide (EN/TA/HI) updated.
+- **Next**: owner to try it on the demo site, then publish to production
+  (Netlify "Trigger deploy") when happy.
+
 ### Company (Measure DI / Aditya) through the sales chain + bulk templates (2026-12-10)
 Owner's requirement: every Lead, Quotation, Order and Invoice must be
 clearly classified as Measure DI or Aditya; chosen once on the Lead and
@@ -431,8 +456,10 @@ Firebase address.
   Company filter rollout (commit `25cc068`) — auto-deploys within
   minutes of every push, always current.
 - **`main` branch (GitHub)**: includes the 2026-12-10 `getCompanyById`
-  null-crash fix and the Company-through-sales-chain/templates work —
-  both pushed and cherry-picked to `demo`.
+  null-crash fix, the Company-through-sales-chain/templates work and the
+  Change Company tool — all pushed and cherry-picked to `demo`.
+  (Lesson: `git cherry-pick --continue -q` silently failed once and the
+  demo push went out empty — always check `git log origin/demo` after.)
   The earlier Gmail-sending fixes (`e41b6d2`, `functions/` only) were
   not cherry-picked to `demo` (they only matter for Firebase).
 - **Firebase Hosting** (`measure-di-k30-erp.web.app`): the
