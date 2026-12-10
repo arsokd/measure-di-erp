@@ -426,6 +426,14 @@ Object.assign(window.RevOpsStore, {
 
   showSyncWarningBanner: function(msg) {
     var message = msg || "Saved locally, but couldn't reach the server - retrying automatically";
+    // Can be reached while the page is still loading (e.g. a seeding step
+    // in <head>) - there's no <body> to attach to yet, so show it once
+    // there is instead of throwing and aborting the caller.
+    if (!document.body) {
+      var self = this;
+      document.addEventListener('DOMContentLoaded', function() { self.showSyncWarningBanner(msg); }, { once: true });
+      return;
+    }
     var banner = document.getElementById('sync-warning-banner');
     if (!banner) {
       banner = document.createElement('div');
