@@ -49,6 +49,19 @@ starting non-trivial work:
 
 ## Hosting — currently split across two providers mid-migration
 
+> **UPDATE 2026-12-10 (owner): the team now uses the FIREBASE address
+> (`https://measure-di-k30-erp.web.app`) as the real app — Netlify
+> production is no longer what they use.** Firebase Hosting does NOT
+> auto-deploy: after pushing to `main`, the owner must run, in Google
+> Cloud Shell (signed in as `measuredichennai@gmail.com`), inside their
+> clone of the repo: `git pull origin main` → `npm install` →
+> `npm run build` → `firebase deploy --only hosting --project
+> measure-di-erp-e79e9`. Always remind them of this after a push, and
+> verify afterwards with `curl https://measure-di-k30-erp.web.app/...`
+> (host is allowed in this environment since 2026-12-10). The Netlify
+> `demo` site is still the safe test copy. The notes below about Netlify
+> being production are historical.
+
 - **Netlify (today's real production)**: `main` branch →
   `https://measuredi-k30-erp.netlify.app`. **Auto-publish is locked** on
   this site by the owner's choice — pushing to `main` does NOT deploy by

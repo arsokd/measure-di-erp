@@ -13,6 +13,18 @@ hashes.
 
 ## Done
 
+### ⚠️ Production is now FIREBASE (owner, 2026-12-10)
+Owner: "This app is not working in Netlify, it is working through
+Firebase." Checked live `measure-di-k30-erp.web.app`: still OLD code —
+none of 2026-12-10's work (null-company fix, company templates/tags,
+Change Company tool, Order company dropdown, lock rule) is deployed
+there. Its Quotation form has a Company box but it fills only from
+companyMaster, which appears empty on the live site (→ blank box; also
+the likely root of the `tradeName` crash). Fixed in current `main` by
+`getActiveCompanies()` fallback. `npm run build` on current main checked
+OK here. **Next: owner deploys hosting from Cloud Shell (steps in
+CLAUDE.md "Hosting"), then Claude verifies with curl.**
+
 ### Company lock rule — "Option B" (2026-12-10) — owner's decision
 Company is changeable while a record is a Lead/Quotation; **locked once
 an Order is booked** (the client's PO names one legal entity) on Lead,
