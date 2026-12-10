@@ -238,6 +238,26 @@ real Gmail" feature.
   cleanly, check the actual received email's headers/sender to confirm
   it's real Gmail, not Brevo — then this whole Gmail-native-sending
   item can move to "Done" above.
+- **⚠️ CORRECTION (2026-12-10) — "Switch Session User" will NOT work
+  for this test.** Checked the code before the owner tried it:
+  `switchActiveUserSession()` in `auth-guard.js` only rewrites
+  `employeeId`/`userName`/`userEmail`/`userRole` in localStorage — it
+  never re-authenticates. But `functions/send-gmail.js` picks the
+  mailbox to send from using `decodedToken.email`, i.e. the **real
+  Firebase Auth login** (verified server-side from the ID token), not
+  anything in localStorage. So after switching, the app would still send
+  as `ars.okd@gmail.com` and fail with the exact same
+  `unauthorized_client` error (only the display name would change).
+  This is correct security behaviour, not a bug — the browser must not
+  be able to choose whose mailbox it sends from.
+  **Corrected resume step**: do a *real* login (login page, email +
+  password) as an account whose login email is a real `@measuredi.com`
+  Workspace mailbox — ideally in an **Incognito window** so the owner's
+  admin session in the normal window is untouched. Caution: the app
+  enforces one active session per person, so logging in as a real
+  employee (e.g. Murugan) kicks *their* own session out — either use an
+  account nobody else is actively using, or tell that employee first /
+  have them do the test themselves from their own login.
 - The old, inaccessible `erp-mail-sender@measure-di-erp-mail` entry in
   Domain-wide Delegation can stay (harmless, unused) or be removed later
   once the send test confirms the new path works — don't remove it yet.
@@ -274,7 +294,8 @@ real Gmail" feature.
   the Netlify dashboard with the same JSON key value, before this is
   genuinely done for the owner's real team.
 - Session paused here for the night (owner going to bed) — pick up
-  tomorrow starting at "Switch Session User" above, one step at a time.
+  tomorrow — but see the 2026-12-10 CORRECTION above: use a real login
+  as an @measuredi.com account, not "Switch Session User".
   Once that's confirmed working, don't forget the Netlify-side mirror
   above before calling this fully shipped.
 
@@ -301,7 +322,8 @@ Firebase address.
   goes well."** Conditioned on tomorrow's Gmail send test actually
   succeeding end-to-end (see the Gmail-native-sending section above —
   that's still mid-flight as of tonight). Before actually cutting over:
-  1. Finish the Gmail send test (resume point: "Switch Session User").
+  1. Finish the Gmail send test (resume point: real login as an
+     @measuredi.com account — see the 2026-12-10 CORRECTION above).
   2. Mirror the Gmail fixes to Netlify too, OR skip that entirely if
      Netlify is being retired anyway — ask the owner which, since
      mirroring a fix to a system about to be shut off may be wasted
