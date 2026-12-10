@@ -478,19 +478,26 @@ var currentSplits = [];
         quoteSelect.innerHTML = '<option value="">-- Select Approved Quotation for ' + (customerName || 'Customer') + ' --</option>';
 
         var quotes = window.RevOpsStore.getCollection('quotations') || [];
+        var defaultCo = window.RevOpsStore.getDefaultCompanyId();
+        var chosenCo = getOrderSelectedCompanyId();
+        var otherCompanyCount = 0;
         var filteredQuotes = quotes.filter(function(q) {
           if (customerName && (q.customerName || '').trim().toLowerCase() !== customerName.trim().toLowerCase()) return false;
           if (q.id === selectedQuoteId) return true; // always keep the currently-linked quote visible/selectable
           if (isQuoteSuperseded(q, quotes)) return false;
           if (q.status !== 'Approved' && q.status !== 'Sent to Customer') return false;
           if (isQuoteAlreadyOrdered(q, excludeOrderId)) return false;
+          if ((q.companyId || defaultCo) !== chosenCo) { otherCompanyCount++; return false; }
           return true;
         });
 
         if (filteredQuotes.length === 0) {
           var opt = document.createElement('option');
           opt.value = "";
-          opt.innerText = "(No approved, unbooked quotations for " + customerName + " — approve one on the Quotations page first)";
+          var chosenName = window.RevOpsStore.getCompanyById(chosenCo).name;
+          opt.innerText = otherCompanyCount > 0
+            ? "(No " + chosenName + " quotations for " + customerName + " — " + otherCompanyCount + " found under the other company: change Company above)"
+            : "(No approved, unbooked quotations for " + customerName + " — approve one on the Quotations page first)";
           quoteSelect.appendChild(opt);
           activeSelectedQuote = null;
           applyQuoteLockToOrderForm(null);
@@ -668,20 +675,51 @@ var currentSplits = [];
         }
       }
 
-      // Sets the order's company (hidden field the save reads) and shows it
-      // read-only under the quotation picker, so it's always visible which
-      // company this order is booked under. Pass null to clear.
-      function setOrderCompanyDisplay(companyId) {
-        var hidden = document.getElementById('ord-company-id');
-        if (hidden) hidden.value = companyId || '';
-        var box = document.getElementById('ord-company-display');
-        var nameEl = document.getElementById('ord-company-display-name');
-        if (!box || !nameEl) return;
-        if (!companyId) { box.classList.add('hidden'); nameEl.innerHTML = ''; return; }
-        var c = window.RevOpsStore.getCompanyById(companyId);
-        nameEl.innerHTML = escapeHtml((c && c.name) || 'Measure DI') + ' ' + window.RevOpsStore.companyBadgeHtml(companyId);
-        box.classList.remove('hidden');
+      // Company (Measure DI / Aditya) dropdown at the top of Step 1.
+      // Defaults to Measure DI; filters the quotation list to that company;
+      // and is always set to the picked quotation's own company, so an
+      // Order can never end up under a different company from its
+      // Quotation/Lead. The hidden ord-company-id is what the save reads.
+      function populateOrderCompanyDropdown() {
+        var select = document.getElementById('inp-ord-company');
+        if (!select) return;
+        select.innerHTML = window.RevOpsStore.getActiveCompanies().map(function(c) {
+          return '<option value="' + escapeHtml(c.id) + '">' + escapeHtml(c.name) + '</option>';
+        }).join('');
       }
+
+      function getOrderSelectedCompanyId() {
+        var select = document.getElementById('inp-ord-company');
+        return (select && select.value) || window.RevOpsStore.getDefaultCompanyId();
+      }
+
+      function setOrderCompanyDisplay(companyId) {
+        var id = companyId || window.RevOpsStore.getDefaultCompanyId();
+        var hidden = document.getElementById('ord-company-id');
+        if (hidden) hidden.value = id;
+        var select = document.getElementById('inp-ord-company');
+        if (select && select.value !== id) {
+          select.value = id;
+          if (select.tomselect) { try { select.tomselect.setValue(id, true); } catch (e) {} }
+        }
+      }
+
+      function onOrderCompanyChanged() {
+        var id = getOrderSelectedCompanyId();
+        var hidden = document.getElementById('ord-company-id');
+        if (hidden) hidden.value = id;
+        // Re-list this customer's quotations for the newly chosen company.
+        var customer = document.getElementById('inp-ord-customer').value;
+        if (customer) {
+          var excludeOrderId = document.getElementById('ord-doc-id').value || null;
+          populateCustomerQuotes(customer, null, excludeOrderId);
+        }
+        // If the previously picked quotation is no longer listed (it was
+        // the other company's), clear it so the form can't save against it.
+        var qSel = document.getElementById('inp-ord-quote');
+        if (!qSel || !qSel.value) handleQuoteSelectForOrder();
+      }
+      window.onOrderCompanyChanged = onOrderCompanyChanged;
 
       function openOrderModal(orderData, bookFromQuoteId) {
         currentSplits = [];
@@ -690,6 +728,7 @@ var currentSplits = [];
         var modal = document.getElementById('order-modal');
         var form = document.getElementById('order-form');
         form.reset();
+        populateOrderCompanyDropdown();
         setOrderCompanyDisplay(null);
         populateOrderVerticalDropdown();
         populateOrderIndustryDropdown();
@@ -704,6 +743,7 @@ var currentSplits = [];
           document.getElementById('inp-ord-customer').value = orderData.customerName || '';
           // Valuation/tax/advance and quoted items are (re-)locked from
           // the linked quotation by populateCustomerQuotes -> handleQuoteSelectForOrder.
+          setOrderCompanyDisplay(orderData.companyId || window.RevOpsStore.getDefaultCompanyId());
           populateCustomerQuotes(orderData.customerName, orderData.quotationId, orderData.id);
 
           document.getElementById('inp-ord-ponum').value = orderData.poNumber || '';
@@ -755,6 +795,7 @@ var currentSplits = [];
             prefillQuote = quotes.find(function(q) { return q.id === bookFromQuoteId; });
           }
 
+          if (prefillQuote) setOrderCompanyDisplay(prefillQuote.companyId || window.RevOpsStore.getDefaultCompanyId());
           populateCustomerOptions(prefillQuote ? prefillQuote.customerName : null);
           if (prefillQuote) document.getElementById('inp-ord-customer').value = prefillQuote.customerName || '';
           populateCustomerQuotes(prefillQuote ? prefillQuote.customerName : null, bookFromQuoteId || null);
@@ -1035,7 +1076,9 @@ var currentSplits = [];
         var retReq = document.getElementById('inp-ord-retreq').value;
         var quoteId = document.getElementById('inp-ord-quote').value;
         var leadId = document.getElementById('ord-lead-id').value;
-        var companyId = document.getElementById('ord-company-id').value || (activeSelectedQuote && activeSelectedQuote.companyId) || window.RevOpsStore.getDefaultCompanyId();
+        // The Quotation's company always wins - an Order must belong to the
+        // same company as the Quotation/Lead it was booked from.
+        var companyId = (activeSelectedQuote && activeSelectedQuote.companyId) || document.getElementById('ord-company-id').value || window.RevOpsStore.getDefaultCompanyId();
 
         // Site/Plant Name is read straight from its own field, same as
         // vertical/industry above - it's pre-filled from the Quotation/Lead

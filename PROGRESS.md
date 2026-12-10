@@ -13,6 +13,15 @@ hashes.
 
 ## Done
 
+### Order form: visible Company dropdown (2026-12-10)
+Owner screenshot: new-order screen had no visible Company option (it was
+only shown after picking a quotation). Now **Company** is the first field
+of Step 1 (default Measure DI). It filters the customer's approved
+quotations to that company (with a hint if the other company has some);
+picking a quotation (or "Book Order" from a quotation, or editing an
+order) sets it to the quotation's company. On save the quotation's
+company always wins. Verified in headless browser. On main + demo.
+
 ### "Change Company of Old Records" tool (2026-12-10) — ON DEMO ONLY
 Owner asked to re-classify old records in bulk. Re-uploading via Data
 Center would DUPLICATE them (`bulkUploadItems` only adds), so built a
