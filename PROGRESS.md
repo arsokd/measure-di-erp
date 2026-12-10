@@ -500,6 +500,27 @@ Firebase address.
 
 ## ⚠️ Deploy status — read this before assuming anything is live
 
+- **2026-12-10 (late) — AOP TARGET SPLIT PER COMPANY: ON DEMO, waiting
+  for owner's OK before `main`.** Owner: ₹20 Cr total for FY 2026-27, show
+  last year's share first. Built (commit `3649276`): AOP page has a
+  Company dropdown; "Configure Company AOP" now = Total + Measure DI share
+  + Aditya share (must add up; fill one and the other = the rest); blue
+  Suggestion box shows last FY's won-order split per company (+ this year
+  so far) and "Use last year's share" fills the boxes; per-company KPIs,
+  actuals and vertical targets (verticals "(est.)" from the group mix
+  until set via Edit Vertical Breakdown with a company selected). Saved
+  as `companySplit` on the FY's benchmark record in `aopTargets`. Shared
+  logic `RevOpsStore.getAopTargets(fy, companyId)` / `getWonOrderShareByCompany`.
+  **Also fixed**: Executive Dashboard ignored saved AOP targets (its own
+  hard-coded numbers, e.g. ₹15 Cr for FY25-26 vs ₹10 Cr on AOP page) -
+  now reads saved targets, per company; K-30 Rollup and My Scorecard (MD
+  fallback) use the same helper. Saving with FY = "All" is now blocked
+  (used to silently write FY 2025-26). User Guide EN/TA/HI updated;
+  regression test `testAopCompanySplit` added. Note for owner: the
+  group's FY26-27 vertical targets are still the old 4-month pro-rata
+  defaults (Sales ₹1.67 Cr + Service ₹5 Cr) - they need updating to fit ₹20 Cr.
+  **Next**: owner checks demo, enters real split; then push to `main`.
+
 - **NEXT SESSION (owner's plan, agreed 2026-12-10): do both live tests
   together.** (1) Gmail send: a real `@measuredi.com` employee, real
   login (not the developer account, not Switch Session User), sends a
