@@ -3960,6 +3960,7 @@ async function testEmployeesSeedGuardAgainstDuplication(browser) {
     var original = window.RevOpsStore.isFirebaseAvailable;
     window.RevOpsStore.isFirebaseAvailable = function () { return true; };
     localStorage.removeItem('employees');
+    delete window.RevOpsStore._memCache.employees; // also clear the in-memory copy
     localStorage.removeItem('revops_seeded_v25');
     localStorage.removeItem('revops_seeded_v27');
     window.RevOpsStore.initSeedData();
@@ -3973,6 +3974,7 @@ async function testEmployeesSeedGuardAgainstDuplication(browser) {
     var original = window.RevOpsStore.isFirebaseAvailable;
     window.RevOpsStore.isFirebaseAvailable = function () { return false; };
     localStorage.removeItem('employees');
+    delete window.RevOpsStore._memCache.employees;
     localStorage.removeItem('revops_seeded_v25');
     localStorage.removeItem('revops_seeded_v27');
     window.RevOpsStore.initSeedData();
