@@ -3926,6 +3926,15 @@
                 <li>A green message appears: <em>"Successfully imported N records into &lt;collection&gt;!"</em> &mdash; N should match the number of data rows in your file. If it's lower, some rows were blank or malformed.</li>
               </ol>
             </div>
+            <div class="p-3 bg-sky-950/40 border border-sky-800/60 rounded-xl text-sky-100">
+              <strong class="block mb-1">🏢 Company column (Measure DI / Aditya Technologies) &mdash; Leads, Quotations, Orders, Invoices</strong>
+              <ul class="list-disc list-inside space-y-1">
+                <li>All four templates now have <code>company</code> as their second column. Type <strong>Measure DI</strong> or <strong>Aditya Technologies</strong> (<code>MDI</code>, <code>ADI</code>, or just "Aditya" also work).</li>
+                <li>Left blank, the record goes to <strong>Measure DI</strong> (the default) &mdash; except when the row is linked to an existing Lead / Quotation / Order (<code>leadId</code>, <code>quotationId</code>, <code>orderId</code>): then blank means "same company as that record", so the Lead &rarr; Quotation &rarr; Order &rarr; Invoice chain stays together.</li>
+                <li>After uploading, any row whose company wasn't recognised, or doesn't match its linked record, is listed in a yellow message &mdash; the row is still saved, just double-check it.</li>
+                <li>Every list (Leads, Quotations, Orders, Invoices) shows a small <strong>MDI</strong> (blue) or <strong>ADI</strong> (orange) tag beside the document number. On the Order form, the company is shown under the Approved Quotation picker &mdash; it always comes from that quotation.</li>
+              </ul>
+            </div>
 
             <div class="p-3 bg-amber-950/40 border border-amber-800/60 rounded-xl text-amber-100">
               <strong class="block mb-1">⚠️ If the upload says "Successfully imported" but the numbers don't show up on a dashboard:</strong>
@@ -3967,6 +3976,15 @@
                 <li>ஒரு பச்சை செய்தி தோன்றும்: <em>"Successfully imported N records into &lt;collection&gt;!"</em> &mdash; N உங்கள் கோப்பில் உள்ள தரவு வரிசைகளின் எண்ணிக்கையுடன் பொருந்த வேண்டும். இது குறைவாக இருந்தால், சில வரிசைகள் காலியாகவோ அல்லது தவறான வடிவத்திலோ இருந்திருக்கலாம்.</li>
               </ol>
             </div>
+            <div class="p-3 bg-sky-950/40 border border-sky-800/60 rounded-xl text-sky-100">
+              <strong class="block mb-1">🏢 நிறுவன நெடுவரிசை (Measure DI / Aditya Technologies) &mdash; Leads, Quotations, Orders, Invoices</strong>
+              <ul class="list-disc list-inside space-y-1">
+                <li>இந்த நான்கு டெம்ப்ளேட்டுகளிலும் இப்போது இரண்டாவது நெடுவரிசை <code>company</code>. <strong>Measure DI</strong> அல்லது <strong>Aditya Technologies</strong> என்று எழுதவும் (<code>MDI</code>, <code>ADI</code> அல்லது "Aditya" என்றும் எழுதலாம்).</li>
+                <li>காலியாக விட்டால் பதிவு <strong>Measure DI</strong> (இயல்புநிலை) ஆக சேமிக்கப்படும் &mdash; ஆனால் அந்த வரிசை ஏற்கனவே உள்ள Lead / Quotation / Order உடன் இணைக்கப்பட்டிருந்தால் (<code>leadId</code>, <code>quotationId</code>, <code>orderId</code>), காலி என்றால் "அதே பதிவின் நிறுவனம்".</li>
+                <li>பதிவேற்றிய பிறகு, அடையாளம் காண முடியாத அல்லது இணைக்கப்பட்ட பதிவிலிருந்து வேறுபடும் நிறுவனம் இருந்தால், மஞ்சள் செய்தியில் அந்த வரிசைகள் பட்டியலிடப்படும் &mdash; வரிசை சேமிக்கப்படும், சரிபார்த்தால் போதும்.</li>
+                <li>ஒவ்வொரு பட்டியலிலும் (Leads, Quotations, Orders, Invoices) எண்ணுக்கு அருகில் சிறிய <strong>MDI</strong> (நீலம்) அல்லது <strong>ADI</strong> (ஆரஞ்சு) குறி தெரியும்.</li>
+              </ul>
+            </div>
 
             <div class="p-3 bg-amber-950/40 border border-amber-800/60 rounded-xl text-amber-100">
               <strong class="block mb-1">⚠️ பதிவேற்றம் "Successfully imported" எனக் கூறினாலும் எண்கள் டாஷ்போர்டில் தோன்றவில்லை எனில்:</strong>
@@ -4007,6 +4025,15 @@
                 <li>वापस Data Center मोडल में, <strong>"Choose File"</strong> पर क्लिक करें और अपनी सेव की गई CSV चुनें, फिर <strong>"Upload to Firestore"</strong> पर क्लिक करें।</li>
                 <li>एक हरा संदेश दिखता है: <em>"Successfully imported N records into &lt;collection&gt;!"</em> &mdash; N आपकी फ़ाइल की डेटा पंक्तियों की संख्या से मेल खाना चाहिए। यदि यह कम है, तो कुछ पंक्तियाँ खाली या गलत फ़ॉर्मेट में थीं।</li>
               </ol>
+            </div>
+            <div class="p-3 bg-sky-950/40 border border-sky-800/60 rounded-xl text-sky-100">
+              <strong class="block mb-1">🏢 कंपनी कॉलम (Measure DI / Aditya Technologies) &mdash; Leads, Quotations, Orders, Invoices</strong>
+              <ul class="list-disc list-inside space-y-1">
+                <li>इन चारों टेम्पलेट में अब दूसरा कॉलम <code>company</code> है। <strong>Measure DI</strong> या <strong>Aditya Technologies</strong> लिखें (<code>MDI</code>, <code>ADI</code>, या सिर्फ़ "Aditya" भी चलेगा)।</li>
+                <li>खाली छोड़ने पर रिकॉर्ड <strong>Measure DI</strong> (डिफ़ॉल्ट) में जाता है &mdash; लेकिन अगर पंक्ति किसी मौजूदा Lead / Quotation / Order से जुड़ी है (<code>leadId</code>, <code>quotationId</code>, <code>orderId</code>), तो खाली का मतलब है "उसी रिकॉर्ड की कंपनी"।</li>
+                <li>अपलोड के बाद अगर कोई कंपनी पहचानी नहीं गई, या जुड़े हुए रिकॉर्ड से अलग है, तो पीले संदेश में उन पंक्तियों की सूची आएगी &mdash; पंक्ति फिर भी सेव होती है, बस उसे जाँच लें।</li>
+                <li>हर सूची (Leads, Quotations, Orders, Invoices) में नंबर के पास छोटा <strong>MDI</strong> (नीला) या <strong>ADI</strong> (नारंगी) टैग दिखता है।</li>
+              </ul>
             </div>
 
             <div class="p-3 bg-amber-950/40 border border-amber-800/60 rounded-xl text-amber-100">

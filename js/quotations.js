@@ -573,7 +573,7 @@ var currentEditingQuoteId = null;
 
           tr.innerHTML = `
             <td class="px-4 py-3 font-bold text-indigo-900">
-              <span class="block">${escapeHtml(q.quoteNumber || q.id)}</span>
+              <span class="block">${escapeHtml(q.quoteNumber || q.id)} ${window.RevOpsStore.companyBadgeHtml(q.companyId)}</span>
               <span class="text-[10px] text-slate-400">Ver ${q.revision || 1}</span>
               ${fileCount > 0 ? `
                 <span class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200" title="${fileCount} technical file(s) attached (${formatFileSize(totalFileSize)})">
@@ -838,7 +838,7 @@ var currentEditingQuoteId = null;
       function populateQuoteCompanyDropdown() {
         var select = document.getElementById('inp-quote-company');
         if (!select) return;
-        var items = (window.RevOpsStore.getCollection('companyMaster') || []).filter(function(it) { return it.isActive !== false; });
+        var items = window.RevOpsStore.getActiveCompanies();
         var currentVal = select.value;
         select.innerHTML = items.map(function(it) {
           return '<option value="' + escapeHtml(it.id) + '">' + escapeHtml(it.name) + '</option>';

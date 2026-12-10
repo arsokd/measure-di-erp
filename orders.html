@@ -192,6 +192,10 @@
                 <select id="inp-ord-quote" onchange="handleQuoteSelectForOrder()" required class="w-full px-3 py-2 bg-slate-950 border border-slate-750 rounded-xl text-xs font-semibold text-white focus:outline-none focus:border-indigo-500 cursor-pointer">
                   <!-- Populated dynamically based on chosen customer -->
                 </select>
+                <!-- Company (Measure DI / Aditya) - always carried over from
+                     the chosen Quotation (which got it from its Lead), so
+                     shown read-only here rather than re-chosen. -->
+                <p id="ord-company-display" class="hidden mt-1.5 text-[11px] text-slate-300">Company: <span id="ord-company-display-name" class="font-bold"></span> <span class="text-slate-500">(from the quotation)</span></p>
               </div>
             </div>
 
