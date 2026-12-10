@@ -500,6 +500,19 @@ Firebase address.
 
 ## ⚠️ Deploy status — read this before assuming anything is live
 
+- **NEXT SESSION (owner's plan, agreed 2026-12-10): do both live tests
+  together.** (1) Gmail send: a real `@measuredi.com` employee, real
+  login (not the developer account, not Switch Session User), sends a
+  test quotation email; get a screenshot of the result message.
+  (2) Password reset - this is the ADMIN reset on the Employees page
+  (`js/employees.js` -> `reset-password` function; login page's "Forgot
+  password?" only says "contact your Admin"): either with a colleague
+  present, or on a dummy employee (e.g. "Test Staff",
+  test.staff@measuredi.com - mailbox needn't exist), log in with the
+  temporary password in an incognito window, confirm the forced change
+  screen appears, then delete the dummy. Screenshots: the reset result
+  message + the screen after logging in. Telegram bot test still open.
+
 - **2026-12-10 — COMPANY FILTER ON THE 4 SALES LISTS (DONE, LIVE).**
   Leads, Quotations, Orders, Invoices now each have an "All Companies /
   Measure DI / Aditya" dropdown beside the year filter (shared remembered
