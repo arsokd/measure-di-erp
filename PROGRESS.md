@@ -13,6 +13,47 @@ hashes.
 
 ## Done
 
+### Company (Measure DI / Aditya) through the sales chain + bulk templates (2026-12-10)
+Owner's requirement: every Lead, Quotation, Order and Invoice must be
+clearly classified as Measure DI or Aditya; chosen once on the Lead and
+carried through; and the bulk-upload templates must carry it too.
+Owner's decision: **Measure DI is the default, with a dropdown to pick
+Aditya** (no hard locking, no rejected rows).
+- Already existed before today (checked, unchanged): Company dropdown on
+  Lead (default Measure DI); Quotation inherits from its Lead (locked
+  when linked); Order inherits from its Quotation; Invoice inherits from
+  Order/Quotation (dropdown for a standalone invoice); per-company
+  numbering (Aditya gets `ADI` in Lead/Quote/Invoice numbers).
+- **New — bulk templates (Data Center)**: Leads, Quotations, Orders and
+  Invoices templates now have `company` as the 2nd column (Quotations/
+  Orders used to need the raw `companyId` code). Accepts "Measure DI",
+  "Aditya Technologies", "Aditya", "Adithya", "MDI", "ADI" or the raw id.
+  Blank = same company as the linked Lead/Quotation/Order if the row
+  links to one (`leadId`/`quotationId`/`orderId`), else Measure DI.
+  Invoices template also gained an `orderId` column for that link.
+  Unrecognised text or a mismatch with the linked record never blocks
+  the row — it's saved and listed in a yellow note after upload.
+  Old files with a `companyId` column still import correctly.
+  Logic: `resolveBulkRecordCompany` / `resolveCompanyIdFromText` in
+  `js/store.js`, called from `bulkUploadItems`.
+- **New — visible everywhere**: small MDI (blue) / ADI (orange) tag next
+  to the number on the Leads, Quotations, Orders and Invoices lists
+  (`RevOpsStore.companyBadgeHtml`); the Order form now shows "Company:
+  …(from the quotation)" under the quotation picker (was hidden).
+- Company dropdowns now use `getActiveCompanies()`, which falls back to
+  built-in Measure DI + Aditya records if companyMaster hasn't loaded,
+  so a dropdown can't come up empty.
+- User Guide (EN/TA/HI) Data Center section updated.
+- Verified with a headless-browser script (not the repo's
+  regression-test.js — a privacy guard in this environment blocks
+  running it because it contains real employee emails): template
+  download, upload via the real Data Center screen, parent inheritance,
+  badges on all four lists, Order form display, no page errors.
+- **Not done / open**: no Company *filter* dropdown on these four list
+  pages yet (only the tags) — offer it if the owner wants it. Existing
+  records are all treated as Measure DI unless set otherwise — owner
+  still to say whether any old Aditya records need re-tagging.
+
 ### Start/end-of-chat routine for Claude sessions (2026-12-10)
 Owner asked that every chat start by reading the notes files and end by
 offering to update them. Added:
@@ -390,7 +431,8 @@ Firebase address.
   Company filter rollout (commit `25cc068`) — auto-deploys within
   minutes of every push, always current.
 - **`main` branch (GitHub)**: includes the 2026-12-10 `getCompanyById`
-  null-crash fix (`js/store.js`) — pushed and cherry-picked to `demo`.
+  null-crash fix and the Company-through-sales-chain/templates work —
+  both pushed and cherry-picked to `demo`.
   The earlier Gmail-sending fixes (`e41b6d2`, `functions/` only) were
   not cherry-picked to `demo` (they only matter for Firebase).
 - **Firebase Hosting** (`measure-di-k30-erp.web.app`): the

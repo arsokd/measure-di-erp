@@ -2629,8 +2629,9 @@ Object.assign(window.RevOpsStore, {
         // them - a bulk-imported Lead needs these explicitly, since a CSV
         // row has no source Lead for the app's own carry-through logic to
         // copy them from the way a normal Quotation/Order save does.
-        headers: "leadNumber,customerName,leadSource,industry,projectSector,vertical,siteOrPlantName,targetCluster,referredBy,productName,hsnCode,currency,estimatedValue,expectedValue,targetDate,stage,contactPerson,contactPhone,contactEmail,notes,employeeId,employeeName,createdDate,createdAt",
+        headers: "leadNumber,company,customerName,leadSource,industry,projectSector,vertical,siteOrPlantName,targetCluster,referredBy,productName,hsnCode,currency,estimatedValue,expectedValue,targetDate,stage,contactPerson,contactPhone,contactEmail,notes,employeeId,employeeName,createdDate,createdAt",
         legendFields: [
+          { column: 'company', collectionName: 'companyMaster', note: 'Measure DI or Aditya Technologies. Leave blank for Measure DI (the default) - except a row linked to an existing Lead/Quotation/Order: there blank means the same company as that record.' },
           { column: 'leadSource', collectionName: 'leadSourceMaster' },
           { column: 'industry', collectionName: 'projectSectorMaster' },
           { column: 'projectSector', collectionName: 'projectSectorMaster' },
@@ -2639,8 +2640,8 @@ Object.assign(window.RevOpsStore, {
           { column: 'stage', values: self.LEAD_PIPELINE_STAGES.concat(self.LEAD_EXIT_STAGES) }
         ],
         sampleRows: [
-          "LD-2026-1001,JSW Steel Limited,Existing Client,Projects,Steel,Projects,Toranagallu Slag Yard,Karnataka - Bellary Cluster,,Dynamic In-Motion Train Weigher (IMW-500),90318000,INR,4500000,4500000,2026-06-30,Quoted,Mr. Raghunath Verma,9840112233,r.verma@jsw.in,Follow-up after site visit,E-002,Mr. Murugan V,15/04/2026,2026-04-15T10:30:00.000Z",
-          "LD-2026-1002,Ambuja Cements,Tender / E-Procurement Portal,Projects,Cement,Projects,,,Mr. Suresh Iyer (Independent Consultant),Wireless Crane Scale 50T (CS-50W),84238900,INR,2400000,2400000,2026-07-15,Qualified,Ms. Priya Nair,9840556677,priya.nair@ambuja.com,,E-004,Mrs. Subhashini,02/05/2026,2026-05-02T09:00:00.000Z"
+          "LD-2026-1001,Measure DI,JSW Steel Limited,Existing Client,Projects,Steel,Projects,Toranagallu Slag Yard,Karnataka - Bellary Cluster,,Dynamic In-Motion Train Weigher (IMW-500),90318000,INR,4500000,4500000,2026-06-30,Quoted,Mr. Raghunath Verma,9840112233,r.verma@jsw.in,Follow-up after site visit,E-002,Mr. Murugan V,15/04/2026,2026-04-15T10:30:00.000Z",
+          "LD-ADI-2026-1002,Aditya Technologies,Ambuja Cements,Tender / E-Procurement Portal,Projects,Cement,Projects,,,Mr. Suresh Iyer (Independent Consultant),Wireless Crane Scale 50T (CS-50W),84238900,INR,2400000,2400000,2026-07-15,Qualified,Ms. Priya Nair,9840556677,priya.nair@ambuja.com,,E-004,Mrs. Subhashini,02/05/2026,2026-05-02T09:00:00.000Z"
         ]
       },
       orders: {
@@ -2664,16 +2665,16 @@ Object.assign(window.RevOpsStore, {
         // "no revenue" on every chart. A historical backfill row being
         // entered at all means it's a confirmed booking, so status
         // defaults to 'Booked'.
-        headers: "orderId,customerName,companyId,vertical,industry,siteOrPlantName,targetCluster,referredBy,quotationId,leadId,poNumber,poDate,orderValue,gstPercent,advancePercent,employeeId,status",
+        headers: "orderId,company,customerName,vertical,industry,siteOrPlantName,targetCluster,referredBy,quotationId,leadId,poNumber,poDate,orderValue,gstPercent,advancePercent,employeeId,status",
         legendFields: [
           { column: 'vertical', collectionName: 'verticalClassificationMaster' },
           { column: 'industry', collectionName: 'projectSectorMaster' },
           { column: 'gstPercent', values: ['18', '12', '5', '0'] },
-          { column: 'companyId', collectionName: 'companyMaster', valueField: 'id' },
+          { column: 'company', collectionName: 'companyMaster', note: 'Measure DI or Aditya Technologies. Leave blank for Measure DI (the default) - except a row linked to an existing Lead/Quotation/Order: there blank means the same company as that record.' },
           { column: 'status', values: ['Booked', 'Won'] }
         ],
         sampleRows: [
-          "ORD-2026-99,JSW Steel Limited,company_measuredi,Projects,Steel,Toranagallu Slag Yard,Karnataka - Bellary Cluster,,,,PO-JSW-99812,02/08/2026,1500000,18,30,E-004,Booked"
+          "ORD-2026-99,Measure DI,JSW Steel Limited,Projects,Steel,Toranagallu Slag Yard,Karnataka - Bellary Cluster,,,,PO-JSW-99812,02/08/2026,1500000,18,30,E-004,Booked"
         ]
       },
       invoices: {
@@ -2684,14 +2685,15 @@ Object.assign(window.RevOpsStore, {
         // get "today" by default - it gets no date at all, which quietly
         // drops that invoice out of every date-filtered report instead
         // of just mis-dating it.
-        headers: "invoiceNumber,invoiceType,customerName,customerGstin,vertical,invoiceDate,taxableValue,taxAmount,grandTotal,status,dueDate",
+        headers: "invoiceNumber,company,invoiceType,customerName,customerGstin,vertical,invoiceDate,taxableValue,taxAmount,grandTotal,status,dueDate,orderId",
         legendFields: [
+          { column: 'company', collectionName: 'companyMaster', note: 'Measure DI or Aditya Technologies. Leave blank for Measure DI (the default) - except a row linked to an existing Lead/Quotation/Order: there blank means the same company as that record.' },
           { column: 'invoiceType', values: ['Tax Invoice', 'Proforma Invoice'] },
           { column: 'vertical', collectionName: 'verticalClassificationMaster' },
           { column: 'status', values: ['Pending Senior Approval', 'Approved', 'Issued', 'Cancelled'] }
         ],
         sampleRows: [
-          "INV/2026-27/088,Tax Invoice,Tata Steel Limited,20AAACT2702H1ZQ,Projects,31/08/2026,500000,90000,590000,Approved,30/09/2026"
+          "INV/2026-27/088,Measure DI,Tax Invoice,Tata Steel Limited,20AAACT2702H1ZQ,Projects,31/08/2026,500000,90000,590000,Approved,30/09/2026,"
         ]
       },
       quotations: {
@@ -2710,14 +2712,14 @@ Object.assign(window.RevOpsStore, {
         // above: without it, a bulk-imported Quotation gets no date at
         // all, not "today", which drops it out of every date-filtered
         // report silently.
-        headers: "quoteNumber,leadId,companyId,customerName,contactPerson,email,mobile,address,vertical,industry,siteOrPlantName,targetCluster,referredBy,employeeId,createdDate,validityDays,deliveryLeadTime,advancePercent,overallDiscountPercent,termsAndConditions",
+        headers: "quoteNumber,company,leadId,customerName,contactPerson,email,mobile,address,vertical,industry,siteOrPlantName,targetCluster,referredBy,employeeId,createdDate,validityDays,deliveryLeadTime,advancePercent,overallDiscountPercent,termsAndConditions",
         legendFields: [
           { column: 'vertical', collectionName: 'verticalClassificationMaster' },
           { column: 'industry', collectionName: 'projectSectorMaster' },
-          { column: 'companyId', collectionName: 'companyMaster', valueField: 'id' }
+          { column: 'company', collectionName: 'companyMaster', note: 'Measure DI or Aditya Technologies. Leave blank for Measure DI (the default) - except a row linked to an existing Lead/Quotation/Order: there blank means the same company as that record.' }
         ],
         sampleRows: [
-          "QT-2026-004,,company_measuredi,Sundaram Fasteners Ltd,Mr. S. K. Raman,sk.raman@sfl.co.in,9884512345,\"Plot 14, Ambattur Industrial Estate, Chennai\",Projects,Steel,Ambattur Plant,Tamil Nadu - Chennai Cluster,,E-002,15/08/2026,30,3-4 Weeks from advance PO,50,10,\"1. 50% advance along with Purchase Order. 2. Balance 50% before dispatch.\""
+          "QT-2026-004,Measure DI,,Sundaram Fasteners Ltd,Mr. S. K. Raman,sk.raman@sfl.co.in,9884512345,\"Plot 14, Ambattur Industrial Estate, Chennai\",Projects,Steel,Ambattur Plant,Tamil Nadu - Chennai Cluster,,E-002,15/08/2026,30,3-4 Weeks from advance PO,50,10,\"1. 50% advance along with Purchase Order. 2. Balance 50% before dispatch.\""
         ]
       },
       dwmActivities: {
@@ -3263,6 +3265,10 @@ Object.assign(window.RevOpsStore, {
   // downloaded. Never a frozen snapshot.
   resolveLegendFieldValues: function(fl) {
     if (fl.values) return fl.values;
+    if (fl.collectionName === 'companyMaster') {
+      var vf = fl.valueField || 'name';
+      return this.getActiveCompanies().map(function(c) { return c[vf]; }).filter(Boolean);
+    }
     if (fl.collectionName) {
       var valueField = fl.valueField || 'name';
       var items = (this.getCollection(fl.collectionName) || []).filter(function(it) { return it.isActive !== false; });
@@ -3291,6 +3297,7 @@ Object.assign(window.RevOpsStore, {
     var columnValues = {};
     var strictCols = [];
     var flexibleCols = [];
+    var notesByCol = {};
     var maxLen = 0;
 
     (fieldLegends || []).forEach(function(fl) {
@@ -3298,6 +3305,7 @@ Object.assign(window.RevOpsStore, {
       var names = self.resolveLegendFieldValues(fl);
       if (names.length === 0) return;
       columnValues[fl.column] = names;
+      if (fl.note) notesByCol[fl.column] = fl.note;
       maxLen = Math.max(maxLen, names.length);
       if (fl.strict === false) flexibleCols.push(fl.column);
       else strictCols.push(fl.column);
@@ -3327,7 +3335,9 @@ Object.assign(window.RevOpsStore, {
 
     strictCols.forEach(function(col) {
       var row = blankRow();
-      row[0] = '# ' + col + ' — one of the values above and nothing else. Capital letters, extra spaces, or a trailing "s" do not matter - it will still match.';
+      row[0] = notesByCol[col]
+        ? '# ' + col + ' — ' + notesByCol[col]
+        : '# ' + col + ' — one of the values above and nothing else. Capital letters, extra spaces, or a trailing "s" do not matter - it will still match.';
       rows.push(row);
     });
 
@@ -3712,6 +3722,9 @@ Object.assign(window.RevOpsStore, {
   getCompanyById: function(companyId) {
     var companies = this.getCollection('companyMaster') || [];
     var found = companyId && companies.find(function(c) { return c.id === companyId; });
+    if (!found && companies.length === 0 && companyId === 'company_aditya') {
+      return Object.assign({}, this._FALLBACK_ADITYA);
+    }
     return found
       || companies.find(function(c) { return c.id === 'company_measuredi'; })
       || Object.assign({}, this._FALLBACK_COMPANY);
@@ -3719,6 +3732,121 @@ Object.assign(window.RevOpsStore, {
 
   getDefaultCompanyId: function() {
     return 'company_measuredi';
+  },
+
+  // Small "MDI" / "ADI" tag shown next to a Lead/Quotation/Order/Invoice
+  // number on every list, so which company a record belongs to is
+  // visible at a glance. Blank companyId = Measure DI (the default).
+  companyBadgeHtml: function(companyId) {
+    var c = this.getCompanyById(companyId || this.getDefaultCompanyId());
+    var code = String((c && c.numberCode) || 'MDI').replace(/[^A-Za-z0-9]/g, '');
+    var name = String((c && c.name) || 'Measure DI').replace(/[<>"&]/g, '');
+    var isMdi = (c && c.id) === 'company_measuredi';
+    var cls = isMdi ? 'bg-sky-100 text-sky-800 border-sky-300' : 'bg-orange-100 text-orange-800 border-orange-300';
+    return '<span class="inline-block align-middle px-1.5 py-0.5 rounded border text-[9px] font-black tracking-wide ' + cls + '" title="' + name + '">' + code + '</span>';
+  },
+
+  // Active companies for dropdowns/templates. Falls back to the built-in
+  // pair (same values js/seed-data.js seeds) if companyMaster hasn't
+  // loaded yet, so a template or dropdown is never missing Aditya.
+  _FALLBACK_ADITYA: {
+    id: 'company_aditya',
+    name: 'Aditya Technologies',
+    legalName: 'RAVICHANDRAN RAMANATHAN',
+    tradeName: 'ADITYA TECHNOLOGIES',
+    proprietorName: 'Ravichandran Ramanathan',
+    constitution: 'Proprietorship',
+    gstin: '33ABEPR5421P1ZD',
+    address: '6, Suresh Nagar, Chennai, Tamil Nadu, 600087',
+    logoPath: '/img/logo-aditya.jpg',
+    numberCode: 'ADI',
+    signatoryName: 'M. Ravichandran',
+    signatoryTitle: 'Proprietor',
+    isActive: true
+  },
+  getActiveCompanies: function() {
+    var list = (this.getCollection('companyMaster') || []).filter(function(c) { return c.isActive !== false; });
+    if (list.length === 0) list = [Object.assign({}, this._FALLBACK_COMPANY), Object.assign({}, this._FALLBACK_ADITYA)];
+    return list;
+  },
+
+  // Turns whatever a person typed in a bulk-upload "company" cell into a
+  // real companyId. Forgiving on purpose: "Measure DI", "measuredi",
+  // "MDI", "Aditya", "aditya technologies", "ADI" or the raw id all work.
+  // Returns null when nothing matches (caller decides what to do).
+  resolveCompanyIdFromText: function(text) {
+    if (text === undefined || text === null) return null;
+    var raw = String(text).trim();
+    if (!raw) return null;
+    function simplify(v) { return String(v || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+    var t = simplify(raw);
+    var companies = this.getActiveCompanies();
+    for (var i = 0; i < companies.length; i++) {
+      var c = companies[i];
+      var keys = [c.id, c.name, c.tradeName, c.legalName, c.numberCode].map(simplify).filter(Boolean);
+      if (keys.indexOf(t) !== -1) return c.id;
+    }
+    // Loose match on the start of the company's short name, so "Aditya",
+    // "Adithya", "Aditya Tech" or "Measure" still land on the right one -
+    // used only when exactly one company matches.
+    if (t.length >= 4) {
+      var hits = companies.filter(function(c) {
+        var first = simplify(String(c.name || '').split(/\s+/)[0]);
+        return first.length >= 4 && first.substring(0, 4) === t.substring(0, 4);
+      });
+      if (hits.length === 1) return hits[0].id;
+    }
+    return null;
+  },
+
+  // Bulk upload (Data Center) for the sales chain: decides each row's
+  // companyId. Order of preference:
+  //   1. the row's own "company" cell (or legacy "companyId" column);
+  //   2. blank -> same company as the linked parent record already in
+  //      the app (Quotation -> its Lead; Order -> its Quotation, else
+  //      its Lead; Invoice -> its Order), so the chain stays consistent;
+  //   3. otherwise Measure DI, the default.
+  // Never blocks a row. Returns a short note when something needs the
+  // person's attention (unrecognised company text, or a company that
+  // differs from the linked parent's), for the upload summary.
+  SALES_CHAIN_COLLECTIONS: ['leads', 'quotations', 'orders', 'invoices'],
+  resolveBulkRecordCompany: function(colName, record) {
+    if (this.SALES_CHAIN_COLLECTIONS.indexOf(colName) === -1 || !record) return null;
+    var self = this;
+    var typed = record.company !== undefined && record.company !== '' ? record.company : (record.companyName || record.companyId || '');
+    delete record.company;
+    delete record.companyName;
+    var label = record.leadNumber || record.quoteNumber || record.orderId || record.invoiceNumber || record.customerName || 'a row';
+
+    function findIn(collection, value, fields) {
+      if (!value) return null;
+      var v = String(value).trim();
+      return (self.getCollection(collection) || []).find(function(r) {
+        return fields.some(function(f) { return r[f] && String(r[f]).trim() === v; });
+      }) || null;
+    }
+    var parent = null;
+    if (colName === 'quotations') {
+      parent = findIn('leads', record.leadId, ['id', 'leadNumber']);
+    } else if (colName === 'orders') {
+      parent = findIn('quotations', record.quotationId, ['id', 'quoteNumber']) || findIn('leads', record.leadId, ['id', 'leadNumber']);
+    } else if (colName === 'invoices') {
+      parent = findIn('orders', record.orderId, ['id', 'orderId']);
+    }
+    var parentCompanyId = parent ? (parent.companyId || this.getDefaultCompanyId()) : null;
+
+    var note = null;
+    var resolved = this.resolveCompanyIdFromText(typed);
+    if (typed && !resolved) {
+      resolved = parentCompanyId || this.getDefaultCompanyId();
+      note = label + ': company "' + typed + '" not recognised - saved as ' + this.getCompanyById(resolved).name + '.';
+    } else if (!resolved) {
+      resolved = parentCompanyId || this.getDefaultCompanyId();
+    } else if (parentCompanyId && parentCompanyId !== resolved) {
+      note = label + ': saved as ' + this.getCompanyById(resolved).name + ', but its linked record belongs to ' + this.getCompanyById(parentCompanyId).name + ' - please check.';
+    }
+    record.companyId = resolved;
+    return note;
   },
 
   // Shared Company filter (Dashboard + Performance pages). Persisted so a
@@ -4127,8 +4255,11 @@ Object.assign(window.RevOpsStore, {
     var templateKey = this.CSV_TEMPLATE_KEY_BY_COLLECTION[colName];
     var legendFields = templateKey ? (this.getPrescribedCsvTemplate(templateKey).legendFields || []) : [];
 
+    var companyNotes = [];
     var resolvedRecords = recordArray.map(function(rawRecord) {
       var record = self.coerceCsvNumericFields(colName, self.sanitizeRecord(rawRecord));
+      var companyNote = self.resolveBulkRecordCompany(colName, record);
+      if (companyNote) companyNotes.push(companyNote);
       if (legendFields.length > 0) self.normalizeRecordAgainstLegend(record, legendFields);
       if (!record.id) {
         record.id = colName.substring(0, 3) + '_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
@@ -4152,16 +4283,16 @@ Object.assign(window.RevOpsStore, {
         });
         batch.commit().then(function() {
           console.log("✅ Bulk batch import committed to Firestore for " + colName + " (" + count + " items)");
-          if (typeof callback === 'function') callback(count, null);
+          if (typeof callback === 'function') callback(count, null, companyNotes);
         }).catch(function(err) {
           console.warn("Bulk import Firestore batch warning:", err);
-          if (typeof callback === 'function') callback(count, err.message);
+          if (typeof callback === 'function') callback(count, err.message, companyNotes);
         });
       } catch(e) {
-        if (typeof callback === 'function') callback(count, null);
+        if (typeof callback === 'function') callback(count, null, companyNotes);
       }
     } else {
-      if (typeof callback === 'function') callback(count, null);
+      if (typeof callback === 'function') callback(count, null, companyNotes);
     }
   },
 

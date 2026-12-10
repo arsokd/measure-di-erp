@@ -544,7 +544,7 @@ var currentSplits = [];
           }
           document.getElementById('inp-ord-site').value = q.siteOrPlantName || '';
           document.getElementById('ord-lead-id').value = q.leadId || '';
-          document.getElementById('ord-company-id').value = q.companyId || window.RevOpsStore.getDefaultCompanyId();
+          setOrderCompanyDisplay(q.companyId || window.RevOpsStore.getDefaultCompanyId());
 
           // Populate linkage details
           var netVal = q.netSubtotal || q.netTaxableAmount || 0;
@@ -668,6 +668,21 @@ var currentSplits = [];
         }
       }
 
+      // Sets the order's company (hidden field the save reads) and shows it
+      // read-only under the quotation picker, so it's always visible which
+      // company this order is booked under. Pass null to clear.
+      function setOrderCompanyDisplay(companyId) {
+        var hidden = document.getElementById('ord-company-id');
+        if (hidden) hidden.value = companyId || '';
+        var box = document.getElementById('ord-company-display');
+        var nameEl = document.getElementById('ord-company-display-name');
+        if (!box || !nameEl) return;
+        if (!companyId) { box.classList.add('hidden'); nameEl.innerHTML = ''; return; }
+        var c = window.RevOpsStore.getCompanyById(companyId);
+        nameEl.innerHTML = escapeHtml((c && c.name) || 'Measure DI') + ' ' + window.RevOpsStore.companyBadgeHtml(companyId);
+        box.classList.remove('hidden');
+      }
+
       function openOrderModal(orderData, bookFromQuoteId) {
         currentSplits = [];
         activeSelectedQuote = null;
@@ -675,6 +690,7 @@ var currentSplits = [];
         var modal = document.getElementById('order-modal');
         var form = document.getElementById('order-form');
         form.reset();
+        setOrderCompanyDisplay(null);
         populateOrderVerticalDropdown();
         populateOrderIndustryDropdown();
         removePOImageAttachment();
@@ -696,7 +712,7 @@ var currentSplits = [];
           document.getElementById('inp-ord-industry').value = orderData.industry || '';
           document.getElementById('inp-ord-site').value = orderData.siteOrPlantName || '';
           document.getElementById('ord-lead-id').value = orderData.leadId || '';
-          document.getElementById('ord-company-id').value = orderData.companyId || window.RevOpsStore.getDefaultCompanyId();
+          setOrderCompanyDisplay(orderData.companyId || window.RevOpsStore.getDefaultCompanyId());
           document.getElementById('inp-ord-remarks').value = orderData.remarks || '';
 
           if (orderData.poFileData) {
@@ -882,7 +898,7 @@ var currentSplits = [];
           tr.className = "hover:bg-slate-800/40 transition-colors";
           tr.innerHTML = `
             <td class="py-3 px-4">
-              <div class="font-black text-indigo-400 font-mono">${escapeHtml(o.poNumber || o.id)}</div>
+              <div class="font-black text-indigo-400 font-mono">${escapeHtml(o.poNumber || o.id)} ${window.RevOpsStore.companyBadgeHtml(o.companyId)}</div>
               <div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(o.poDate || o.orderDate || getFormattedToday())}</div>
               ${o.quotationId ? `<div class="text-[9px] text-purple-400 font-semibold font-mono mt-0.5">Ref Quote: ${escapeHtml(o.quotationId)}</div>` : ''}
             </td>

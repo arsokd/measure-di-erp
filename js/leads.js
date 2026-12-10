@@ -306,7 +306,7 @@ var currentLeadContacts = [];
         // generic fillSelect() above (which keys options on it.name).
         var coSelect = document.getElementById('inp-lead-company');
         if (coSelect) {
-          var companies = (window.RevOpsStore.getCollection('companyMaster') || []).filter(function(it) { return it.isActive !== false; });
+          var companies = window.RevOpsStore.getActiveCompanies();
           var currentCo = coSelect.value;
           coSelect.innerHTML = companies.map(function(c) {
             return '<option value="' + escapeHtml(c.id) + '">' + escapeHtml(c.name) + '</option>';
@@ -1019,7 +1019,7 @@ var currentLeadContacts = [];
           tr.className = "hover:bg-slate-800/40 transition-colors";
           tr.innerHTML = `
             <td class="py-3 px-4">
-              <div class="font-black text-indigo-400">${escapeHtml(l.leadNumber || l.id)}</div>
+              <div class="font-black text-indigo-400">${escapeHtml(l.leadNumber || l.id)} ${window.RevOpsStore.companyBadgeHtml(l.companyId)}</div>
               <div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(l.createdDate || getFormattedToday())}</div>
               <span class="inline-block mt-1 px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(l.leadSource || 'Direct')}</span>
             </td>

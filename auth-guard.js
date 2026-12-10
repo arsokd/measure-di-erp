@@ -1654,10 +1654,21 @@ function processDataCenterCSVUpload() {
     }
 
     if (window.RevOpsStore && typeof window.RevOpsStore.bulkUploadItems === 'function') {
-      window.RevOpsStore.bulkUploadItems(colName, records, function(count, err) {
+      window.RevOpsStore.bulkUploadItems(colName, records, function(count, err, companyNotes) {
         if (statusMsg) {
-          statusMsg.className = "text-[11px] p-2 rounded-lg bg-emerald-950 text-emerald-300 border border-emerald-800";
-          statusMsg.textContent = "Successfully imported " + count + " records into " + colName + "! Real-time sync updated across devices.";
+          var notes = Array.isArray(companyNotes) ? companyNotes : [];
+          statusMsg.className = notes.length > 0
+            ? "text-[11px] p-2 rounded-lg bg-amber-950 text-amber-200 border border-amber-800 whitespace-pre-line"
+            : "text-[11px] p-2 rounded-lg bg-emerald-950 text-emerald-300 border border-emerald-800";
+          var msg = "Successfully imported " + count + " records into " + colName + "! Real-time sync updated across devices.";
+          if (notes.length > 0) {
+            // Company (Measure DI / Aditya) needs a second look on these
+            // rows - they were still imported, never silently dropped.
+            msg += "\n\nPlease check the company on " + notes.length + " row(s):\n- " + notes.slice(0, 10).join("\n- ");
+            if (notes.length > 10) msg += "\n...and " + (notes.length - 10) + " more (see browser console).";
+            console.warn('Bulk import company notes:', notes);
+          }
+          statusMsg.textContent = msg;
           statusMsg.classList.remove('hidden');
         }
       });

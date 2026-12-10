@@ -464,6 +464,7 @@ var currentTab = 'All';
             <td class="py-3 px-4">
               <div class="font-bold text-slate-900 font-mono flex items-center gap-1.5">
                 <span>${escapeHtml(inv.invoiceNumber)}</span>
+                ${window.RevOpsStore.companyBadgeHtml(inv.companyId)}
               </div>
               <span class="text-[10px] px-1.5 py-0.2 rounded font-bold uppercase ${inv.invoiceType === 'Proforma Invoice' ? 'bg-purple-100 text-purple-800' : 'bg-slate-100 text-slate-600'}">
                 ${escapeHtml(inv.invoiceType || 'Tax Invoice')}
@@ -564,7 +565,7 @@ var currentTab = 'All';
       function populateInvoiceCompanyDropdown() {
         var select = document.getElementById('inp-inv-company');
         if (!select) return;
-        var items = (window.RevOpsStore.getCollection('companyMaster') || []).filter(function(it) { return it.isActive !== false; });
+        var items = window.RevOpsStore.getActiveCompanies();
         var currentVal = select.value;
         select.innerHTML = items.map(function(it) {
           return '<option value="' + escapeHtml(it.id) + '">' + escapeHtml(it.name) + '</option>';
