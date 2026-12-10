@@ -15,6 +15,13 @@ Read this first, every session, before touching anything in this repo.
   does the update + commit + push and then confirms it's safe to clear.
   `/clear` itself runs instantly and you never see it coming, so this
   reminder has to happen *before* they type it.
+- **Keep the hook's output short** (well under 2KB). Hook output longer
+  than that is cut down to a 2KB preview, so don't make it paste whole
+  files — it points you at PROGRESS.md and you Read it yourself.
+- **In this chat-based routine, "update both md files" means**: dated,
+  plain-language status in PROGRESS.md; only durable lessons/rules in
+  CLAUDE.md; commit + push to `main` (docs-only — no Netlify deploy or
+  `demo` cherry-pick needed).
 
 ## What this is
 

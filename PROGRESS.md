@@ -13,6 +13,28 @@ hashes.
 
 ## Done
 
+### Start/end-of-chat routine for Claude sessions (2026-12-10)
+Owner asked that every chat start by reading the notes files and end by
+offering to update them. Added:
+- `.claude/hooks/session-start.sh` (registered in `.claude/settings.json`)
+  — runs automatically at every session start, resume and `/clear`.
+  Tells Claude to read PROGRESS.md in full and summarise where things
+  stand; quotes the "waiting on / next step" lines; warns if PROGRESS.md
+  or CLAUDE.md have edits that were never committed. **Confirmed working**
+  on a real session resume the same day.
+- `/wrapup` command (`.claude/commands/wrapup.md`) — updates both notes
+  files, commits, pushes, then says it's safe to `/clear`.
+- Standing rule at the top of CLAUDE.md: ask "update PROGRESS.md and
+  CLAUDE.md first?" whenever the owner signals the chat is ending.
+- Limit (told the owner): `/clear` and closing the window can't be
+  intercepted — the owner's habit is `/wrapup` first, then `/clear`.
+- First version pasted all of PROGRESS.md into the hook output; on the
+  real resume that got cut to a 2KB preview, so the hook now stays short
+  and instructs Claude to Read the file instead.
+- Only applies to this repo. For another project, copy the `.claude`
+  folder + the routine section of CLAUDE.md (or set it up from that
+  project's session).
+
 ### Production bug: SERVICE_ACCOUNT_KEY secret corrupted since Dec 7
 Discovered 2026-12-09 while doing the real send test for Gmail-native-
 sending. `SERVICE_ACCOUNT_KEY` (Firebase Functions secret,
@@ -226,7 +248,7 @@ real Gmail" feature.
   mailboxes inside the `measuredi.com` Workspace, and the test was run
   logged into the app as `ars.okd@gmail.com` (a personal Gmail account
   used for admin/dev access to the app), not a real employee mailbox.
-- **Exact next step to resume tomorrow**: in the app (still on
+- **(SUPERSEDED 2026-12-10 — see CORRECTION + Status below) original plan**: in the app (still on
   `https://measure-di-k30-erp.web.app`), use the **"Switch Session
   User"** dropdown (left sidebar, below the profile card) to switch to
   an employee who has a real `@measuredi.com` mailbox — e.g. **Murugan
