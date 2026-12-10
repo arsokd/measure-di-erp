@@ -3799,6 +3799,93 @@ Object.assign(window.RevOpsStore, {
     return null;
   },
 
+  // ============ COMPANY LOCK RULE (owner's decision 2026-12-10, "Option B") ==
+  // A record's company (Measure DI / Aditya) can be changed freely while it's
+  // a Lead or Quotation. The moment an Order is BOOKED against it (the
+  // customer's PO is addressed to one legal entity), it's locked on every
+  // screen - Lead, Quotation, Order, Invoice. Only Super Admin/Admin can
+  // still correct a genuine mistake, via Data Center > Change Company of
+  // Old Records (preview + Audit Trail; issued Tax Invoices never move).
+  // An Order that was Rejected doesn't count as booked.
+  _isLiveOrder: function(o) {
+    return !!o && ['Rejected', 'Cancelled'].indexOf(o.status || '') === -1;
+  },
+
+  // Returns null if the company can still be changed, otherwise
+  // { reason: '...' } describing why it's locked.
+  getSalesCompanyLock: function(col, record) {
+    if (!record || !record.id) return null; // brand-new record: never locked
+    var self = this;
+    var orders = (this.getCollection('orders') || []).filter(function(o) { return self._isLiveOrder(o); });
+    function orderLabel(o) { return o.poNumber || o.orderId || o.id; }
+    if (col === 'orders') {
+      return { reason: 'Order already booked - company is fixed.' };
+    }
+    if (col === 'invoices') {
+      return { reason: 'Invoice already raised - company is fixed.' };
+    }
+    if (col === 'quotations') {
+      var qKeys = [record.id, record.quoteNumber].filter(Boolean);
+      var o = orders.find(function(x) { return (x.quotationId && qKeys.indexOf(x.quotationId) !== -1) || (record.convertedOrderId && x.id === record.convertedOrderId); });
+      return o ? { reason: 'Order ' + orderLabel(o) + ' is booked against this quotation - company is fixed.' } : null;
+    }
+    if (col === 'leads') {
+      var lKeys = [record.id, record.leadNumber].filter(Boolean);
+      var quoteKeys = [];
+      (this.getCollection('quotations') || []).forEach(function(q) {
+        if (q.leadId && lKeys.indexOf(q.leadId) !== -1) { quoteKeys.push(q.id); if (q.quoteNumber) quoteKeys.push(q.quoteNumber); }
+      });
+      var lo = orders.find(function(x) {
+        return (x.leadId && lKeys.indexOf(x.leadId) !== -1) || (x.quotationId && quoteKeys.indexOf(x.quotationId) !== -1);
+      });
+      return lo ? { reason: 'Order ' + orderLabel(lo) + ' is booked for this lead - company is fixed.' } : null;
+    }
+    return null;
+  },
+
+  // Quotations of a Lead that the client has already received (so a
+  // company change needs a revised quotation sent to them).
+  getSentQuotationsOfLead: function(lead) {
+    if (!lead) return [];
+    var lKeys = [lead.id, lead.leadNumber].filter(Boolean);
+    return (this.getCollection('quotations') || []).filter(function(q) {
+      return q.leadId && lKeys.indexOf(q.leadId) !== -1 && (q.status === 'Sent to Customer' || !!q.sentAt || !!q.sentToClientAt);
+    });
+  },
+
+  // After a Lead's company is changed (only possible while unlocked),
+  // carry it down to that Lead's Quotations so the chain stays together.
+  // Reuses the Change Company plan logic; returns the number moved.
+  cascadeLeadCompanyChange: function(leadId, newCompanyId) {
+    var plan = this.buildCompanyReassignPlan([{ type: 'lead', id: leadId }], newCompanyId);
+    plan.changes = plan.changes.filter(function(c) { return c.col !== 'leads'; });
+    plan.changes.forEach(function(c) { c.kind = c.kind + ' (follows its Lead)'; });
+    if (plan.changes.length === 0) return Promise.resolve(0);
+    return this.applyCompanyReassignPlan(plan);
+  },
+
+  // Shared UI helper: disable/enable a company <select> and show the
+  // reason underneath (creates a small note element if needed).
+  applyCompanySelectLock: function(selectId, lock) {
+    var sel = document.getElementById(selectId);
+    if (!sel) return;
+    sel.disabled = !!lock;
+    sel.classList.toggle('opacity-60', !!lock);
+    sel.classList.toggle('cursor-not-allowed', !!lock);
+    if (sel.tomselect) { try { lock ? sel.tomselect.disable() : sel.tomselect.enable(); } catch (e) {} }
+    var noteId = selectId + '-lock-note';
+    var note = document.getElementById(noteId);
+    if (!note) {
+      note = document.createElement('p');
+      note.id = noteId;
+      note.className = 'mt-1 text-[10px] font-semibold text-amber-400';
+      var anchorEl = (sel.tomselect && sel.tomselect.wrapper) ? sel.tomselect.wrapper : sel;
+      anchorEl.parentNode.insertBefore(note, anchorEl.nextSibling);
+    }
+    note.textContent = lock ? ('🔒 Locked - ' + lock.reason + ' (Admin can correct via Data Center > Change Company.)') : '';
+    note.classList.toggle('hidden', !lock);
+  },
+
   // ============ CHANGE COMPANY OF OLD RECORDS (Data Center tool) ============
   // Admin picks starting records (a Lead, or a Quotation/Invoice with no
   // Lead) and a target company; everything made from them moves with them:

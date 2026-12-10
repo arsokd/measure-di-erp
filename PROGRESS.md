@@ -13,6 +13,27 @@ hashes.
 
 ## Done
 
+### Company lock rule — "Option B" (2026-12-10) — owner's decision
+Company is changeable while a record is a Lead/Quotation; **locked once
+an Order is booked** (the client's PO names one legal entity) on Lead,
+Quotation, Order and Invoice. Admin can still correct via Data Center >
+Change Company (preview + audit; issued Tax Invoices never move).
+- Changing the company on an unlocked Lead now **carries down to its
+  Quotations** automatically (`cascadeLeadCompanyChange`), with a
+  confirm warning if any quotation was already sent to the client.
+- A lead-linked Quotation's company always follows its Lead (dropdown
+  greyed with a note); save also enforces it.
+- Invoices: brand-new standalone = dropdown; from a Quotation/Order =
+  locked to it; any saved invoice = locked. Save enforces it
+  (`resolveInvoiceCompanyForSave`).
+- Rejected/Cancelled orders don't count as booked.
+- Code: `getSalesCompanyLock`, `applyCompanySelectLock`,
+  `getSentQuotationsOfLead`, `cascadeLeadCompanyChange` in `js/store.js`;
+  wired into leads.js / quotations.js / orders.js / invoices.js.
+- Verified in headless browser: locks + reasons on all 4 forms, open
+  lead change cascades to its quotation with the warning + audit entry.
+  User Guide (EN/TA/HI) updated. On main + demo.
+
 ### Order form: visible Company dropdown (2026-12-10)
 Owner screenshot: new-order screen had no visible Company option (it was
 only shown after picking a quotation). Now **Company** is the first field

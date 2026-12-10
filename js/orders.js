@@ -730,6 +730,7 @@ var currentSplits = [];
         form.reset();
         populateOrderCompanyDropdown();
         setOrderCompanyDisplay(null);
+        window.RevOpsStore.applyCompanySelectLock('inp-ord-company', null);
         populateOrderVerticalDropdown();
         populateOrderIndustryDropdown();
         removePOImageAttachment();
@@ -745,6 +746,8 @@ var currentSplits = [];
           // the linked quotation by populateCustomerQuotes -> handleQuoteSelectForOrder.
           setOrderCompanyDisplay(orderData.companyId || window.RevOpsStore.getDefaultCompanyId());
           populateCustomerQuotes(orderData.customerName, orderData.quotationId, orderData.id);
+          // Booked Order: company is fixed (owner's rule).
+          window.RevOpsStore.applyCompanySelectLock('inp-ord-company', window.RevOpsStore.getSalesCompanyLock('orders', orderData));
 
           document.getElementById('inp-ord-ponum').value = orderData.poNumber || '';
           document.getElementById('inp-ord-podate').value = orderData.poDate || '';
