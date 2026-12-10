@@ -167,11 +167,23 @@
             <div class="flex items-center justify-between">
               <div class="text-xs font-black uppercase text-purple-400 tracking-wider flex items-center gap-2">
                 <i class="fa-solid fa-user-check"></i>
-                <span>Step 1: Choose Customer & Pending Quotation</span>
+                <span>Step 1: Choose Company, Customer & Pending Quotation</span>
               </div>
               <span class="text-[10px] text-slate-400 bg-purple-950/60 px-2 py-0.5 rounded border border-purple-800/60 font-semibold">
                 Customer-Specific Quote Filter Active
               </span>
+            </div>
+
+            <!-- Company (Measure DI / Aditya) - defaults to Measure DI. Only
+                 the chosen company's quotations are listed below; picking a
+                 quotation always sets this to that quotation's company. -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">Company *</label>
+                <select id="inp-ord-company" onchange="onOrderCompanyChanged()" required class="w-full px-3 py-2 bg-slate-950 border border-slate-750 rounded-xl text-xs font-semibold text-white focus:outline-none focus:border-indigo-500 cursor-pointer"></select>
+                <p class="mt-1 text-[10px] text-slate-400">Only this company's approved quotations are listed. It always matches the quotation you pick.</p>
+              </div>
+              <div class="hidden sm:block"></div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -192,10 +204,6 @@
                 <select id="inp-ord-quote" onchange="handleQuoteSelectForOrder()" required class="w-full px-3 py-2 bg-slate-950 border border-slate-750 rounded-xl text-xs font-semibold text-white focus:outline-none focus:border-indigo-500 cursor-pointer">
                   <!-- Populated dynamically based on chosen customer -->
                 </select>
-                <!-- Company (Measure DI / Aditya) - always carried over from
-                     the chosen Quotation (which got it from its Lead), so
-                     shown read-only here rather than re-chosen. -->
-                <p id="ord-company-display" class="hidden mt-1.5 text-[11px] text-slate-300">Company: <span id="ord-company-display-name" class="font-bold"></span> <span class="text-slate-500">(from the quotation)</span></p>
               </div>
             </div>
 
