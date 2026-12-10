@@ -869,7 +869,7 @@ var currentLeadContacts = [];
       }
 
       function renderFunnelBar() {
-        var leads = window.RevOpsStore.getCollection('leads') || [];
+        var leads = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getCollection('leads') || [], window.RevOpsStore.readCompanyFilter('lead-company-filter'));
         var funnelContainer = document.getElementById('funnel-stages-bar');
         if (!funnelContainer) return;
 
@@ -915,7 +915,7 @@ var currentLeadContacts = [];
         var filterElem = document.getElementById('lead-emp-filter');
         if (filterElem && filterElem.value) selectedFilterEmp = filterElem.value;
 
-        var leads = window.RevOpsStore.getCollection('leads') || [];
+        var leads = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getCollection('leads') || [], window.RevOpsStore.readCompanyFilter('lead-company-filter'));
 
         var filtered = leads.filter(function(l) {
           if (selectedFy !== 'All') {

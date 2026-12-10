@@ -4089,14 +4089,47 @@ Object.assign(window.RevOpsStore, {
   populateCompanySelect: function(selectId) {
     var sel = document.getElementById(selectId);
     if (!sel) return;
-    var companies = (this.getCollection('companyMaster') || []).filter(function(c) { return c.isActive !== false; });
+    var companies = typeof this.getActiveCompanies === 'function'
+      ? this.getActiveCompanies()
+      : (this.getCollection('companyMaster') || []).filter(function(c) { return c.isActive !== false; });
     sel.innerHTML = '<option value="All">All Companies</option>' + companies.map(function(c) {
       return '<option value="' + c.id + '">' + c.name + '</option>';
     }).join('');
     var saved = this.getSelectedCompany();
-    if (saved && (saved === 'All' || companies.some(function(c) { return c.id === saved; }))) {
-      sel.value = saved;
+    var target = (saved && (saved === 'All' || companies.some(function(c) { return c.id === saved; }))) ? saved : 'All';
+    // If the searchable-dropdown enhancer already wrapped this select,
+    // refresh its option list so the new options actually show.
+    if (sel.tomselect && typeof sel.tomselect.sync === 'function') {
+      try {
+        var ts = sel.tomselect;
+        ts.clearOptions();
+        // Re-add in the <select>'s own order ("All Companies" first).
+        Array.prototype.forEach.call(sel.options, function(o) {
+          if (o.value) ts.addOption({ value: o.value, text: o.text });
+        });
+        ts.refreshOptions(false);
+        ts.setValue(target, true);
+      } catch (e) { /* plain select fallback below */ }
     }
+    sel.value = target;
+  },
+
+  // For the Leads/Quotations/Orders/Invoices list pages: fills the page's
+  // Company filter dropdown the first time it's needed (so no separate
+  // init call is required) and returns what it currently shows. Reads the
+  // dropdown rather than the saved choice, so a page can temporarily show
+  // "All" (e.g. an approval link jumping to one record) without changing
+  // the user's saved preference.
+  readCompanyFilter: function(selectId) {
+    var sel = document.getElementById(selectId);
+    if (!sel) return 'All';
+    // A marker, not options.length: the searchable-dropdown enhancer can
+    // already have put a placeholder option in an "empty" select.
+    if (sel.getAttribute('data-company-filled') !== '1') {
+      this.populateCompanySelect(selectId);
+      sel.setAttribute('data-company-filled', '1');
+    }
+    return sel.value || 'All';
   },
 
   // For records that carry their OWN companyId directly (Leads,

@@ -65,6 +65,96 @@ async function newPage(browser) {
 // Call this once per page load (after the usual post-goto settle wait,
 // by which point the popup has already rendered if it's going to) in any
 // test where that's a risk.
+// ---------------------------------------------------------------------
+// Company filter on the four sales list pages (Leads, Quotations, Orders,
+// Invoices): each has a "<page>-company-filter" dropdown; picking a company
+// hides the other company's records, a record with no companyId (saved
+// before multi-company) counts as Measure DI, the choice is saved and
+// restored on the next page, and an approval deep link (?approveId=)
+// shows All companies without overwriting the saved choice.
+// ---------------------------------------------------------------------
+async function testSalesListCompanyFilter(browser) {
+  const failures = [];
+  const { page } = await newPage(browser);
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(500);
+  await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    var d = '15/06/2026';
+    localStorage.removeItem('selectedCompanyFilter');
+    S.saveCollection('leads', [
+      { id: 'cf_l1', leadNumber: 'LD-CF-MDI', customerName: 'CF MDI LeadCo', status: 'Contacted', stage: 'Contacted', employeeId: 'E-001', createdDate: d, companyId: 'company_measuredi' },
+      { id: 'cf_l2', leadNumber: 'LD-CF-ADI', customerName: 'CF ADI LeadCo', status: 'Contacted', stage: 'Contacted', employeeId: 'E-001', createdDate: d, companyId: 'company_aditya' },
+      { id: 'cf_l3', leadNumber: 'LD-CF-OLD', customerName: 'CF Old NoCompany LeadCo', status: 'Contacted', stage: 'Contacted', employeeId: 'E-001', createdDate: d }
+    ]);
+    S.saveCollection('quotations', [
+      { id: 'cf_q1', quoteNumber: 'QT-CF-MDI', customerName: 'CF MDI QuoteCo', status: 'Draft', revision: 1, items: [], createdDate: d, employeeId: 'E-001', companyId: 'company_measuredi' },
+      { id: 'cf_q2', quoteNumber: 'QT-CF-ADI', customerName: 'CF ADI QuoteCo', status: 'Draft', revision: 1, items: [], createdDate: d, employeeId: 'E-001', companyId: 'company_aditya' }
+    ]);
+    S.saveCollection('orders', [
+      { id: 'cf_o1', orderId: 'PO-CF-MDI', customerName: 'CF MDI OrderCo', status: 'Booked', orderDate: d, createdDate: d, employeeId: 'E-001', companyId: 'company_measuredi', orderValue: 1000 },
+      { id: 'cf_o2', orderId: 'PO-CF-ADI', customerName: 'CF ADI OrderCo', status: 'Booked', orderDate: d, createdDate: d, employeeId: 'E-001', companyId: 'company_aditya', orderValue: 2000 }
+    ]);
+    S.saveCollection('invoices', [
+      { id: 'cf_i1', invoiceNumber: 'INV-CF-MDI', customerName: 'CF MDI InvCo', status: 'Draft', invoiceDate: d, createdDate: d, employeeId: 'E-001', companyId: 'company_measuredi', type: 'Tax Invoice' },
+      { id: 'cf_i2', invoiceNumber: 'INV-CF-ADI', customerName: 'CF ADI InvCo', status: 'Draft', invoiceDate: d, createdDate: d, employeeId: 'E-001', companyId: 'company_aditya', type: 'Tax Invoice' }
+    ]);
+  });
+
+  const pages = [['leads', 'lead', 'LeadCo'], ['quotations', 'quote', 'QuoteCo'], ['orders', 'order', 'OrderCo'], ['invoices', 'invoice', 'InvCo']];
+  for (const [pg, prefix, word] of pages) {
+    await page.goto(BASE_URL + '/' + pg + '.html', { waitUntil: 'load', timeout: 30000 });
+    await page.waitForTimeout(800);
+    await closeAssignedTicketsPopupIfAny(page);
+    const seen = await page.evaluate(function (args) {
+      var fy = document.getElementById(args.prefix + '-fy-filter');
+      if (fy) fy.value = 'All';
+      var out = {};
+      ['All', 'company_measuredi', 'company_aditya'].forEach(function (v) {
+        var sel = document.getElementById(args.prefix + '-company-filter');
+        sel.value = v;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        var text = document.body.innerText;
+        out[v] = { mdi: text.indexOf('CF MDI ' + args.word) !== -1, adi: text.indexOf('CF ADI ' + args.word) !== -1, old: text.indexOf('CF Old NoCompany ' + args.word) !== -1 };
+      });
+      return out;
+    }, { prefix: prefix, word: word });
+    assertTrue(seen.All.mdi && seen.All.adi, pg + ': All Companies shows both companies\' records', failures);
+    assertTrue(seen.company_measuredi.mdi && !seen.company_measuredi.adi, pg + ': Measure DI filter hides Aditya records', failures);
+    assertTrue(seen.company_aditya.adi && !seen.company_aditya.mdi, pg + ': Aditya filter hides Measure DI records', failures);
+    if (pg === 'leads') {
+      assertTrue(seen.company_measuredi.old && !seen.company_aditya.old, 'leads: a record with no company counts as Measure DI', failures);
+    }
+  }
+
+  // Last choice (Aditya) is remembered on the next page load.
+  await page.goto(BASE_URL + '/orders.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const restored = await page.evaluate(function () { return window.RevOpsStore.readCompanyFilter('order-company-filter'); });
+  assertEqual(restored, 'company_aditya', 'Company filter choice is remembered across pages', failures);
+
+  // An approval deep link shows every company, without overwriting the saved choice.
+  await page.goto(BASE_URL + '/quotations.html?approveId=cf_q1', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(1200);
+  const deepLink = await page.evaluate(function () {
+    return {
+      shown: document.getElementById('quote-company-filter').value,
+      saved: localStorage.getItem('selectedCompanyFilter'),
+      mdiVisible: document.body.innerText.indexOf('CF MDI QuoteCo') !== -1
+    };
+  });
+  assertEqual(deepLink.shown, 'All', 'Approval link: company filter shows All Companies', failures);
+  assertTrue(deepLink.mdiVisible, 'Approval link: the linked Measure DI quote is visible even though Aditya was the saved filter', failures);
+  assertEqual(deepLink.saved, 'company_aditya', 'Approval link does not overwrite the saved company choice', failures);
+
+  await page.evaluate(function () {
+    localStorage.removeItem('selectedCompanyFilter');
+    ['leads', 'quotations', 'orders', 'invoices'].forEach(function (c) { window.RevOpsStore.saveCollection(c, []); });
+  });
+  await page.close();
+  return failures;
+}
+
 // With the Firebase SDK connected (as in CI) the app deliberately never
 // writes its sample employee roster locally, so the employees list starts
 // empty - but several forms (e.g. Quotation "Owner") require picking one.
@@ -7732,7 +7822,8 @@ const TESTS = [
   ['Executive Dashboard redesign: graphical ranked Team Leaderboard (no <table>) + Commitments/Productivity/Opportunity snapshot widgets', testDashboardGraphicalLeaderboardAndPmsSnapshot],
   ['Quotation/Order bulk-upload templates now include the Industry column (A-6 follow-up)', testQuotationOrderBulkUploadIncludesIndustry],
   ['Lead Registry visibility: canViewAllLeads flag (not role) gates seeing everyone\'s leads, Owner filter, and the Funnel Stage Bar; registry sorts newest-created first', testLeadRegistryVisibilityAndSortOrder],
-  ['Follow-ups Due "Sale Closed" follows the real SOP: routes to whichever of Quotation/Order/Invoice is actually still missing, never assumes the deal is done', testSaleClosedDealChainGating]
+  ['Follow-ups Due "Sale Closed" follows the real SOP: routes to whichever of Quotation/Order/Invoice is actually still missing, never assumes the deal is done', testSaleClosedDealChainGating],
+  ['Company filter on Leads/Quotations/Orders/Invoices lists: narrows to one company, old no-company records count as Measure DI, choice is remembered, approval links show all', testSalesListCompanyFilter]
 ];
 
 (async () => {

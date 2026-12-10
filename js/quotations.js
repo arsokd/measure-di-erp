@@ -353,6 +353,7 @@ var currentEditingQuoteId = null;
         if (approveId) {
           var fyEl = document.getElementById('quote-fy-filter');
           if (fyEl) fyEl.value = 'All';
+          if (window.RevOpsStore.readCompanyFilter('quote-company-filter') !== 'All') document.getElementById('quote-company-filter').value = 'All';
           var searchEl = document.getElementById('quote-search-input');
           if (searchEl) searchEl.value = '';
           renderQuotations();
@@ -443,7 +444,11 @@ var currentEditingQuoteId = null;
       }
 
       function renderQuotations() {
-        var quotes = getQuotationsList();
+        // Company filter narrows the list/totals; the pending-approvals
+        // banner below still gets every company's quotes so an approver
+        // never misses one just because a filter is set.
+        var allQuotes = getQuotationsList();
+        var quotes = window.RevOpsStore.filterRecordsByCompany(allQuotes, window.RevOpsStore.readCompanyFilter('quote-company-filter'));
         var userRole = localStorage.getItem('userRole');
         var myEmpId = localStorage.getItem('employeeId');
 
@@ -518,7 +523,7 @@ var currentEditingQuoteId = null;
         updateStatCardHighlight();
 
         // Render Urgent Pending Approvals Banner for Manager / Super Admin
-        renderPendingApprovalsBanner(quotes, userRole);
+        renderPendingApprovalsBanner(allQuotes, userRole);
 
         // Render Table Rows
         var tbody = document.getElementById('quotations-tbody');

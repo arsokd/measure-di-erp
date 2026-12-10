@@ -124,6 +124,9 @@
               <option value="2025-26">FY 2025-26</option>
               <option value="All">All FYs</option>
             </select>
+            <select id="quote-company-filter" onchange="window.RevOpsStore.setSelectedCompany(this.value); renderQuotations();" title="Show records of one company only" class="bg-slate-50 text-slate-800 text-xs border border-slate-300 rounded-xl px-3 py-2 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <!-- Filled by RevOpsStore.readCompanyFilter: All Companies + Measure DI + Aditya -->
+            </select>
             
             <select id="quote-status-filter" onchange="renderQuotations()" class="bg-slate-50 text-slate-800 text-xs border border-slate-300 rounded-xl px-3 py-2 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
               <option value="All">All Statuses</option>

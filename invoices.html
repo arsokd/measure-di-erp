@@ -150,6 +150,9 @@
                 <option value="2024-25">FY 2024-25</option>
                 <option value="All">All FYs</option>
               </select>
+              <select id="invoice-company-filter" onchange="window.RevOpsStore.setSelectedCompany(this.value); renderInvoicesTable();" title="Show records of one company only" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <!-- Filled by RevOpsStore.readCompanyFilter: All Companies + Measure DI + Aditya -->
+              </select>
 
               <select id="invoice-type-filter" onchange="renderInvoicesTable()" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
                 <option value="All">All Types</option>
