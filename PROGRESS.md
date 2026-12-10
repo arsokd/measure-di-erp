@@ -500,6 +500,16 @@ Firebase address.
 
 ## ⚠️ Deploy status — read this before assuming anything is live
 
+- **2026-12-10 — COMPANY FILTER ON THE 4 SALES LISTS (DONE, LIVE).**
+  Leads, Quotations, Orders, Invoices now each have an "All Companies /
+  Measure DI / Aditya" dropdown beside the year filter (shared remembered
+  choice, same as Dashboard/Commitments). Filters the table, stat cards
+  and the Leads funnel; no-company records = Measure DI. Not filtered on
+  purpose: Quotations pending-approvals banner, Follow-ups Due popup,
+  and approval deep links (show All without changing the saved choice).
+  User Guide EN/TA/HI updated; regression test added; CI green; owner
+  approved after demo, live on Firebase (commit `134a1e0`).
+
 - **2026-12-10 — CI IS GREEN (DONE).** All 20 regression failures fixed
   (CI had not passed on main since at least early Oct). Root causes:
   the suite loaded the real Firebase SDK and hit the LIVE Firestore

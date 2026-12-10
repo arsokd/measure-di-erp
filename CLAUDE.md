@@ -67,8 +67,9 @@ starting non-trivial work:
 > **Consequence: pushing to `main` = live for the team immediately.** New
 > routine (owner-agreed): put changes on `demo` first, owner checks the
 > Netlify demo site, push to `main` only after their OK. The separate
-> CI workflow (`ci.yml`) fails on ~20 pre-existing regression tests
-> (since ≤2026-12-07) and does NOT gate the deploy.
+> CI workflow (`ci.yml`) is GREEN since 2026-12-10 (keep it that way:
+> run the suite on the claude/ branch before asking for the OK); it does
+> NOT gate the deploy.
 > The notes below about Netlify being production are historical.
 
 - **Netlify (today's real production)**: `main` branch →
@@ -209,6 +210,13 @@ Shared filtering lives in `js/store.js`:
   dropped for being mixed.
 - `populateCompanySelect(selectId)` — fills the standard "All Companies /
   Measure DI / Aditya" dropdown markup every filtered page uses.
+- `readCompanyFilter(selectId)` — used by the Leads/Quotations/Orders/
+  Invoices lists (`<lead|quote|order|invoice>-company-filter`, since
+  2026-12-10): fills the dropdown on first use (marker attribute, since
+  tom-select puts a placeholder option in) and returns the dropdown's
+  value. Approval deep links (`?approveId=`) set the dropdown to All
+  without saving; the Quotations pending-approvals banner and the
+  Follow-ups Due popup are deliberately NOT company-filtered.
 
 See `PROGRESS.md` for exactly which pages have this filter and which
 don't (a few are deliberately excluded — single-employee views, and one
