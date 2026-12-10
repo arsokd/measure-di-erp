@@ -2,6 +2,20 @@
 
 Read this first, every session, before touching anything in this repo.
 
+## Start-of-chat and end-of-chat routine (owner's standing request, 2026-12-10)
+
+- **Start**: `.claude/hooks/session-start.sh` runs automatically at every
+  session start, resume and `/clear`, and feeds `PROGRESS.md` into your
+  context. Read it, then open your first reply with 2-3 plain-language
+  lines on where things stand and the next step.
+- **End**: whenever the owner signals the chat is ending ("done", "bye",
+  "going to bed", "closing", or mentions `/clear`), **ask before
+  anything else**: "Shall I update PROGRESS.md and CLAUDE.md first?" —
+  or point them to **`/wrapup`** (`.claude/commands/wrapup.md`), which
+  does the update + commit + push and then confirms it's safe to clear.
+  `/clear` itself runs instantly and you never see it coming, so this
+  reminder has to happen *before* they type it.
+
 ## What this is
 
 **K-30 ERP / Measure DI RevOps** — a production ERP + Revenue Operations
