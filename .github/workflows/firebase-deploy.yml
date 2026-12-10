@@ -1,0 +1,46 @@
+name: Deploy to Firebase (live app)
+
+# Every push to main publishes the website to https://measure-di-k30-erp.web.app
+# (Hosting only - Cloud Functions are not touched). Docs-only pushes are skipped.
+# Can also be started by hand: GitHub > Actions > this workflow > "Run workflow".
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '.claude/**'
+  workflow_dispatch:
+
+concurrency:
+  group: firebase-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write   # lets GitHub prove its identity to Google (no stored key)
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/805261041805/locations/global/workloadIdentityPools/github/providers/github-repo
+          service_account: github-deployer@measure-di-erp-e79e9.iam.gserviceaccount.com
+
+      - name: Deploy hosting
+        run: npx --yes firebase-tools@latest deploy --only hosting --project measure-di-erp-e79e9 --non-interactive
+
+      - name: Check the live site answers
+        run: curl -fsS -o /dev/null -w "live site HTTP %{http_code}\n" https://measure-di-k30-erp.web.app/
