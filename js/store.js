@@ -3685,10 +3685,36 @@ Object.assign(window.RevOpsStore, {
   // Lead/Service Lead creation. Falls back to Measure DI (the pre-existing
   // default) whenever companyId is missing, so records created before this
   // feature existed keep behaving exactly as they always did.
+  //
+  // Never returns null: if companyMaster itself is momentarily empty (the
+  // storage janitor cleared its local copy, or a quota-full browser
+  // couldn't write the seed, and Firestore hasn't re-delivered it yet),
+  // falls back to a built-in copy of the Measure DI record - the same
+  // values js/seed-data.js seeds. Several print/send flows (Quotation
+  // "Send Client", invoice print, service ticket email) read
+  // company.tradeName etc. without a null check and used to crash with
+  // "Cannot read properties of null (reading 'tradeName')" in that window.
+  _FALLBACK_COMPANY: {
+    id: 'company_measuredi',
+    name: 'Measure DI',
+    legalName: 'MEASUREDI TECHNOLOGIES PRIVATE LIMITED',
+    tradeName: 'MEASUREDI TECHNOLOGIES PRIVATE LIMITED',
+    constitution: 'Private Limited Company',
+    gstin: '33AAOCM5612M1Z6',
+    cin: 'U72900TN2020PTC135890',
+    address: '38/1, 12th Avenue, Ashok Nagar, Chennai, Tamil Nadu, 600083',
+    logoPath: '/img/logo-measuredi.jpg',
+    numberCode: 'MDI',
+    signatoryName: 'M. Ravichandran',
+    signatoryTitle: 'Managing Director & CEO',
+    isActive: true
+  },
   getCompanyById: function(companyId) {
     var companies = this.getCollection('companyMaster') || [];
     var found = companyId && companies.find(function(c) { return c.id === companyId; });
-    return found || companies.find(function(c) { return c.id === 'company_measuredi'; }) || null;
+    return found
+      || companies.find(function(c) { return c.id === 'company_measuredi'; })
+      || Object.assign({}, this._FALLBACK_COMPANY);
   },
 
   getDefaultCompanyId: function() {
