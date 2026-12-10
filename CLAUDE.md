@@ -47,7 +47,7 @@ starting non-trivial work:
    plan and current step-by-step status (see "Hosting" below for where that
    stands right now).
 
-## Hosting — currently split across two providers mid-migration
+## Hosting — Firebase is live production, Netlify only for the demo copy
 
 > **UPDATE 2026-12-10 (owner): the team uses the FIREBASE address
 > (`https://measure-di-k30-erp.web.app`) as the real app — Netlify
@@ -72,12 +72,10 @@ starting non-trivial work:
 > NOT gate the deploy.
 > The notes below about Netlify being production are historical.
 
-- **Netlify (today's real production)**: `main` branch →
-  `https://measuredi-k30-erp.netlify.app`. **Auto-publish is locked** on
-  this site by the owner's choice — pushing to `main` does NOT deploy by
-  itself; production only updates when the owner manually clicks "Trigger
-  deploy" in the Netlify dashboard (or asks you to walk them through it).
-  Always remind them this step is still needed after a push.
+- **Netlify old production (RETIRED from use, 2026-12-10)**: `main` →
+  `https://measuredi-k30-erp.netlify.app`, auto-publish locked, frozen
+  at an old commit. The team no longer uses it - don't remind the owner
+  to "Trigger deploy" any more; teardown only on their explicit yes.
 - **Netlify (safe testing copy)**: `demo` branch →
   `https://measuredi-k30-erp-demo.netlify.app`, **auto-deploys** within
   ~1-2 minutes of a push — this is the staging environment HANDOFF.md says
@@ -85,12 +83,29 @@ starting non-trivial work:
   project (`measure-di-erp-demo` — see `js/firebase-init.js` on the `demo`
   branch, deliberately different from `main`'s) so demo data/testing can
   never touch real production data.
-- **Firebase (migration target, in progress)**: same real Firestore
-  project as `main` already uses (`measure-di-erp-e79e9`) — Hosting +
-  Cloud Functions have been deployed and verified working at
-  `https://measure-di-k30-erp.web.app`, but this is **not yet the address
-  anyone actually uses day to day**. See `PROGRESS.md` for exactly which
-  secrets/features are fully wired up vs. still on placeholders.
+- **Firebase (LIVE production)**: `https://measure-di-k30-erp.web.app`,
+  real Firestore project `measure-di-erp-e79e9`. Hosting auto-deploys
+  from `main` (see the update above); Functions are manual. See
+  `PROGRESS.md` for which secrets/features are fully verified (Gmail send
+  and admin password reset still need a real-user test).
+
+## Tests and the privacy plugin (learned 2026-12-10)
+
+- `scripts/regression-test.js` stubs the Firebase SDK (`/firebasejs/`)
+  for every test page, so tests run in the app's offline/local mode and
+  never touch live Firestore (they used to - refused by rules, but 15s
+  stalls made them flaky). `REAL_FIREBASE=1` opts out. `ONLY="a|b"`
+  runs only tests whose name contains a or b (also a CI "Run workflow"
+  input). Add a test for every new feature - CI must stay green.
+- `getCollection()` returns the live cached objects (`_memCache`): in a
+  test, copy values (`Object.assign({}, rec)`) before mutating further,
+  and clear `_memCache[col]` too if you remove a localStorage key.
+- The `cc-plugin-privacy` plugin refuses ANY Bash command that names
+  `regression-test.js`, `PROGRESS.md` or other files holding real
+  email addresses (or scripts that write them). Use Read/Edit/Grep on
+  those files, reproduce bugs with your own scratchpad Playwright
+  scripts (generic test emails only), and run the real suite on GitHub
+  by pushing to the `claude/` branch (CI runs on every branch).
 
 **Standard workflow for a change (since 2026-12-10)**: commit locally,
 cherry-pick to `demo` and push it there first, verify live on the demo
@@ -224,8 +239,10 @@ page whose underlying targets aren't split per-company yet).
 
 ## Git / deploy discipline
 
-- Commits go straight to `main` — no PR/review workflow, the owner's
-  explicit preference. Be deliberate about what you push.
+- No PR/review workflow (the owner's explicit preference) — but since
+  `main` now auto-publishes the live app, CODE goes demo first and to
+  `main` only after the owner's OK. Docs-only commits (`*.md`) can go
+  straight to `main` (they don't trigger a deploy).
 - Always end commit messages and PR bodies with the attribution lines
   your system prompt specifies for this session — don't invent your own.
 - Never force-push, never `git reset --hard` on a branch with anyone

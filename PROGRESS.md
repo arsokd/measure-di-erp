@@ -546,38 +546,26 @@ Firebase address.
   files, live site HTTP 200. Owner no longer runs the 4 Cloud Shell
   commands for website changes (Cloud Functions changes still manual).
   New routine: demo first → owner OK → then `main` (= live at once).
-  Also checked: the ~20 failing CI regression tests are identical before
-  and after the company work — pre-existing, not caused by it; fixing
-  them is a separate, still-open job.
+  (The ~20 failing CI tests mentioned at the time were fixed later the
+  same day - see "CI IS GREEN" above.)
 
-- **`demo` branch / demo Netlify site**: fully up to date through the
-  Company filter rollout (commit `25cc068`) — auto-deploys within
-  minutes of every push, always current.
-- **`main` branch (GitHub)**: includes the 2026-12-10 `getCompanyById`
-  null-crash fix, the Company-through-sales-chain/templates work and the
-  Change Company tool — all pushed and cherry-picked to `demo`.
-  (Lesson: `git cherry-pick --continue -q` silently failed once and the
-  demo push went out empty — always check `git log origin/demo` after.)
-  The earlier Gmail-sending fixes (`e41b6d2`, `functions/` only) were
-  not cherry-picked to `demo` (they only matter for Firebase).
-- **Firebase Hosting** (`measure-di-k30-erp.web.app`): the
-  `getCompanyById` fix only reaches it after `npm run build` +
-  `firebase deploy --only hosting` (Cloud Shell, as before).
-- **Production Netlify site** (`measuredi-k30-erp.netlify.app`, manual
-  publish only): the owner last manually published after the
-  **storage-janitor fix** (commit `09771f8`). Everything after that —
-  the Firebase Node-runtime fix, the Firebase hosting rename, the
-  **entire multi-company Company filter rollout**, AND tonight's Gmail-
-  sending fixes — is on GitHub/demo but has **not yet been manually
-  published to production**. Remind the owner this is still pending
-  next time this comes up.
-- **Tonight's Gmail-sending fixes specifically only reached Firebase**,
-  not Netlify at all — see the "⚠️ IMPORTANT" note under Gmail-native-
-  sending above. `netlify/functions/_shared/gmail-client.js` still has
-  the same bug Firebase's copy had, unfixed, and Netlify's own env vars
-  (separate system from Firebase Secret Manager) don't have the new
-  service account key yet either. Production Netlify users get NO
-  benefit from tonight's work until that's mirrored over.
+- **Where everything stands at end of 2026-12-10:**
+  - **Live app = Firebase** (`measure-di-k30-erp.web.app`): has ALL of
+    2026-12-10's work (company on sales chain + templates, Change Company
+    tool, Order company dropdown, lock rule, list company filter, seed/
+    banner fixes) - published automatically from `main` (last code
+    commit `134a1e0`; later commits are docs only). Cloud Functions are
+    unchanged today (last deployed with the 2026-12-09 secrets fix).
+  - **`demo` branch / demo Netlify site**: same app code as live
+    (through the list company filter + its test). Its own PROGRESS.md
+    is older on purpose - resolve cherry-pick conflicts with `--ours`.
+    (Lesson: `git cherry-pick --continue -q` silently failed once and
+    the demo push went out empty - always check `git log origin/demo`.)
+  - **Old Netlify production** (`measuredi-k30-erp.netlify.app`): no
+    longer used by the team (owner, 2026-12-10). Frozen at commit
+    `09771f8`; its Gmail function copy/env vars were never fixed. Don't
+    spend effort on it unless the owner asks; tearing it down is the
+    last step of `FIREBASE_MIGRATION_CHECKLIST.md` and needs a clear yes.
 
 ---
 
