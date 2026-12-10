@@ -158,6 +158,123 @@ async function testSalesListCompanyFilter(browser) {
   return failures;
 }
 
+// ---------------------------------------------------------------------
+// AOP target split per company (2026-12-10): the AOP page shows last
+// year's won-order share per company as a suggestion, "Use last year's
+// share" fills the two boxes, a split that doesn't add up to the Total is
+// refused, and the saved split drives the AOP page, Executive Dashboard
+// and K-30 Rollup for each company. A company with no split shows
+// "Not set yet" instead of the whole group's number.
+// ---------------------------------------------------------------------
+async function testAopCompanySplit(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  const dialogs = [];
+  page.removeAllListeners('dialog');
+  page.on('dialog', async function (d) { dialogs.push(d.message()); await d.accept().catch(function () {}); });
+  await page.goto(BASE_URL + '/aop-targets.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(500);
+  await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    localStorage.removeItem('selectedCompanyFilter');
+    S.saveCollection('orders', [
+      { id: 'as_o1', status: 'Booked', orderDate: '2025-06-15', orderValue: 7500000, vertical: 'Sales' },
+      { id: 'as_o2', status: 'Booked', orderDate: '2025-09-15', orderValue: 2500000, vertical: 'Service and Parts', companyId: 'company_aditya' },
+      { id: 'as_o3', status: 'Booked', orderDate: '2026-06-15', orderValue: 1000000, vertical: 'Sales', companyId: 'company_measuredi' },
+      { id: 'as_o4', status: 'Booked', orderDate: '2026-07-15', orderValue: 400000, vertical: 'Service and Parts', companyId: 'company_aditya' }
+    ]);
+    S.saveCollection('aopTargets', []);
+  });
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForTimeout(800);
+  await closeAssignedTicketsPopupIfAny(page);
+  await page.selectOption('#fy-select', '2026-27');
+
+  // Before any split: a single company shows "Not set yet".
+  await page.evaluate(function () {
+    var sel = document.getElementById('aop-company-filter');
+    sel.value = 'company_aditya';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  assertEqual(await page.locator('#kpi-aop-target').innerText(), 'Not set yet', 'AOP split: Aditya target shows "Not set yet" before a split is saved', failures);
+  await page.evaluate(function () {
+    var sel = document.getElementById('aop-company-filter');
+    sel.value = 'All';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
+  const shareText = await page.locator('#aop-last-year-share').innerText();
+  assertTrue(shareText.indexOf('75.0%') !== -1 && shareText.indexOf('25.0%') !== -1, 'AOP split: last year\'s share shows 75% / 25% (orders with no company count as Measure DI) - got: ' + shareText.replace(/\n/g, ' | '), failures);
+
+  await page.fill('#inp-company-aop', '200000000');
+  await page.click('#btn-use-last-year-share');
+  assertEqual(await page.inputValue('#inp-aop-split-mdi'), '150000000', 'AOP split: "Use last year\'s share" fills Measure DI = 75% of ₹20 Cr', failures);
+  assertEqual(await page.inputValue('#inp-aop-split-adi'), '50000000', 'AOP split: "Use last year\'s share" fills Aditya = the rest', failures);
+
+  // A split that doesn't add up is refused.
+  await page.fill('#inp-aop-split-adi', '1');
+  await page.evaluate(function () { document.querySelector('form[onsubmit="handleSaveCompanyAop(event)"]').requestSubmit(); });
+  await page.waitForTimeout(200);
+  const notSaved = await page.evaluate(function () { return window.RevOpsStore.getAopBenchmarkRecord('2026-27'); });
+  assertTrue(!notSaved, 'AOP split: shares that do not add up to the Total are not saved', failures);
+
+  await page.click('#btn-use-last-year-share');
+  await page.evaluate(function () { document.querySelector('form[onsubmit="handleSaveCompanyAop(event)"]').requestSubmit(); });
+  await page.waitForTimeout(300);
+  const saved = await page.evaluate(function () { return window.RevOpsStore.getAopBenchmarkRecord('2026-27'); });
+  assertTrue(!!saved && saved.companyTarget === 200000000, 'AOP split: Total saved', failures);
+  assertTrue(!!saved && saved.companySplit && saved.companySplit.company_measuredi.total === 150000000 && saved.companySplit.company_aditya.total === 50000000, 'AOP split: Measure DI / Aditya shares saved', failures);
+
+  // Per company on the AOP page.
+  const perCompany = await page.evaluate(function () {
+    var out = {};
+    ['All', 'company_measuredi', 'company_aditya'].forEach(function (c) {
+      var sel = document.getElementById('aop-company-filter');
+      sel.value = c;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      out[c] = { target: document.getElementById('kpi-aop-target').innerText, actual: document.getElementById('kpi-aop-actual').innerText };
+    });
+    return out;
+  });
+  assertEqual(perCompany.All, { target: '₹20.00 Cr', actual: '₹14.00 L' }, 'AOP split: All Companies = full target + both companies\' orders', failures);
+  assertEqual(perCompany.company_measuredi, { target: '₹15.00 Cr', actual: '₹10.00 L' }, 'AOP split: Measure DI = its share + its own orders', failures);
+  assertEqual(perCompany.company_aditya, { target: '₹5.00 Cr', actual: '₹4.00 L' }, 'AOP split: Aditya = its share + its own orders', failures);
+
+  // Executive Dashboard and K-30 Rollup read the same saved split.
+  await page.evaluate(function () { localStorage.setItem('selectedCompanyFilter', 'company_aditya'); });
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(1500);
+  const dashText = await page.evaluate(function () {
+    var fy = document.getElementById('dash-fy-select');
+    if (fy) { fy.value = '2026-27'; if (typeof onFilterChange === 'function') onFilterChange(); }
+    var g = document.getElementById('kpi-scorecards-grid');
+    return g ? g.innerText : '';
+  });
+  assertTrue(dashText.indexOf('₹5.00 Cr') !== -1, 'AOP split: Executive Dashboard (Aditya) uses Aditya\'s saved ₹5 Cr target - got: ' + dashText.replace(/\n/g, ' | ').slice(0, 300), failures);
+
+  await page.goto(BASE_URL + '/k30-rollup.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(1000);
+  // The Rollup shows the FY of its selected month (default: this month);
+  // only check it while that is FY 2026-27, the year the split was saved for.
+  const k30 = await page.evaluate(function () {
+    var sel = document.getElementById('rollup-month-select');
+    var ym = sel && sel.value;
+    return { fy: ym ? getFinancialYear(ym + '-01') : null, text: document.getElementById('roll-stat-aoptarget').innerText };
+  });
+  if (k30.fy === '2026-27') {
+    assertEqual(k30.text, '₹5.00 Cr', 'AOP split: K-30 Rollup (Aditya) shows Aditya\'s share', failures);
+  }
+
+  assertEqual(pageErrors, [], 'AOP split: no page errors', failures);
+  await page.evaluate(function () {
+    localStorage.removeItem('selectedCompanyFilter');
+    window.RevOpsStore.saveCollection('orders', []);
+    window.RevOpsStore.saveCollection('aopTargets', []);
+  });
+  await page.close();
+  return failures;
+}
+
 // With the Firebase SDK connected (as in CI) the app deliberately never
 // writes its sample employee roster locally, so the employees list starts
 // empty - but several forms (e.g. Quotation "Owner") require picking one.
@@ -7826,7 +7943,8 @@ const TESTS = [
   ['Quotation/Order bulk-upload templates now include the Industry column (A-6 follow-up)', testQuotationOrderBulkUploadIncludesIndustry],
   ['Lead Registry visibility: canViewAllLeads flag (not role) gates seeing everyone\'s leads, Owner filter, and the Funnel Stage Bar; registry sorts newest-created first', testLeadRegistryVisibilityAndSortOrder],
   ['Follow-ups Due "Sale Closed" follows the real SOP: routes to whichever of Quotation/Order/Invoice is actually still missing, never assumes the deal is done', testSaleClosedDealChainGating],
-  ['Company filter on Leads/Quotations/Orders/Invoices lists: narrows to one company, old no-company records count as Measure DI, choice is remembered, approval links show all', testSalesListCompanyFilter]
+  ['Company filter on Leads/Quotations/Orders/Invoices lists: narrows to one company, old no-company records count as Measure DI, choice is remembered, approval links show all', testSalesListCompanyFilter],
+  ['AOP target split per company: last year\'s share suggestion, split must add up, drives AOP page / Dashboard / K-30 Rollup per company', testAopCompanySplit]
 ];
 
 (async () => {

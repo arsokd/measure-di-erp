@@ -4132,6 +4132,152 @@ Object.assign(window.RevOpsStore, {
     return sel.value || 'All';
   },
 
+  // ---- AOP (Annual Operating Plan) targets, overall and per company ----
+  // One shared source of truth for the AOP Configuration page, the
+  // Executive Dashboard and the K-30 Rollup (the Dashboard used to carry
+  // its own hard-coded numbers that ignored saved targets).
+  //
+  // Storage: the per-FY "benchmark" record in aopTargets (the one with
+  // companyTarget / verticalTargets) may also carry
+  //   companySplit: { company_measuredi: { total, verticals: {...} },
+  //                   company_aditya:    { total, verticals: {...} } }
+  // added 2026-12-10 when the owner asked for separate targets per company.
+  AOP_VERTICALS: ['Sales', 'Service/Parts', 'Projects'],
+
+  // Built-in benchmarks used only when nothing has been saved for a FY.
+  AOP_FY_DEFAULTS: {
+    '2024-25': { company: 80000000, sales: 20000000, service: 60000000, projects: 0, sub: 'Full Year Target (12 Months)' },
+    '2025-26': { company: 100000000, sales: 25000000, service: 75000000, projects: 0, sub: 'Full Year Target (12 Months)' },
+    '2026-27': { company: 66666667, sales: 16666667, service: 50000000, projects: 0, sub: '4 Months Pro-Rata Target (Apr-Jul)' },
+    '2027-28': { company: 0, sales: 0, service: 0, projects: 0, sub: 'Not yet set - awaiting FY27-28 target finalization' },
+    'All':     { company: 246666667, sales: 61666667, service: 185000000, projects: 0, sub: 'Combined All FYs Target' }
+  },
+
+  getAopBenchmarkRecord: function(fy) {
+    var aop = this.getCollection('aopTargets') || [];
+    return aop.find(function(a) {
+      return a.financialYear === fy && (a.companyTarget !== undefined || a.verticalTargets !== undefined);
+    }) || null;
+  },
+
+  // Whole-group target for a FY (or 'All') - same rules the AOP page has
+  // always used: saved benchmark record > Top Sheet line items > defaults.
+  _getAopOverall: function(fy) {
+    var aop = this.getCollection('aopTargets') || [];
+    var def = this.AOP_FY_DEFAULTS[fy] || this.AOP_FY_DEFAULTS['2025-26'];
+    var inFy = function(a) { return fy === 'All' || a.financialYear === fy; };
+    var res = {
+      company: def.company,
+      verticals: { 'Sales': def.sales, 'Service/Parts': def.service, 'Projects': def.projects },
+      sub: def.sub,
+      isCustomSet: false
+    };
+    var custom = aop.find(function(a) { return inFy(a) && (a.companyTarget !== undefined || a.verticalTargets !== undefined); });
+    if (custom) {
+      res.isCustomSet = custom.companyTarget !== undefined;
+      if (custom.companyTarget !== undefined) res.company = Number(custom.companyTarget) || 0;
+      if (custom.verticalTargets) {
+        this.AOP_VERTICALS.forEach(function(v) {
+          if (custom.verticalTargets[v] !== undefined) res.verticals[v] = Number(custom.verticalTargets[v]) || 0;
+        });
+      }
+    } else {
+      var companyItem = aop.find(function(a) { return inFy(a) && a.lineItem && a.lineItem.indexOf('Company Total') !== -1; });
+      if (companyItem && companyItem.annualTarget) res.company = Number(companyItem.annualTarget) || 0;
+      var salesItem = aop.find(function(a) { return inFy(a) && a.lineItem === 'Sales Vertical Revenue'; });
+      if (salesItem && salesItem.annualTarget) res.verticals['Sales'] = Number(salesItem.annualTarget) || 0;
+      var serviceItem = aop.find(function(a) { return inFy(a) && a.lineItem && a.lineItem.indexOf('Service/Parts') !== -1; });
+      if (serviceItem && serviceItem.annualTarget) res.verticals['Service/Parts'] = Number(serviceItem.annualTarget) || 0;
+    }
+    if (fy === 'All') {
+      var sum = 0;
+      aop.forEach(function(a) {
+        if (a.lineItem && a.lineItem.indexOf('Company Total') !== -1) sum += (Number(a.annualTarget) || 0);
+      });
+      if (sum > 0) res.company = sum;
+    }
+    return res;
+  },
+
+  // Target for one FY (or 'All') and one company (or 'All').
+  // Returns { company, verticals: {Sales, Service/Parts, Projects}, sub,
+  //           isCustomSet, splitSet, verticalsEstimated }.
+  // For a single company with no split saved yet: company = 0 and
+  // splitSet = false, so pages say "not set" rather than show the whole
+  // group's number as if it belonged to one company. If the company's
+  // total is set but its own vertical targets aren't, the verticals are
+  // estimated from the group's vertical mix (verticalsEstimated = true).
+  getAopTargets: function(fy, companyId) {
+    var self = this;
+    var overall = this._getAopOverall(fy);
+    if (!companyId || companyId === 'All') {
+      overall.splitSet = true;
+      overall.verticalsEstimated = false;
+      return overall;
+    }
+    var aop = this.getCollection('aopTargets') || [];
+    var records = aop.filter(function(a) {
+      return (fy === 'All' || a.financialYear === fy) && a.companySplit && a.companySplit[companyId] &&
+        a.companySplit[companyId].total !== undefined && a.companySplit[companyId].total !== null && a.companySplit[companyId].total !== '';
+    });
+    var res = {
+      company: 0,
+      verticals: { 'Sales': 0, 'Service/Parts': 0, 'Projects': 0 },
+      sub: overall.sub,
+      isCustomSet: records.length > 0,
+      splitSet: records.length > 0,
+      verticalsEstimated: false
+    };
+    records.forEach(function(rec) {
+      var part = rec.companySplit[companyId];
+      var total = Number(part.total) || 0;
+      res.company += total;
+      var hasOwnVerticals = part.verticals && self.AOP_VERTICALS.some(function(v) { return part.verticals[v] !== undefined; });
+      if (hasOwnVerticals) {
+        self.AOP_VERTICALS.forEach(function(v) { res.verticals[v] += Number(part.verticals[v]) || 0; });
+      } else {
+        // Estimate from this FY's group vertical mix.
+        var grp = self._getAopOverall(rec.financialYear);
+        var grpVertSum = self.AOP_VERTICALS.reduce(function(s, v) { return s + (Number(grp.verticals[v]) || 0); }, 0);
+        self.AOP_VERTICALS.forEach(function(v) {
+          res.verticals[v] += grpVertSum > 0 ? Math.round(total * (Number(grp.verticals[v]) || 0) / grpVertSum) : 0;
+        });
+        res.verticalsEstimated = true;
+      }
+    });
+    if (!res.splitSet) res.sub = 'Company split not set yet for ' + (fy === 'All' ? 'any FY' : 'FY ' + fy);
+    return res;
+  },
+
+  // '2026-27' -> '2025-26'
+  getPreviousFinancialYear: function(fy) {
+    var m = /^(\d{4})-(\d{2})$/.exec(fy || '');
+    if (!m) return null;
+    var start = parseInt(m[1], 10) - 1;
+    var end = (start + 1) % 100;
+    return start + '-' + (end < 10 ? '0' + end : end);
+  },
+
+  // Won-order value per company for one FY - the basis for "last year's
+  // share" when splitting a new year's target. Orders with no companyId
+  // count as Measure DI (same rule as everywhere else).
+  getWonOrderShareByCompany: function(fy) {
+    var self = this;
+    var orders = this.getCollection('orders') || [];
+    var byCompany = {};
+    var total = 0;
+    orders.forEach(function(o) {
+      if (!self.isOrderWon(o)) return;
+      var ordFy = typeof getFinancialYear === 'function' ? getFinancialYear(self.getOrderDate(o)) : null;
+      if (ordFy !== fy) return;
+      var val = Number(o.orderValue) || 0;
+      var cid = o.companyId || 'company_measuredi';
+      byCompany[cid] = (byCompany[cid] || 0) + val;
+      total += val;
+    });
+    return { fy: fy, byCompany: byCompany, total: total };
+  },
+
   // For records that carry their OWN companyId directly (Leads,
   // Quotations, Orders, Invoices, AMC*). A record with no companyId at
   // all (saved before multi-company existed) is treated as Measure DI,

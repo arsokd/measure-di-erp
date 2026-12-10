@@ -408,7 +408,6 @@
         employees = window.RevOpsStore.filterRecordsByCompany(employees, selectedCompany);
         rawOrders = window.RevOpsStore.filterRecordsByCompany(rawOrders, selectedCompany);
         rawLeads = window.RevOpsStore.filterRecordsByCompany(rawLeads, selectedCompany);
-        aopTargets = window.RevOpsStore.filterRecordsByEmployeeCompany(aopTargets, selectedCompany, 'employeeId');
 
         // Active Period Range
         var periodInfo = getPeriodRange(selectedFy, currentPreset);
@@ -493,20 +492,19 @@
         var currRev = computeRevenueData(currentOrders);
         var prevRev = computeRevenueData(previousOrders);
 
-        // Compute Targets for Selected FY
-        var fyDefaults = {
-          '2024-25': { company: 80000000, sales: 20000000, service: 48000000, projects: 12000000 },
-          '2025-26': { company: 150000000, sales: 55000000, service: 15000000, projects: 80000000 },
-          '2026-27': { company: 66666667, sales: 16666667, service: 40000000, projects: 10000000 },
-          'All':     { company: 246666667, sales: 61666667, service: 148000000, projects: 37000000 }
-        };
-        var def = fyDefaults[selectedFy] || fyDefaults['2025-26'];
+        // Compute Targets for Selected FY + Company - read from the saved
+        // AOP targets (AOP Configuration page), split per company when a
+        // single company is selected. (Until 2026-12-10 this used its own
+        // hard-coded numbers and ignored saved targets.) A company whose
+        // share hasn't been set yet gets null = "Not set" on the cards.
+        var aopT = window.RevOpsStore.getAopTargets(selectedFy, selectedCompany);
         var periodRatio = periodInfo.ratio || 1.0;
+        var scaleTarget = function(v) { return aopT.splitSet ? Math.round((Number(v) || 0) * periodRatio) : null; };
 
-        var periodCompanyTarget = Math.round(def.company * periodRatio);
-        var periodSalesTarget = Math.round(def.sales * periodRatio);
-        var periodServiceTarget = Math.round(def.service * periodRatio);
-        var periodProjectsTarget = Math.round(def.projects * periodRatio);
+        var periodCompanyTarget = scaleTarget(aopT.company);
+        var periodSalesTarget = scaleTarget(aopT.verticals['Sales']);
+        var periodServiceTarget = scaleTarget(aopT.verticals['Service/Parts']);
+        var periodProjectsTarget = scaleTarget(aopT.verticals['Projects']);
 
         // Render KPI Scorecards
         renderKpiScorecards(currRev, prevRev, periodCompanyTarget, periodSalesTarget, periodServiceTarget, periodProjectsTarget, periodInfo);
@@ -710,6 +708,11 @@
         }
       }
 
+      // null = this company's share of the AOP target isn't set yet.
+      function formatAopTarget(v) {
+        return (v === null || v === undefined) ? 'Not set' : formatINR(v);
+      }
+
       function renderKpiScorecards(currRev, prevRev, companyTarget, salesTarget, serviceTarget, projectsTarget, periodInfo) {
         var prevLabel = periodInfo.prevLabel || 'Prev';
         var shortLabel = periodInfo.shortLabel || 'Period';
@@ -734,7 +737,7 @@
                 ${compTrend}
               </div>
               <div class="text-3xl font-black text-slate-900 tracking-tight">${formatINR(currRev.total)}</div>
-              <div class="text-sm text-slate-500 mt-1">Target (${shortLabel}): <span class="font-semibold text-slate-700">${formatINR(companyTarget)}</span></div>
+              <div class="text-sm text-slate-500 mt-1">Target (${shortLabel}): <span class="font-semibold text-slate-700">${formatAopTarget(companyTarget)}</span></div>
             </div>
             <div class="mt-4">
               <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
@@ -755,7 +758,7 @@
                 ${salesTrend}
               </div>
               <div class="text-3xl font-black text-slate-900 tracking-tight">${formatINR(currRev.verticals["Sales"] || 0)}</div>
-              <div class="text-sm text-slate-500 mt-1">Target (${shortLabel}): <span class="font-semibold text-slate-700">${formatINR(salesTarget)}</span></div>
+              <div class="text-sm text-slate-500 mt-1">Target (${shortLabel}): <span class="font-semibold text-slate-700">${formatAopTarget(salesTarget)}</span></div>
             </div>
             <div class="mt-4">
               <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
@@ -776,7 +779,7 @@
                 ${serviceTrend}
               </div>
               <div class="text-3xl font-black text-slate-900 tracking-tight">${formatINR(currRev.verticals["Service/Parts"] || 0)}</div>
-              <div class="text-sm text-slate-500 mt-1">Target (${shortLabel}): <span class="font-semibold text-slate-700">${formatINR(serviceTarget)}</span></div>
+              <div class="text-sm text-slate-500 mt-1">Target (${shortLabel}): <span class="font-semibold text-slate-700">${formatAopTarget(serviceTarget)}</span></div>
             </div>
             <div class="mt-4">
               <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
@@ -797,7 +800,7 @@
                 ${projTrend}
               </div>
               <div class="text-3xl font-black text-slate-900 tracking-tight">${formatINR(currRev.verticals["Projects"] || 0)}</div>
-              <div class="text-sm text-slate-500 mt-1">Target (${shortLabel}): <span class="font-semibold text-slate-700">${formatINR(projectsTarget)}</span></div>
+              <div class="text-sm text-slate-500 mt-1">Target (${shortLabel}): <span class="font-semibold text-slate-700">${formatAopTarget(projectsTarget)}</span></div>
             </div>
             <div class="mt-4">
               <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
@@ -942,7 +945,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
                 <span>Equipment Sales Vertical</span>
               </span>
-              <span>${formatINR(salesAch)} / ${formatINR(salesTarget)} Target (${salesPct}%)</span>
+              <span>${formatINR(salesAch)} / ${formatAopTarget(salesTarget)} Target (${salesPct}%)</span>
             </div>
             <div class="w-full bg-slate-100 h-3 rounded-full overflow-hidden">
               <div class="bg-blue-600 h-3 rounded-full transition-all duration-500" style="width: ${Math.min(100, salesPct)}%"></div>
@@ -955,7 +958,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
                 <span>Service & Maintenance AMC Vertical</span>
               </span>
-              <span>${formatINR(serviceAch)} / ${formatINR(serviceTarget)} Target (${servicePct}%)</span>
+              <span>${formatINR(serviceAch)} / ${formatAopTarget(serviceTarget)} Target (${servicePct}%)</span>
             </div>
             <div class="w-full bg-slate-100 h-3 rounded-full overflow-hidden">
               <div class="bg-emerald-600 h-3 rounded-full transition-all duration-500" style="width: ${Math.min(100, servicePct)}%"></div>
@@ -968,7 +971,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-purple-600"></span>
                 <span>Steel Plant Turnkey Projects Vertical</span>
               </span>
-              <span>${formatINR(projAch)} / ${formatINR(projectsTarget)} Target (${projPct}%)</span>
+              <span>${formatINR(projAch)} / ${formatAopTarget(projectsTarget)} Target (${projPct}%)</span>
             </div>
             <div class="w-full bg-slate-100 h-3 rounded-full overflow-hidden">
               <div class="bg-purple-600 h-3 rounded-full transition-all duration-500" style="width: ${Math.min(100, projPct)}%"></div>
