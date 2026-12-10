@@ -41,6 +41,11 @@
           <p class="text-sm text-slate-500 mt-1">Configure company-wide and vertical revenue benchmarks for financial planning</p>
         </div>
 
+        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center space-x-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
+          <label for="aop-company-filter" class="text-xs font-bold text-slate-600 uppercase tracking-wider">Company:</label>
+          <select id="aop-company-filter" style="min-width: 11rem" onchange="window.RevOpsStore.setSelectedCompany(this.value); renderAopData();" title="Show the target and actuals of one company only" class="px-3 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-indigo-700 focus:outline-none cursor-pointer"></select>
+        </div>
         <div class="flex items-center space-x-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
           <label class="text-xs font-bold text-slate-600 uppercase tracking-wider">Financial Year:</label>
           <select id="fy-select" onchange="renderAopData()" class="px-3 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-indigo-700 focus:outline-none cursor-pointer">
@@ -51,6 +56,7 @@
             <option value="All">All Financial Years</option>
           </select>
         </div>
+        </div>
       </div>
 
       <!-- Company Overall Summary & Target Benchmark Card -->
@@ -58,7 +64,7 @@
         <!-- Executive KPI Cards -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div class="bg-white p-6 rounded-2xl shadow-xs border border-slate-200">
-            <div class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Company Target Revenue (AOP)</div>
+            <div class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1" id="kpi-aop-target-label">Company Target Revenue (AOP)</div>
             <div class="text-2xl font-black text-slate-900" id="kpi-aop-target">₹0</div>
             <div class="text-[11px] font-semibold text-slate-400 mt-1" id="kpi-aop-target-sub">FY Benchmark Target</div>
           </div>
@@ -83,14 +89,32 @@
         <div class="bg-white p-6 rounded-2xl shadow-xs border border-slate-200 space-y-4">
           <h2 class="text-lg font-bold text-slate-900 border-b border-slate-100 pb-3">Configure Company AOP Target Benchmark</h2>
           
-          <form onsubmit="handleSaveCompanyAop(event)" class="flex flex-col sm:flex-row sm:items-end gap-4 max-w-xl">
-            <div class="flex-1">
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Company Target Revenue (INR) *</label>
-              <input type="number" id="inp-company-aop" required placeholder="80000000" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <form onsubmit="handleSaveCompanyAop(event)" class="space-y-4 max-w-3xl">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label for="inp-company-aop" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Total Target - Both Companies (INR) *</label>
+                <input type="number" id="inp-company-aop" required min="0" placeholder="200000000" oninput="updateAopSplitHint()" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label for="inp-aop-split-mdi" class="block text-xs font-bold text-blue-700 uppercase tracking-wider mb-1">Measure DI Share (INR)</label>
+                <input type="number" id="inp-aop-split-mdi" min="0" placeholder="Not split yet" oninput="updateAopSplitHint()" class="w-full px-4 py-2.5 bg-blue-50 border border-blue-200 rounded-xl text-sm font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+              <div>
+                <label for="inp-aop-split-adi" class="block text-xs font-bold text-orange-700 uppercase tracking-wider mb-1">Aditya Share (INR)</label>
+                <input type="number" id="inp-aop-split-adi" min="0" placeholder="Not split yet" oninput="updateAopSplitHint()" class="w-full px-4 py-2.5 bg-orange-50 border border-orange-200 rounded-xl text-sm font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500" />
+              </div>
             </div>
-            <button type="submit" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer">
-              Save Benchmark
-            </button>
+            <div id="aop-split-hint" class="text-xs font-semibold text-slate-500"></div>
+
+            <!-- Last year's share - suggestion only, never applied without a click -->
+            <div id="aop-last-year-share" class="p-4 bg-indigo-50 border border-indigo-100 rounded-xl text-xs text-slate-700 space-y-2"></div>
+
+            <div class="flex items-center gap-3">
+              <button type="submit" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer">
+                Save Benchmark
+              </button>
+              <span class="text-[11px] text-slate-400">Leave both shares blank if you haven't decided the split yet. Fill one and the other is worked out for you.</span>
+            </div>
           </form>
         </div>
 
@@ -179,25 +203,27 @@
     <div id="vertical-aop-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-100 overflow-hidden">
         <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-          <h3 class="text-base font-bold text-slate-900">Configure Vertical AOP Targets</h3>
+          <h3 class="text-base font-bold text-slate-900">Configure Vertical AOP Targets <span id="vertical-aop-modal-company" class="block text-xs font-semibold text-indigo-600"></span></h3>
           <button onclick="closeVerticalAopModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">&times;</button>
         </div>
 
         <form onsubmit="handleSaveVerticalAop(event)" class="p-6 space-y-4">
           <div>
             <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Sales Vertical Target (Rs.)</label>
-            <input type="number" id="inp-vert-sales" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input type="number" id="inp-vert-sales" required min="0" oninput="updateVerticalAopHint()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
 
           <div>
             <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Service / Parts Target (Rs.)</label>
-            <input type="number" id="inp-vert-service" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input type="number" id="inp-vert-service" required min="0" oninput="updateVerticalAopHint()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
 
           <div>
             <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Projects Target (Rs.)</label>
-            <input type="number" id="inp-vert-projects" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input type="number" id="inp-vert-projects" required min="0" oninput="updateVerticalAopHint()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
+
+          <div id="vertical-aop-modal-hint" class="text-[11px] text-slate-500"></div>
 
           <div class="pt-4 border-t border-slate-100 flex items-center justify-end space-x-3">
             <button type="button" onclick="closeVerticalAopModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl">Cancel</button>

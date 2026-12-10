@@ -205,11 +205,9 @@ var viewingEmpId = null;
 
         // MD Executive Scorecard fallback if no explicit KRAs assigned
         if (myKras.length === 0 && (targetEmp.employeeId === "E-001" || targetEmp.designation.indexOf("Managing Director") !== -1)) {
-          var mdCompanyTarget = 66666667;
-          if (selectedFy === '2024-25') mdCompanyTarget = 80000000;
-          else if (selectedFy === '2025-26') mdCompanyTarget = 100000000;
-          else if (selectedFy === '2026-27') mdCompanyTarget = 66666667;
-          else if (selectedFy === 'All') mdCompanyTarget = 246666667;
+          // Whole-group AOP target (both companies) - the saved value from
+          // AOP Configuration, else the same built-in defaults as before.
+          var mdCompanyTarget = window.RevOpsStore.getAopTargets(selectedFy, 'All').company;
 
           myKras = [
             { id: "kra_md_1", kraName: "Company Total Revenue AOP", kpiType: "Amount", annualTarget: mdCompanyTarget, targetValue: mdCompanyTarget, weight: 40, dailyControl: "Monitor executive revenue pipelines & vertical targets across Murugan & team", aopLine: "Company Total Revenue" },

@@ -53,7 +53,6 @@ function renderK30Rollup() {
   var commitments = window.RevOpsStore.filterRecordsByEmployeeCompany(window.RevOpsStore.getCollection('commitments') || [], companyFilter, 'employeeId');
   var attendance = window.RevOpsStore.filterRecordsByEmployeeCompany(window.RevOpsStore.getCollection('attendance') || [], companyFilter, 'employeeId');
   var dwmActivities = window.RevOpsStore.filterRecordsByEmployeeCompany(window.RevOpsStore.getCollection('dwmActivities') || [], companyFilter, 'employeeId');
-  var aopTargets = window.RevOpsStore.filterRecordsByEmployeeCompany(window.RevOpsStore.getCollection('aopTargets') || [], companyFilter, 'employeeId');
 
   // 1. Revenue This Month + Industry breakdown.
   var wonOrdersThisMonth = orders.filter(function(o) {
@@ -72,9 +71,12 @@ function renderK30Rollup() {
   document.getElementById('roll-stat-wonorders').innerText = wonOrdersThisMonth.length;
   document.getElementById('roll-stat-wonrevenue').innerText = formatINR(wonRevenue);
 
-  var customAopRecord = aopTargets.find(function(a) { return a.financialYear === financialYear && a.companyTarget !== undefined; });
-  document.getElementById('roll-stat-aoptarget').innerText = customAopRecord ? formatINR(customAopRecord.companyTarget) : 'Not set yet';
-  document.getElementById('roll-stat-aoptarget-fy').innerText = 'FY ' + financialYear + (customAopRecord ? '' : ' - set it in AOP Configuration');
+  // Saved AOP target for this FY - for the selected company's own share
+  // when one company is selected (set on the AOP Configuration page).
+  var aopT = window.RevOpsStore.getAopTargets(financialYear, companyFilter);
+  var aopTargetSet = aopT.isCustomSet && aopT.splitSet;
+  document.getElementById('roll-stat-aoptarget').innerText = aopTargetSet ? formatINR(aopT.company) : 'Not set yet';
+  document.getElementById('roll-stat-aoptarget-fy').innerText = 'FY ' + financialYear + (aopTargetSet ? '' : (companyFilter !== 'All' ? ' - split it per company in AOP Configuration' : ' - set it in AOP Configuration'));
 
   var industryRows = Object.keys(industryMap).map(function(k) { return industryMap[k]; }).sort(function(a, b) { return b.revenue - a.revenue; });
   var industryTbody = document.getElementById('roll-industry-tbody');
