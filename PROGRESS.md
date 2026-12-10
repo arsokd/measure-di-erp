@@ -308,17 +308,19 @@ real Gmail" feature.
 - Full investigation trail (which accounts were tried, why the original
   service account's project is unreachable) is preserved above in case
   the owner wants to revisit finding that 4th/unknown account later.
-- Separate, unrelated bug noticed along the way and NOT yet fixed:
-  `js/quotations.js`'s `renderPrintableQuoteArea()` (~line 1885) calls
-  `window.RevOpsStore.getCompanyById(q.companyId)` with no null-guard,
-  unlike the safe `resolveCompany()` pattern used elsewhere
-  (`js/email-service.js`) — intermittently throws `Cannot read
-  properties of null (reading 'tradeName')` and blocks sending
-  entirely when it happens (seen on 2+ different quotations during
-  tonight's testing, same browser session, so likely a companyMaster
-  sync-timing race rather than one bad record). Worth a proper fix
-  later: add the same fallback-to-Measure-DI guard `resolveCompany()`
-  already has.
+- **FIXED (2026-12-10)** — the intermittent `Cannot read properties of
+  null (reading 'tradeName')` crash on Quotation "Send Client" / print.
+  Root cause: `RevOpsStore.getCompanyById()` (`js/store.js`) returned
+  `null` whenever the `companyMaster` list was momentarily empty in the
+  browser (storage janitor cleared its local copy, or a quota-full
+  browser couldn't write the seed, before Firestore re-delivered it).
+  Fixed centrally rather than page by page: it now falls back to a
+  built-in copy of the Measure DI company record (same values as
+  `js/seed-data.js`), so it never returns null. This also protects the
+  same unguarded pattern in invoice print, service-ticket email and
+  payment receipts/adjustments. Behaviour when data IS loaded is
+  unchanged (checked with a small script: Aditya still resolves to
+  Aditya; missing id still resolves to the live Measure DI record).
 - **⚠️ IMPORTANT — none of tonight's fixes touched Netlify/production
   yet**: everything above (the new service account, the secret fixes,
   the `GMAIL_CREDENTIALS_KEY`-removal code fix) was only done on the
@@ -387,9 +389,13 @@ Firebase address.
 - **`demo` branch / demo Netlify site**: fully up to date through the
   Company filter rollout (commit `25cc068`) — auto-deploys within
   minutes of every push, always current.
-- **`main` branch (GitHub)**: up to date through `e41b6d2` (tonight's
-  Gmail-sending fixes to `functions/`, PROGRESS.md updates) — pushed,
-  not yet cherry-picked to `demo`.
+- **`main` branch (GitHub)**: includes the 2026-12-10 `getCompanyById`
+  null-crash fix (`js/store.js`) — pushed and cherry-picked to `demo`.
+  The earlier Gmail-sending fixes (`e41b6d2`, `functions/` only) were
+  not cherry-picked to `demo` (they only matter for Firebase).
+- **Firebase Hosting** (`measure-di-k30-erp.web.app`): the
+  `getCompanyById` fix only reaches it after `npm run build` +
+  `firebase deploy --only hosting` (Cloud Shell, as before).
 - **Production Netlify site** (`measuredi-k30-erp.netlify.app`, manual
   publish only): the owner last manually published after the
   **storage-janitor fix** (commit `09771f8`). Everything after that —
