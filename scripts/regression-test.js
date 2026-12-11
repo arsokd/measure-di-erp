@@ -7738,6 +7738,42 @@ async function testLeadRegistryVisibilityAndSortOrder(browser) {
     await page.close();
   }
 
+  // Part B2 (2026-12-11, owner): a Super Admin sees every lead even
+  // WITHOUT the flag and without any employee record of their own - the
+  // developer login is exactly this case (Super Admin is held only by
+  // Developer, Director and Sales Head).
+  {
+    const page = await browser.newPage();
+    await page.addInitScript(function () {
+      localStorage.setItem('userRole', 'super_admin');
+      localStorage.setItem('userEmail', 'leadvisdev@example.com');
+      localStorage.setItem('userName', 'Dev Test');
+      localStorage.setItem('employeeId', 'E-LEAD-DEV');
+      localStorage.removeItem('canViewAllLeads');
+    });
+    await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
+    await page.waitForTimeout(600);
+    const state = await page.evaluate(function () {
+      localStorage.setItem('canViewAllLeads', 'false');
+      window.RevOpsStore.saveCollection('employees', [
+        { employeeId: 'E-LEAD-B', fullName: 'B Test', role: 'manager', isActive: true, canViewAllLeads: false },
+        { employeeId: 'E-LEAD-C', fullName: 'C Test', role: 'staff', isActive: true, canViewAllLeads: false }
+      ]);
+      window.RevOpsStore.saveCollection('leads', [
+        { id: 'lead_vis_1', leadNumber: 'LD-VIS-1', customerName: 'Lead Owned By B', employeeId: 'E-LEAD-B', stage: 'Contacted', createdAt: '2026-06-01T10:00:00.000Z', createdDate: '01/06/2026' },
+        { id: 'lead_vis_2', leadNumber: 'LD-VIS-2', customerName: 'Lead Owned By C Unrelated', employeeId: 'E-LEAD-C', stage: 'Qualified', createdAt: '2026-06-02T10:00:00.000Z', createdDate: '02/06/2026' }
+      ]);
+      initLeadsPage();
+      return {
+        statCount: document.getElementById('stat-lead-count').innerText,
+        ownerFilterHidden: document.getElementById('lead-filter-wrapper').classList.contains('hidden')
+      };
+    });
+    assertEqual(state.statCount, '2', 'Lead Registry: a Super Admin with no flag and no employee record (developer login) still sees every lead', failures);
+    assertTrue(!state.ownerFilterHidden, 'Lead Registry: the Lead Owner filter is shown to a Super Admin', failures);
+    await page.close();
+  }
+
   // Part C: the Funnel Stage Bar on the same page must respect the exact
   // same visibility rule - it reads the leads collection independently.
   {

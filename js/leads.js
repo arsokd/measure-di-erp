@@ -11,12 +11,16 @@ var currentLeadContacts = [];
       // - this is the client-side UI gate; the Firestore rule is what
       // actually enforces it.
       // Lead Registry visibility (distinct from canEditLead/canReassignLead
-      // above, and from role entirely): only whoever holds the
-      // canViewAllLeads flag - set per-person on the Employees page, e.g.
-      // Murugan, Anitha, the Director - sees every lead the whole team
-      // generates. Everyone else, regardless of role (including Admin/
-      // Manager), sees only leads they created or are assigned to.
+      // above): sees every lead the whole team generates if ANY of -
+      //  - role Super Admin (owner, 2026-12-11: only Developer, Director
+      //    and Sales Head hold it; the developer login has no employee
+      //    record, so it could never get the per-person tick below),
+      //  - Director (hasApprovalAuthority treats isDirector as all flags),
+      //  - the per-person "Can View All Leads" tick on the Employees page.
+      // Everyone else (including Admin/Manager) sees only leads they
+      // created or are assigned to.
       function canViewAllTeamLeads() {
+        if (localStorage.getItem('userRole') === 'super_admin') return true;
         return typeof hasApprovalAuthority === 'function' && hasApprovalAuthority('canViewAllLeads');
       }
 
