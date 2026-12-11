@@ -233,6 +233,27 @@ extend the generator so the demo isn't empty for it. The demo Firestore
 re-reads every document on every page load - keep the generated volume
 modest (~5k records).
 
+## Bulk upload templates (learned 2026-12-11)
+
+- Templates live in `getPrescribedCsvTemplate()` (`js/store.js`); the
+  Data Center menu is in `auth-guard.js`; a new collection also needs
+  `CSV_TEMPLATE_KEY_BY_COLLECTION` (+ `CSV_NUMERIC_FIELDS` for numbers).
+  When a feature adds a field a dashboard reads, add it to the template too.
+- Company on non-sales-chain collections: `BULK_COMPANY_EXTRA_COLLECTIONS`
+  in `resolveBulkRecordCompany`. Per-collection clean-up after upload (ids,
+  date formats, names from employeeId): `normalizeBulkRecordExtras()`.
+- A legend `values` list makes the uploaded value a STRING (it is matched
+  as text). For number columns use a note-only legend entry (`note`, no
+  `values`), which prints as a `# column — note` line.
+- Store dates in the same format the page itself saves (e.g. service
+  tickets: `createdDate` DD/MM/YYYY, `resolvedDate` YYYY-MM-DD).
+
+## Checking the live Firebase site with curl
+
+`firebase.json` rewrites every unknown path to `/index.html`, so a missing
+file still answers **200**. Check the CONTENT (grep for a known string),
+never just the status code, when confirming something is or isn't live.
+
 ## Secrets gotchas (found 2026-12-09)
 
 - **Service account keys cap at 10 per account.** Hit this on

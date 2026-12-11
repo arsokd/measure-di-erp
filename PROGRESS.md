@@ -13,6 +13,27 @@ hashes.
 
 ## Done
 
+### Bulk templates + AMC sync fix LIVE (2026-12-11, end of day)
+Owner asked "are the bulk templates up to date?" → two gaps found and
+fixed, then the owner said "publish all three", and they are now live on
+Firebase (`main` `b170933`, deploy + CI green, checked with curl):
+1. **AMC records save to the shared database** (before, AMC quotes/orders/
+   invoices/contracts and Service Leads stayed in the one browser they were
+   typed in). The team must open the AMC pages once on each browser/phone
+   they used, so old browser-only records upload (no overwrite, no
+   duplicates).
+2. **Roadmap weekly view**: current month opens on the latest week, weekly
+   productivity score no longer blank.
+3. **Bulk templates (Data Center)**: `company` column on AMC Quotations /
+   Orders / Invoices / Contracts (blank AMC Invoice follows its AMC Order's
+   company); `employeeId` (salesperson) on AMC Orders → name filled in,
+   revenue credited to that person; NEW "Service Tickets" template (ticket
+   number → id, DD/MM/YYYY dates, blank status = Open) that feeds the
+   service-ticket scorecards. User Guide EN/TA/HI updated; regression test
+   `testBulkTemplatesAmcCompanyAndTickets` added.
+Still with the owner: demo Firebase project → Blaze + ₹500 alert, then
+"Fill demo data" on the demo site (see "NEXT SESSION START HERE").
+
 ### ⚠️ Production is now FIREBASE (owner, 2026-12-10)
 Owner: "This app is not working in Netlify, it is working through
 Firebase." Checked live `measure-di-k30-erp.web.app`: still OLD code —
