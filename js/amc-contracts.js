@@ -137,7 +137,10 @@ var activeAmcContracts = [];
 
       function getAmcContractsList() {
         var list = window.RevOpsStore ? (window.RevOpsStore.getCollection('amcContracts') || []) : [];
-        if (list.length === 0) {
+        // Built-in sample contracts only in the offline/no-database mode -
+        // on the real app they showed up as if they were real contracts
+        // (and fed the Roadmap's renewal numbers). 2026-12-11.
+        if (list.length === 0 && !(window.RevOpsStore && window.RevOpsStore.isFirebaseAvailable && window.RevOpsStore.isFirebaseAvailable())) {
           // Initialize default rich AMC contracts dataset
           list = [
             {
@@ -536,15 +539,10 @@ var activeAmcContracts = [];
           updatedAt: new Date().toISOString()
         };
 
-        if (existing) {
-          var idx = contracts.findIndex(function(c) { return c.id === docId; });
-          if (idx !== -1) contracts[idx] = newContract;
-        } else {
-          contracts.unshift(newContract);
-        }
-
-        if (window.RevOpsStore && window.RevOpsStore.saveCollection) {
-          window.RevOpsStore.saveCollection('amcContracts', contracts);
+        // saveRecord (2026-12-11): shared database, not just this browser
+        // (the contracts listener used to prune browser-only saves).
+        if (window.RevOpsStore && window.RevOpsStore.saveRecord) {
+          window.RevOpsStore.saveRecord('amcContracts', newContract);
           if (window.RevOpsStore.logAudit) {
             window.RevOpsStore.logAudit('AMC Contracts', newContract.contractNumber, existing ? 'UPDATE' : 'CREATE', (existing ? 'Updated AMC ' : 'Registered new AMC ') + newContract.contractNumber + ' for ' + newContract.customerName, existing, newContract);
           }
@@ -599,8 +597,8 @@ var activeAmcContracts = [];
           completedAt: new Date().toISOString()
         };
 
-        if (window.RevOpsStore && window.RevOpsStore.saveCollection) {
-          window.RevOpsStore.saveCollection('amcContracts', contracts);
+        if (window.RevOpsStore && window.RevOpsStore.saveRecord) {
+          window.RevOpsStore.saveRecord('amcContracts', c);
           if (window.RevOpsStore.logAudit) {
             window.RevOpsStore.logAudit('AMC PM Visits', c.contractNumber, 'COMPLETE_PM', 'Completed PM visit ' + qk + ' for ' + c.customerName + ' (' + c.contractNumber + ') by ' + engName, null, c.pmVisits[qk]);
           }

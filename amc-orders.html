@@ -583,8 +583,15 @@
           employeeId: localStorage.getItem('employeeId') || ''
         };
 
-        orders.unshift(orderObj);
-        window.RevOpsStore.saveCollection('amcOrders', orders);
+        // Never reuse an id already taken (numbering is by list length).
+        var seq = orders.length + 1;
+        while (orders.some(function(o) { return o.id === orderObj.id; })) {
+          seq++;
+          orderObj.id = orderObj.orderNumber = 'AMC-ORD-' + new Date().getFullYear() + '-' + String(seq).padStart(3, '0');
+        }
+        // saveRecord (2026-12-11): saves to the shared database, not just
+        // this browser (saveCollection was browser-only).
+        window.RevOpsStore.saveRecord('amcOrders', orderObj);
 
         // Close the loop on the source quotation so it can't be converted
         // into a second, duplicate order by mistake.
@@ -593,7 +600,7 @@
           var quote = quotes.find(function(q) { return q.id === sourceQuoteId; });
           if (quote) {
             quote.status = 'Converted to Order';
-            window.RevOpsStore.saveCollection('amcQuotations', quotes);
+            window.RevOpsStore.saveRecord('amcQuotations', quote);
           }
         }
 

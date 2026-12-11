@@ -523,16 +523,23 @@
           // status/approvalLevel are preserved exactly as they were,
           // not overwritten on every save.
           var idx = quotes.findIndex(function(q) { return q.id === id; });
-          if (idx !== -1) quotes[idx] = Object.assign(quotes[idx], quoteObj);
+          if (idx !== -1) { quotes[idx] = Object.assign(quotes[idx], quoteObj); quoteObj = quotes[idx]; }
         } else {
           // New quote: no approval workflow exists on this screen yet
           // (unlike Quotations/Orders/Invoices), so it starts Approved.
           quoteObj.status = 'Approved';
           quoteObj.approvalLevel = 'MD Approved';
+          // Never reuse an id already taken (numbering is by list length).
+          var qSeq = quotes.length + 1;
+          while (quotes.some(function(q) { return q.id === quoteObj.id; })) {
+            qSeq++;
+            quoteObj.id = quoteObj.quoteNumber = 'AMC-QUO-' + new Date().getFullYear() + '-' + String(qSeq).padStart(3, '0');
+          }
           quotes.unshift(quoteObj);
         }
 
-        window.RevOpsStore.saveCollection('amcQuotations', quotes);
+        // saveRecord (2026-12-11): shared database, not just this browser.
+        window.RevOpsStore.saveRecord('amcQuotations', quoteObj);
         closeAmcQuoteModal();
         renderAmcQuotesTable();
       }
