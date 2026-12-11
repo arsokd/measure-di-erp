@@ -501,6 +501,14 @@ Firebase address.
 
 - **>>> NEXT SESSION START HERE (agreed with owner 2026-12-11) <<<**
   Suggested order (owner to pick):
+  00. **WAITING ON OWNER (2026-12-11, later):** (a) OK to publish the
+     AMC-sync fix + Roadmap weekly fix to the live app (claude branch
+     `5b4aee5`, demo `d0b6244`, CI green) - see the entry below;
+     (b) the demo Firebase project `measure-di-erp-demo` → switch to
+     pay-as-you-go (Blaze) + ₹500 budget alert, one step at a time, as
+     `measuredichennai@gmail.com`; (c) then owner opens
+     `https://measuredi-k30-erp-demo.netlify.app/demo-data.html` as admin
+     and clicks **Fill demo data**.
   0. The new scorecards / AMC-as-revenue change is LIVE (owner OK'd
      2026-12-11, `main` at `178b562`). Ask the owner if the live
      dashboards look right, and remind them: open old Service and Parts orders and pick "Parts
@@ -520,6 +528,44 @@ Firebase address.
   4. Telegram bot token (from owner's @BotFather chat) - deferred.
   5. Ask: is the "client dry-run" and FY26-27 bulk backfill Stage B/C
      still wanted? (Pending/parked section.)
+
+- **2026-12-11 (later) — AMC SYNC BUG FIX + ROADMAP WEEKLY FIX (ON DEMO,
+  NOT LIVE - waiting for owner's OK).** Found while preparing demo data:
+  AMC Quotations / Orders / Invoices were saved ONLY in the browser they
+  were typed in (never reached Firestore, no listener), AMC Contracts were
+  saved locally and then pruned by the listener, the AMC Contracts and
+  Service Leads pages showed built-in FAKE sample records on the real app,
+  and Training Log / Roadmap review ticks / Growth Pace were saved but
+  never pulled down on other devices. So the live "AMC counted as revenue"
+  only counts AMC orders stored in the viewing browser. Fix (`0c2b035`):
+  saveRecord everywhere, listeners added, samples only offline, AMC invoice
+  ids use "-" not "/", and a ONE-TIME per-browser rescue
+  (`_rescueLocalOnlyRecords` in store.js) uploads each browser's existing
+  AMC/service-lead records before the listener could prune them (a record
+  whose id is already taken by a DIFFERENT record is uploaded under a new
+  id, never overwrites; fake sample ids `amc_00x`/`srv_lead_00x` dropped).
+  **After it goes live, ask the team to open the AMC pages once on every
+  browser/phone they used for AMC** so their records upload. Also
+  `5b4aee5`: Roadmap Weekly view for the current month showed a future
+  (empty) week, and the Weekly "Team Avg Daily Productivity Score" was
+  always blank - both fixed. User Guide EN/TA/HI note added. Tests:
+  `testLocalOnlyAmcRescue`, `testRoadmapWeeklyAnchor`; CI green.
+- **2026-12-11 — DEMO-ONLY "Fill demo data" page (ON DEMO).** Owner: "nothing
+  should be empty in any dashboard in Demo." `demo-data.html` +
+  `js/demo-data-fill.js` exist ONLY on the `demo` branch (never cherry-pick
+  them to main; the page also refuses any database other than
+  `measure-di-erp-demo`). Admin clicks Fill → ~5,100 made-up records,
+  Apr 2024 → today, ids `demofill_*` (re-run refreshes, "Remove demo data"
+  deletes only them). Adds 3 Aditya demo staff (E-DA1..3) and inactive
+  quarterly "new hire" demo employees (E-DH..). Checked here offline from
+  an empty start: Executive Dashboard (all 3 FYs x All/Aditya), Roadmap
+  (all cadences, FY24-25/25-26/current month), Productivity, K-30, AOP,
+  My Scorecard, Service Spares, Parts Sales - no empty cards. Known: Roadmap
+  "App Usage (active that week)" is 0% for PAST weeks (the app keeps only
+  each person's last-active time). "Today"/"this week" cards need a re-run
+  of Fill now and then. Why the demo looked empty: the demo Firestore hit
+  the free daily read quota (429) - every page load reads every document,
+  so the owner agreed to move the demo project to Blaze with a ₹500 alert.
 
 - **2026-12-11 — NEW SCORECARDS + AMC COUNTED AS REVENUE (DONE, LIVE).**
   Owner checked demo and said publish; on `main` as `178b562` (= `ea05115`
