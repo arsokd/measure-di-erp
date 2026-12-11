@@ -249,7 +249,11 @@ function _rmInPeriod(dateStr, period) {
 function _rmAnchorDate(filters) {
   var m = /^(\d{4})-(\d{2})$/.exec(filters.yearMonth);
   if (!m) return new Date();
-  return new Date(parseInt(m[1], 10), parseInt(m[2], 10), 0, 23, 59, 59); // last instant of that month
+  var monthEnd = new Date(parseInt(m[1], 10), parseInt(m[2], 10), 0, 23, 59, 59); // last instant of that month
+  // The current month's Weekly view used to show the month's LAST week -
+  // still in the future, so always empty. Never anchor past today (2026-12-11).
+  var now = new Date();
+  return monthEnd > now ? now : monthEnd;
 }
 
 function _rmFyQuarterStartMonth(month) {
@@ -646,11 +650,15 @@ function _rmPointDefs() {
         {
           cadence: 'Weekly', label: 'Team Avg Daily Productivity Score', format: 'percent', formula: 'Average of each employee\'s Ratified Daily Productivity Score (Attendance + DWM) for this month',
           compute: function(period, filters) {
-            if (!period.yearMonth) return null;
+            // A Weekly period carries no yearMonth, which left this Weekly
+            // metric always blank - use the month the week ends in (2026-12-11).
+            var lastDay = period.end ? new Date(period.end.getTime() - 86400000) : null;
+            var ym = period.yearMonth || (lastDay ? lastDay.getFullYear() + '-' + String(lastDay.getMonth() + 1).padStart(2, '0') : null);
+            if (!ym) return null;
             var attendance = window.RevOpsStore.getCollection('attendance') || [];
             var dwmActivities = window.RevOpsStore.getCollection('dwmActivities') || [];
             var rows = activeEmployees.filter(function(e) { return _rmMatchesEmployee(e, filters); }).map(function(emp) {
-              return window.RevOpsStore.getProductivityForMonth(emp.employeeId, period.yearMonth, attendance, dwmActivities);
+              return window.RevOpsStore.getProductivityForMonth(emp.employeeId, ym, attendance, dwmActivities);
             }).filter(function(r) { return r.daysScored > 0; });
             return { value: rows.length > 0 ? (rows.reduce(function(s, r) { return s + r.avgScore; }, 0) / rows.length) : 0, note: '' };
           }

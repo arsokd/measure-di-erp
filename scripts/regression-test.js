@@ -353,6 +353,43 @@ async function testLocalOnlyAmcRescue(browser) {
   return failures;
 }
 
+// Roadmap Weekly view: the current month's weeks never lie in the future
+// (they used to be anchored at the month's last day, so always empty), and
+// the Weekly "Team Avg Daily Productivity Score" is no longer always blank.
+async function testRoadmapWeeklyAnchor(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/roadmap-dashboard.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(function () {
+    var now = new Date();
+    var ym = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    var anchor = _rmAnchorDate({ yearMonth: ym });
+    var weeks = _rmGeneratePeriods('Weekly', anchor, 4);
+    var past = _rmAnchorDate({ yearMonth: '2025-03' });
+    var d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var dd = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+    window.RevOpsStore.saveCollection('attendance', [{ id: 'wk_att1', employeeId: 'E-002', date: dd, status: 'Completed', finalScore: 80 }]);
+    setRoadmapCadence('Weekly');
+    var ms = document.getElementById('roadmap-month-select');
+    if (ms && Array.from(ms.options).some(function (o) { return o.value === ym; })) { ms.value = ym; renderRoadmapDashboard(); }
+    var txt = document.getElementById('roadmap-cards-container').innerText.replace(/\n+/g, '|');
+    var m = txt.match(/Team Avg Daily Productivity Score\|([^|]*)/);
+    return {
+      lastWeekEndOk: weeks[weeks.length - 1].end.getTime() <= now.getTime() + 1000,
+      pastIsMonthEnd: past.getFullYear() === 2025 && past.getMonth() === 2 && past.getDate() === 31,
+      monthShown: !!(ms && ms.value === ym),
+      prod: m ? m[1] : null
+    };
+  });
+  assertTrue(r.lastWeekEndOk, 'Roadmap weekly: current month weeks end today, not in the future', failures);
+  assertTrue(r.pastIsMonthEnd, 'Roadmap weekly: a past month still ends on its last day', failures);
+  if (r.monthShown) assertTrue(r.prod && r.prod !== '—', 'Roadmap weekly: Team Avg Daily Productivity Score shows a number - got ' + r.prod, failures);
+  assertTrue(pageErrors.length === 0, 'Roadmap weekly: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
 async function testLeadServiceAmcScorecards(browser) {
   const failures = [];
   const { page, pageErrors } = await newPage(browser);
@@ -8161,7 +8198,8 @@ const TESTS = [
   ['Company filter on Leads/Quotations/Orders/Invoices lists: narrows to one company, old no-company records count as Measure DI, choice is remembered, approval links show all', testSalesListCompanyFilter],
   ['AOP target split per company: last year\'s share suggestion, split must add up, drives AOP page / Dashboard / K-30 Rollup per company', testAopCompanySplit],
   ['New scorecards: AMC counted as revenue, Parts/Service/AMC split, leads + win rate, follow-ups won vs lost, service tickets + days to resolve, on Executive + Roadmap dashboards', testLeadServiceAmcScorecards],
-  ['AMC Quotes/Orders/Invoices/Contracts + Service Leads sync to the database; one-time rescue of browser-only records (no overwrite, no samples)', testLocalOnlyAmcRescue]
+  ['AMC Quotes/Orders/Invoices/Contracts + Service Leads sync to the database; one-time rescue of browser-only records (no overwrite, no samples)', testLocalOnlyAmcRescue],
+  ['Roadmap Weekly view: current month shows the latest week (not a future one); weekly productivity score not blank', testRoadmapWeeklyAnchor]
 ];
 
 (async () => {
