@@ -390,6 +390,62 @@ async function testRoadmapWeeklyAnchor(browser) {
   return failures;
 }
 
+// Bulk templates (2026-12-11): AMC templates carry Company (+ salesperson
+// on AMC Orders) and a new Service Tickets template feeds the ticket
+// scorecards.
+async function testBulkTemplatesAmcCompanyAndTickets(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(600);
+  const r = await page.evaluate(async function () {
+    var S = window.RevOpsStore;
+    ['amcOrders', 'amcInvoices', 'serviceTickets'].forEach(function (c) { S.saveCollection(c, []); });
+    var tO = S.getPrescribedCsvTemplate('amcOrders');
+    var tT = S.getPrescribedCsvTemplate('serviceTickets');
+    var legendText = tO.legendGrid.map(function (row) { return row.join(','); }).join('\n');
+    var up = function (col, rows) { return new Promise(function (res) { S.bulkUploadItems(col, rows, function () { res(); }); }); };
+    await up('amcOrders', [{ company: 'Aditya', customerPo: 'PO-BT-1', customerName: 'BT Cust', startDate: '2026-06-10', endDate: '2027-06-09', amount: '200000', grandTotal: '236000', status: 'Active', employeeId: 'E-002' }]);
+    var ord = Object.assign({}, S.getCollection('amcOrders')[0]);
+    await up('amcInvoices', [{ company: '', customerName: 'BT Cust', orderRef: 'PO-BT-1', invoiceDate: '15/06/2026', taxableAmount: '100000', gstAmount: '18000', grandTotal: '118000', status: 'Approved' }]);
+    var inv = Object.assign({}, S.getCollection('amcInvoices')[0]);
+    await up('serviceTickets', [
+      { ticketNumber: 'TKT/BT/1', company: 'Measure DI', customerName: 'BT Cust', severity: 'high', status: 'resolved', assignedTo: 'E-002', createdDate: '01/06/2026', resolvedDate: '04/06/2026', csatRating: '5' },
+      { ticketNumber: 'TKT-BT-2', customerName: 'BT Cust', createdDate: '2026-06-10' }
+    ]);
+    var t = S.getCollection('serviceTickets').map(function (x) { return Object.assign({}, x); });
+    var rev = S.getRevenueOrders().filter(function (o) { return o.isAmcOrder; });
+    var inJune = function (d) { var x = S._parseAnyDate(d); return !!x && x.getMonth() === 5 && x.getFullYear() === 2026; };
+    var m = S.getServiceTicketScorecardMetrics(S.getCollection('serviceTickets'), inJune, new Date(2026, 6, 1));
+    var agText = await (await fetch('/auth-guard.js')).text();
+    var opt = agText.indexOf('<option value="serviceTickets">') !== -1 && S.CSV_TEMPLATE_KEY_BY_COLLECTION.serviceTickets === 'serviceTickets';
+    var otherAmcHaveCompany = ['amcQuotations', 'amcInvoices', 'amcContracts'].every(function (k) { return S.getPrescribedCsvTemplate(k).headers.split(',').indexOf('company') !== -1; });
+    return {
+      oHeaders: tO.headers.split(','), tHeaders: tT.headers.split(','), legendHasEmpNote: legendText.indexOf('employeeId — ') !== -1,
+      ordCompany: ord.companyId, bookedByFilled: !!ord.bookedBy && ord.bookedBy !== 'E-002',
+      invCompany: inv.companyId, rev: rev.map(function (o) { return [o.employeeId, o.companyId, o.orderValue]; }),
+      t1: [t[0].id, t[0].status, t[0].severity, t[0].createdDate, t[0].resolvedDate, t[0].csatRating, t[0].companyId],
+      t2: [t[1].id, t[1].status, t[1].createdDate],
+      metrics: [m.raised, m.resolvedCount, m.avgDaysToResolve], opt: opt, otherAmcHaveCompany: otherAmcHaveCompany
+    };
+  });
+  assertTrue(r.oHeaders.indexOf('company') !== -1 && r.oHeaders.indexOf('employeeId') !== -1, 'Bulk templates: AMC Orders template has company + employeeId columns', failures);
+  assertTrue(r.legendHasEmpNote, 'Bulk templates: AMC Orders template explains the employeeId column', failures);
+  assertTrue(r.otherAmcHaveCompany, 'Bulk templates: AMC Quotations / Invoices / Contracts templates have a company column', failures);
+  assertEqual(r.ordCompany, 'company_aditya', 'Bulk templates: AMC Order company "Aditya" saved as Aditya', failures);
+  assertTrue(r.bookedByFilled, 'Bulk templates: AMC Order "booked by" name filled from employeeId', failures);
+  assertEqual(r.rev, [['E-002', 'company_aditya', 200000]], 'Bulk templates: uploaded AMC Order counts as revenue for that salesperson + company', failures);
+  assertEqual(r.invCompany, 'company_aditya', 'Bulk templates: AMC Invoice with blank company inherits its AMC Order\'s company', failures);
+  assertTrue(r.tHeaders.indexOf('resolvedDate') !== -1 && r.tHeaders.indexOf('company') !== -1, 'Bulk templates: Service Tickets template exists with dates + company', failures);
+  assertEqual(r.t1, ['TKT-BT-1', 'Resolved', 'High', '01/06/2026', '2026-06-04', 5, 'company_measuredi'], 'Bulk templates: uploaded ticket stored like the Service Tickets page stores it', failures);
+  assertEqual(r.t2, ['TKT-BT-2', 'Open', '10/06/2026'], 'Bulk templates: blank status = Open, ISO date turned into DD/MM/YYYY', failures);
+  assertEqual(r.metrics, [2, 1, 3], 'Bulk templates: uploaded tickets counted by the ticket scorecards', failures);
+  assertTrue(r.opt, 'Bulk templates: Service Tickets selectable in the Data Center', failures);
+  assertTrue(pageErrors.length === 0, 'Bulk templates: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
 async function testLeadServiceAmcScorecards(browser) {
   const failures = [];
   const { page, pageErrors } = await newPage(browser);
@@ -8199,7 +8255,8 @@ const TESTS = [
   ['AOP target split per company: last year\'s share suggestion, split must add up, drives AOP page / Dashboard / K-30 Rollup per company', testAopCompanySplit],
   ['New scorecards: AMC counted as revenue, Parts/Service/AMC split, leads + win rate, follow-ups won vs lost, service tickets + days to resolve, on Executive + Roadmap dashboards', testLeadServiceAmcScorecards],
   ['AMC Quotes/Orders/Invoices/Contracts + Service Leads sync to the database; one-time rescue of browser-only records (no overwrite, no samples)', testLocalOnlyAmcRescue],
-  ['Roadmap Weekly view: current month shows the latest week (not a future one); weekly productivity score not blank', testRoadmapWeeklyAnchor]
+  ['Roadmap Weekly view: current month shows the latest week (not a future one); weekly productivity score not blank', testRoadmapWeeklyAnchor],
+  ['Bulk templates: AMC Company + salesperson columns, new Service Tickets template feeding the ticket scorecards', testBulkTemplatesAmcCompanyAndTickets]
 ];
 
 (async () => {
