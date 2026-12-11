@@ -501,12 +501,9 @@ Firebase address.
 
 - **>>> NEXT SESSION START HERE (agreed with owner 2026-12-11) <<<**
   Suggested order (owner to pick):
-  0. FIRST: the new scorecards / AMC-as-revenue change is ON DEMO ONLY
-     (see the 2026-12-11 entry below). CI for commit `ea05115` (claude
-     branch) is GREEN (full suite incl. the new test). Ask the owner if
-     the demo looked right, and only on their OK
-     cherry-pick `ea05115` onto `main` and push (= live in ~3 min). Then
-     remind the owner: open old Service and Parts orders and pick "Parts
+  0. The new scorecards / AMC-as-revenue change is LIVE (owner OK'd
+     2026-12-11, `main` at `178b562`). Ask the owner if the live
+     dashboards look right, and remind them: open old Service and Parts orders and pick "Parts
      or Service?" (yellow note on the Dashboard lists how much is
      unmarked); remove any AMC deal that was also typed in as a normal
      order (it would now count twice).
@@ -524,9 +521,9 @@ Firebase address.
   5. Ask: is the "client dry-run" and FY26-27 bulk backfill Stage B/C
      still wanted? (Pending/parked section.)
 
-- **2026-12-11 — NEW SCORECARDS + AMC COUNTED AS REVENUE (ON DEMO,
-  waiting for owner's OK before `main`).** Commit `ea05115` (claude
-  branch) = `ce1b4b6` on demo. Owner asked for, and approved my
+- **2026-12-11 — NEW SCORECARDS + AMC COUNTED AS REVENUE (DONE, LIVE).**
+  Owner checked demo and said publish; on `main` as `178b562` (= `ea05115`
+  claude branch = `ce1b4b6` demo); CI green. Owner asked for, and approved my
   suggestions on: Number of Leads (Open/Won/Lost + win rate; "Order
   Received" counts as Won), Avg follow-ups for Won vs Lost leads (lead +
   its quotations' logged follow-ups; leads with none left out, card shows
@@ -545,7 +542,7 @@ Firebase address.
   they said "New"), Roadmap "Follow-ups Logged" always 0 (read the wrong
   field), Parts Sales page's fake ₹14.5 L. Verified in headless browser
   with sample data; test `testLeadServiceAmcScorecards` added; User Guide
-  EN/TA/HI updated. **Next**: owner checks demo → OK → push to `main`.
+  EN/TA/HI updated.
   Tell owner: if any AMC deal was ALSO typed in as a normal order, it is
   now counted twice - mark/remove those.
 
