@@ -239,10 +239,9 @@ re-reading why first):
 - **DWM, My Scorecard** — single-employee views switched via their own
   picker, not team aggregates; a Company filter would only narrow that
   picker, not change any shown number.
-- **AOP Targets** — the targets themselves are ONE blended number per
-  financial year, not split per company. Filtering only the "actual"
-  side against an unsplit target would show a misleading percentage.
-  Needs a decision first: should targets themselves be split per company?
+- ~~**AOP Targets**~~ — RESOLVED 2026-12-10/11: owner decided targets ARE
+  split per company; AOP page now has its own Company filter with
+  per-company targets + actuals (see Deploy status below).
 
 **Still to do**: the owner needs to go into the Employees page and
 reassign whichever staff actually belong to Aditya (everyone currently
@@ -499,6 +498,22 @@ Firebase address.
 ---
 
 ## ⚠️ Deploy status — read this before assuming anything is live
+
+- **>>> NEXT SESSION START HERE (agreed with owner 2026-12-11) <<<**
+  Suggested order (owner to pick):
+  1. OWNER (no code): on the live AOP page, FY 2026-27, enter the real
+     ₹20 Cr split (check the Suggestion box's real last-year share first;
+     if Aditya looks too small, re-tag old Aditya records via Data Center
+     → Change Company of Old Records), then Edit Vertical Breakdown for
+     All / Measure DI / Aditya (FY26-27 verticals are still old 4-month
+     defaults). Ask whether it's done and if the numbers looked right.
+  2. OWNER (no code): Employees page → set Company = Aditya for Aditya staff.
+  3. The two live tests (Gmail send by a real @measuredi.com login;
+     admin password reset on a dummy employee) - see the NEXT SESSION
+     note below for exact steps/screenshots.
+  4. Telegram bot token (from owner's @BotFather chat) - deferred.
+  5. Ask: is the "client dry-run" and FY26-27 bulk backfill Stage B/C
+     still wanted? (Pending/parked section.)
 
 - **2026-12-11 — LEADS: SUPER ADMINS SEE EVERY LEAD (DONE, LIVE).**
   Owner reported not seeing leads entered since 8 Oct 2026 on the live

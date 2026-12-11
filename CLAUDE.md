@@ -245,8 +245,17 @@ Shared filtering lives in `js/store.js`:
   Follow-ups Due popup are deliberately NOT company-filtered.
 
 See `PROGRESS.md` for exactly which pages have this filter and which
-don't (a few are deliberately excluded — single-employee views, and one
-page whose underlying targets aren't split per-company yet).
+don't (a few are deliberately excluded — single-employee views).
+
+**AOP targets per company (since 2026-12-10)**: the FY's benchmark record
+in `aopTargets` carries `companySplit: {company_measuredi: {total,
+verticals}, company_aditya: {...}}`. ALWAYS read targets through
+`RevOpsStore.getAopTargets(fy, companyId)` (used by AOP page, Executive
+Dashboard, K-30 Rollup, My Scorecard) - never hard-code target numbers in
+a page again (the Dashboard did, and silently disagreed with the AOP
+page). A company with no split returns `splitSet:false` → show "Not set",
+never the group number. `getWonOrderShareByCompany(fy)` gives the
+"last year's share" suggestion.
 
 ## Git / deploy discipline
 
