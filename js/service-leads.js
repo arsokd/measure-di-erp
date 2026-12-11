@@ -236,7 +236,10 @@ var activeServiceLeads = [];
         var hasSpareParts = list.some(function(l) { return l.serviceType === 'Spare Parts Lead' || l.serviceType === 'Spare Parts Supply'; });
         var hasPaidService = list.some(function(l) { return l.serviceType === 'Paid Service Lead' || l.serviceType === 'Paid Service'; });
 
-        if (list.length === 0 || !hasSpareParts || !hasPaidService) {
+        // Built-in sample leads only in the offline/no-database mode (they
+        // used to be mixed into the real app's list). 2026-12-11.
+        var offlineMode = !(window.RevOpsStore && window.RevOpsStore.isFirebaseAvailable && window.RevOpsStore.isFirebaseAvailable());
+        if (offlineMode && (list.length === 0 || !hasSpareParts || !hasPaidService)) {
           var defaultLeads = [
             {
               id: "srv_lead_001",
@@ -749,15 +752,9 @@ var activeServiceLeads = [];
           updatedAt: new Date().toISOString()
         };
 
-        if (existing) {
-          var idx = leads.findIndex(function(l) { return l.id === docId; });
-          if (idx !== -1) leads[idx] = newLead;
-        } else {
-          leads.unshift(newLead);
-        }
-
-        if (window.RevOpsStore && window.RevOpsStore.saveCollection) {
-          window.RevOpsStore.saveCollection('serviceLeads', leads);
+        // saveRecord (2026-12-11): shared database, not just this browser.
+        if (window.RevOpsStore && window.RevOpsStore.saveRecord) {
+          window.RevOpsStore.saveRecord('serviceLeads', newLead);
           if (window.RevOpsStore.logAudit) {
             window.RevOpsStore.logAudit('Service Leads', newLead.leadNumber, existing ? 'UPDATE' : 'CREATE', (existing ? 'Updated service lead ' : 'Created new service lead ') + newLead.leadNumber + ' - ' + newLead.customerName + ' (' + newLead.serviceType + ')', existing, newLead);
           }

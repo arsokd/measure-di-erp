@@ -284,6 +284,75 @@ async function testAopCompanySplit(browser) {
 // raised + average days to resolve - on BOTH the Executive Dashboard and
 // the ₹100 Cr Roadmap dashboard's Key Scorecards strip.
 // ---------------------------------------------------------------------
+// AMC Quotes/Orders/Invoices/Contracts + Service Leads used to be saved only
+// in the browser they were typed in. Now they sync; the one-time rescue
+// uploads each browser's local records (never the fake samples, never
+// overwriting a different record that already holds the same id).
+async function testLocalOnlyAmcRescue(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/amc-orders.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(500);
+  const r = await page.evaluate(async function () {
+    var S = window.RevOpsStore;
+    var remote = { amcOrders: { 'AMC-ORD-2026-001': { customerName: 'Other Branch Co', amount: 5000, startDate: '2026-05-01' } } };
+    var fakeDb = {
+      collection: function (col) {
+        remote[col] = remote[col] || {};
+        return { doc: function (id) {
+          return {
+            get: function () { var d = remote[col][id]; return Promise.resolve({ exists: !!d, data: function () { return d; } }); },
+            set: function (data) { remote[col][id] = Object.assign({}, remote[col][id] || {}, data); return Promise.resolve(); }
+          };
+        } };
+      }
+    };
+    window.db = fakeDb;
+    ['amcOrders', 'amcInvoices', 'amcContracts'].forEach(function (c) { localStorage.removeItem('localOnlyRescued_' + c); });
+    S.saveCollection('amcOrders', [
+      { id: 'AMC-ORD-2026-001', customerName: 'My Customer', amount: 100000, startDate: '2026-06-01' },
+      { id: 'AMC-ORD-2026-002', customerName: 'Second Customer', amount: 200000, startDate: '2026-06-02' }
+    ]);
+    S.saveCollection('amcInvoices', [{ id: 'INV/AMC/2026-27/001', invoiceNumber: 'INV/AMC/2026-27/001', customerName: 'My Customer', grandTotal: 118000, invoiceDate: '2026-06-03' }]);
+    S.saveCollection('amcContracts', [
+      { id: 'amc_001', customerName: 'Sample', annualValue: 1 },
+      { id: 'amc_177000', customerName: 'Real Contract', annualValue: 90000, startDate: '2026-04-01' }
+    ]);
+    ['amcOrders', 'amcInvoices', 'amcContracts'].forEach(function (c) { S._rescueLocalOnlyRecords(c); });
+    await new Promise(function (res) { setTimeout(res, 300); });
+    var subscribed = [];
+    var origSub = S.subscribeRealtimeSync;
+    S.subscribeRealtimeSync = function (c) { subscribed.push(c); };
+    S.initRealtimeSyncAll();
+    S.subscribeRealtimeSync = origSub;
+    var localOrders = S.getCollection('amcOrders').map(function (o) { return Object.assign({}, o); });
+    window.db = null;
+    return {
+      remoteOrderIds: Object.keys(remote.amcOrders).sort(),
+      otherKept: remote.amcOrders['AMC-ORD-2026-001'].customerName,
+      mineMoved: Object.keys(remote.amcOrders).filter(function (k) { return remote.amcOrders[k].customerName === 'My Customer'; }),
+      remoteInvoiceIds: Object.keys(remote.amcInvoices || {}),
+      remoteContractIds: Object.keys(remote.amcContracts || {}),
+      localFlags: localOrders.map(function (o) { return !!o._syncFailed; }),
+      uploadedHasFlag: Object.keys(remote.amcOrders).some(function (k) { return '_syncFailed' in remote.amcOrders[k]; }),
+      done: ['amcOrders', 'amcInvoices', 'amcContracts'].map(function (c) { return localStorage.getItem('localOnlyRescued_' + c); }),
+      subscribed: ['amcQuotations', 'amcOrders', 'amcInvoices', 'serviceLeads', 'trainingLog', 'roadmapReviewChecklist', 'growthPaceSettings'].filter(function (c) { return subscribed.indexOf(c) === -1; })
+    };
+  });
+  assertEqual(r.otherKept, 'Other Branch Co', 'AMC rescue: a different record already holding the same id is NOT overwritten', failures);
+  assertTrue(r.mineMoved.length === 1 && r.mineMoved[0].indexOf('AMC-ORD-2026-001-') === 0, 'AMC rescue: the clashing local order is uploaded under a new id - got ' + JSON.stringify(r.mineMoved), failures);
+  assertTrue(r.remoteOrderIds.indexOf('AMC-ORD-2026-002') !== -1, 'AMC rescue: a non-clashing local order is uploaded as-is', failures);
+  assertEqual(r.remoteInvoiceIds, ['INV-AMC-2026-27-001'], 'AMC rescue: invoice id "/" becomes "-" (Firestore ids cannot hold "/")', failures);
+  assertEqual(r.remoteContractIds, ['amc_177000'], 'AMC rescue: built-in sample contract (amc_001) is never uploaded', failures);
+  assertTrue(r.localFlags.every(function (f) { return !f; }), 'AMC rescue: local records lose the _syncFailed flag once uploaded - got ' + JSON.stringify(r.localFlags), failures);
+  assertTrue(!r.uploadedHasFlag, 'AMC rescue: the _syncFailed marker is never written to Firestore', failures);
+  assertEqual(r.done, ['done', 'done', 'done'], 'AMC rescue: runs once per browser (done flag set)', failures);
+  assertEqual(r.subscribed, [], 'AMC rescue: AMC / Service Leads / Training Log / Roadmap ticks / Growth Pace now have live listeners', failures);
+  assertTrue(pageErrors.length === 0, 'AMC rescue: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
 async function testLeadServiceAmcScorecards(browser) {
   const failures = [];
   const { page, pageErrors } = await newPage(browser);
@@ -8091,7 +8160,8 @@ const TESTS = [
   ['Follow-ups Due "Sale Closed" follows the real SOP: routes to whichever of Quotation/Order/Invoice is actually still missing, never assumes the deal is done', testSaleClosedDealChainGating],
   ['Company filter on Leads/Quotations/Orders/Invoices lists: narrows to one company, old no-company records count as Measure DI, choice is remembered, approval links show all', testSalesListCompanyFilter],
   ['AOP target split per company: last year\'s share suggestion, split must add up, drives AOP page / Dashboard / K-30 Rollup per company', testAopCompanySplit],
-  ['New scorecards: AMC counted as revenue, Parts/Service/AMC split, leads + win rate, follow-ups won vs lost, service tickets + days to resolve, on Executive + Roadmap dashboards', testLeadServiceAmcScorecards]
+  ['New scorecards: AMC counted as revenue, Parts/Service/AMC split, leads + win rate, follow-ups won vs lost, service tickets + days to resolve, on Executive + Roadmap dashboards', testLeadServiceAmcScorecards],
+  ['AMC Quotes/Orders/Invoices/Contracts + Service Leads sync to the database; one-time rescue of browser-only records (no overwrite, no samples)', testLocalOnlyAmcRescue]
 ];
 
 (async () => {

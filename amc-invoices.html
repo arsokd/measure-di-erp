@@ -579,7 +579,13 @@
           return;
         }
 
-        var invNum = 'INV/AMC/' + getFinancialYear() + '/' + String(invoices.length + 1).padStart(3, '0');
+        var invSeq = invoices.length + 1;
+        var invNum = 'INV/AMC/' + getFinancialYear() + '/' + String(invSeq).padStart(3, '0');
+        // Never reuse a number already taken (numbering is by list length).
+        while (invoices.some(function(i) { return i.invoiceNumber === invNum; })) {
+          invSeq++;
+          invNum = 'INV/AMC/' + getFinancialYear() + '/' + String(invSeq).padStart(3, '0');
+        }
 
         // Company (legal entity) is inherited from the referenced AMC
         // Order, not independently picked here - same principle as the
@@ -591,7 +597,9 @@
         var invCompanyId = (sourceOrderForCompany && sourceOrderForCompany.companyId) || window.RevOpsStore.getDefaultCompanyId();
 
         var invObj = {
-          id: invNum,
+          // Firestore ids can't contain "/" - the id uses "-", the
+          // invoice number shown/printed keeps its "/" (2026-12-11).
+          id: window.RevOpsStore.firestoreSafeId(invNum),
           invoiceNumber: invNum,
           customerName: document.getElementById('inp-inv-client').value.trim(),
           companyId: invCompanyId,
@@ -607,8 +615,8 @@
           paymentDate: ''
         };
 
-        invoices.unshift(invObj);
-        window.RevOpsStore.saveCollection('amcInvoices', invoices);
+        // saveRecord (2026-12-11): shared database, not just this browser.
+        window.RevOpsStore.saveRecord('amcInvoices', invObj);
         closeAmcInvoiceModal();
         renderAmcInvoicesTable();
       }
@@ -619,7 +627,7 @@
         if (found) {
           found.status = found.status === 'Paid' ? 'Approved' : 'Paid';
           found.paymentDate = found.status === 'Paid' ? new Date().toISOString().slice(0, 10) : '';
-          window.RevOpsStore.saveCollection('amcInvoices', invoices);
+          window.RevOpsStore.saveRecord('amcInvoices', found);
           renderAmcInvoicesTable();
         }
       }

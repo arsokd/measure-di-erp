@@ -2320,6 +2320,97 @@ Object.assign(window.RevOpsStore, {
     this.initRealtimeSyncAll();
   },
 
+  // ============ ONE-TIME RESCUE of browser-only records (2026-12-11) ============
+  // Until 2026-12-11 the AMC Quotations / Orders / Invoices / Contracts and
+  // Service Leads screens saved only into the browser they were used on
+  // (saveCollection), so each such record exists in exactly one browser.
+  // Now that these collections sync, the listener's first snapshot would
+  // prune them as "not in Firestore". So, once per browser per collection,
+  // every local record (except the screens' built-in fake sample records)
+  // is flagged _syncFailed (the prune keeps those) and uploaded; a
+  // successful upload clears the flag. A record whose id is already taken
+  // in Firestore by a DIFFERENT record (two browsers both numbered their
+  // own AMC-ORD-2026-001) is uploaded under a new id instead of
+  // overwriting the other. Ids containing "/" (AMC invoice numbers) are
+  // stored under a "-" version - Firestore ids can't contain "/".
+  LOCAL_ONLY_LEGACY_COLLECTIONS: ['amcQuotations', 'amcOrders', 'amcInvoices', 'amcContracts', 'serviceLeads'],
+  // Only the AMC Contracts / Service Leads screens ever put their fake
+  // samples into a database-connected browser, and those ids can't clash
+  // with real ones (real ones carry a timestamp). The AMC Quote/Order/
+  // Invoice samples were only ever created offline, and their ids
+  // (AMC-ORD-2026-001...) are exactly what a REAL first record gets - so
+  // they must NOT be listed here.
+  LOCAL_ONLY_SAMPLE_IDS: ['amc_001', 'amc_002', 'amc_003', 'amc_004',
+    'srv_lead_001', 'srv_lead_002', 'srv_lead_003', 'srv_lead_004', 'srv_lead_005', 'srv_lead_006', 'srv_lead_007'],
+
+  firestoreSafeId: function(id) {
+    return String(id || '').replace(/\//g, '-');
+  },
+
+  _rescueLocalOnlyRecords: function(colName) {
+    var self = this;
+    var flagKey = 'localOnlyRescued_' + colName;
+    try { if (localStorage.getItem(flagKey) === 'done') return; } catch (e) { return; }
+    if (!window.db) return;
+    var items = this.getCollection(colName) || [];
+    var samples = this.LOCAL_ONLY_SAMPLE_IDS;
+    // The screens' own built-in fake sample records (fixed ids) are
+    // never uploaded to the real database.
+    var sampleMatch = function(it) { return samples.indexOf(it.id) !== -1; };
+    var toUpload = [];
+    var kept = [];
+    items.forEach(function(it) {
+      if (!it || !it.id) return;
+      if (sampleMatch(it)) return; // fake sample: drop, never upload
+      // A copy: the listener may merge a clashing remote record into the
+      // live cached object before the upload check below has run.
+      it = Object.assign({}, it, { id: self.firestoreSafeId(it.id) });
+      it._syncFailed = true;
+      kept.push(it);
+      toUpload.push(it);
+    });
+    this.saveCollection(colName, kept);
+    if (toUpload.length === 0) {
+      try { localStorage.setItem(flagKey, 'done'); } catch (e) {}
+      return;
+    }
+    var keyFields = function(r) { return JSON.stringify([r.customerName || '', r.amount || r.annualValue || r.estimatedValue || r.grandTotal || 0, r.startDate || r.invoiceDate || r.createdDate || '']); };
+    var jobs = toUpload.map(function(rec) {
+      var ref = window.db.collection(colName).doc(rec.id);
+      return ref.get().then(function(snap) {
+        var target = rec;
+        if (snap.exists && keyFields(snap.data()) !== keyFields(rec)) {
+          var newId = rec.id + '-' + Math.random().toString(36).substr(2, 4);
+          var list = self.getCollection(colName) || [];
+          var idx = list.findIndex(function(x) { return x.id === rec.id && keyFields(x) === keyFields(rec); });
+          target = Object.assign({}, rec, { id: newId });
+          if (idx >= 0) { list[idx] = target; self.saveCollection(colName, list); }
+        } else if (snap.exists) {
+          self._setSyncFailedFlag(colName, rec.id, false); // same record already there
+          return true;
+        }
+        var clean = self.sanitizeRecord(target);
+        delete clean._syncFailed;
+        return window.db.collection(colName).doc(target.id).set(clean, { merge: true }).then(function() {
+          self._setSyncFailedFlag(colName, target.id, false);
+          // On a clash the id rec.id now belongs to the OTHER (remote)
+          // record locally too - it needs no flag.
+          if (target.id !== rec.id) self._setSyncFailedFlag(colName, rec.id, false);
+          return true;
+        });
+      }).catch(function(err) {
+        console.warn('Could not upload local ' + colName + ' record ' + rec.id + ':', err);
+        return false;
+      });
+    });
+    Promise.all(jobs).then(function(results) {
+      if (results.every(Boolean)) {
+        try { localStorage.setItem(flagKey, 'done'); } catch (e) {}
+        console.log('✅ Uploaded ' + results.length + ' browser-only ' + colName + ' record(s) to Firestore.');
+      }
+    });
+  },
+
   initRealtimeSyncAll: function() {
     if (!this.isFirebaseAvailable()) return;
     // Every Master Data lookup list (Master Data hub tabs) belongs here too:
@@ -2328,10 +2419,17 @@ Object.assign(window.RevOpsStore, {
     // that change back down, so two devices on the same account silently
     // diverge forever (e.g. one shows 3 HSN codes, another shows 5) - each
     // only ever sees whatever it personally added.
-    var collections = ['employees', 'kraTargets', 'aopTargets', 'orders', 'dwmActivities', 'attendance', 'leads', 'payments', 'reviews', 'expenses', 'projectsMaster', 'clientsMaster', 'sparePartsMaster', 'expenseSplits', 'travelPolicyMaster', 'travelApprovals', 'budgets', 'serviceTickets', 'quotations', 'invoices', 'productsMaster', 'clientEquipmentMaster', 'amcContracts', 'bankDetailsMaster', 'companyMaster', 'leadSourceMaster', 'industryVerticalMaster', 'projectSectorMaster', 'verticalClassificationMaster', 'currencyMaster', 'hsnCodeMaster', 'sparePartCategoryMaster', 'complaintCategoryMaster', 'slaResponseTierMaster', 'amcContractTierMaster', 'pmVisitFrequencyMaster', 'amcInvoicingMilestoneMaster', 'amcContractDurationMaster', 'componentsMaster', 'productBomLines', 'commitments', 'monthlyPlans', 'userActivity'];
+    var collections = ['employees', 'kraTargets', 'aopTargets', 'orders', 'dwmActivities', 'attendance', 'leads', 'payments', 'reviews', 'expenses', 'projectsMaster', 'clientsMaster', 'sparePartsMaster', 'expenseSplits', 'travelPolicyMaster', 'travelApprovals', 'budgets', 'serviceTickets', 'quotations', 'invoices', 'productsMaster', 'clientEquipmentMaster', 'amcContracts', 'bankDetailsMaster', 'companyMaster', 'leadSourceMaster', 'industryVerticalMaster', 'projectSectorMaster', 'verticalClassificationMaster', 'currencyMaster', 'hsnCodeMaster', 'sparePartCategoryMaster', 'complaintCategoryMaster', 'slaResponseTierMaster', 'amcContractTierMaster', 'pmVisitFrequencyMaster', 'amcInvoicingMilestoneMaster', 'amcContractDurationMaster', 'componentsMaster', 'productBomLines', 'commitments', 'monthlyPlans', 'userActivity',
+      // Added 2026-12-11: these were saved/read only in each browser (AMC
+      // module, Service Leads) or saved to Firestore but never pulled down
+      // on other devices (Training Log, Roadmap review ticks, Growth Pace).
+      'amcQuotations', 'amcOrders', 'amcInvoices', 'serviceLeads', 'trainingLog', 'roadmapReviewChecklist', 'growthPaceSettings'];
     var self = this;
     collections.forEach(function(colName) {
       try {
+        // Upload this browser's local-only records BEFORE the listener's
+        // first snapshot would otherwise prune them as "deleted remotely".
+        if (self.LOCAL_ONLY_LEGACY_COLLECTIONS.indexOf(colName) !== -1) self._rescueLocalOnlyRecords(colName);
         self.subscribeRealtimeSync(colName);
       } catch (e) {
         console.warn("Error initializing sync for " + colName + ":", e);
