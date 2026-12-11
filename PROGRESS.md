@@ -509,8 +509,7 @@ Firebase address.
   Director, Sales Head (Murugan) - the only Super Admins - see all.
   `canViewAllTeamLeads()` in `js/leads.js` now: super_admin OR Director
   OR the tick. Test Part B2 added; Employees note + User Guide updated.
-  Live (deploy green). **Waiting on**: owner to confirm the Oct-8+ leads
-  now show (Leads → All FYs + All Companies, Ctrl+Shift+R first).
+  Live (deploy green). **Owner confirmed 2026-12-11: leads now visible.**
 
 - **2026-12-10 (late) — AOP TARGET SPLIT PER COMPANY: DONE, LIVE on
   Firebase** (owner OK'd; `main` at `1b35593`, deploy run green).
