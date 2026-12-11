@@ -384,14 +384,15 @@
         }
 
         var employees = window.RevOpsStore.getCollection('employees') || [];
-        var rawOrders = window.RevOpsStore.getCollection('orders') || [];
+        // Revenue = normal Orders + AMC Orders (owner decision 2026-12-11).
+        var rawOrders = window.RevOpsStore.getRevenueOrders();
         var rawLeads = window.RevOpsStore.getCollection('leads') || [];
         var aopTargets = window.RevOpsStore.getCollection('aopTargets') || [];
 
-        if ((!rawOrders || rawOrders.length === 0) && window.RevOpsStore && window.RevOpsStore.initSeedData) {
+        if ((window.RevOpsStore.getCollection('orders') || []).length === 0 && window.RevOpsStore && window.RevOpsStore.initSeedData) {
           window.RevOpsStore.initSeedData();
           employees = window.RevOpsStore.getCollection('employees') || [];
-          rawOrders = window.RevOpsStore.getCollection('orders') || [];
+          rawOrders = window.RevOpsStore.getRevenueOrders();
           rawLeads = window.RevOpsStore.getCollection('leads') || [];
           aopTargets = window.RevOpsStore.getCollection('aopTargets') || [];
         }
@@ -429,19 +430,19 @@
         // Filter Orders for Current Period
         function filterOrdersList(ordList, rangeStart, rangeEnd) {
           return ordList.filter(function(ord) {
-            // FY Filter
-            if (selectedFy !== 'All') {
+            // Period filter: the period's own date range decides. (Until
+            // 2026-12-11 the FY filter was ALSO applied, which threw away
+            // every order of the comparison period whenever it fell in the
+            // previous FY - Full Year, Q1, H1, April MTD - so the trend
+            // badge always said "New" instead of a real comparison.) An
+            // order with no readable date still falls back to the FY check.
+            var d = parseAppDate(window.RevOpsStore.getOrderDate(ord));
+            if ((rangeStart || rangeEnd) && d) {
+              if (rangeStart && d < rangeStart) return false;
+              if (rangeEnd && d > rangeEnd) return false;
+            } else if (selectedFy !== 'All') {
               var ordFy = typeof getFinancialYear === 'function' ? getFinancialYear(window.RevOpsStore.getOrderDate(ord), ord.invoiceNumber) : '2025-26';
               if (ordFy !== selectedFy) return false;
-            }
-
-            // Date Range Filter (only when not 'Full' or when selectedFy === 'All')
-            if ((currentPreset !== 'Full' || selectedFy === 'All') && (rangeStart || rangeEnd)) {
-              var d = parseAppDate(window.RevOpsStore.getOrderDate(ord));
-              if (d) {
-                if (rangeStart && d < rangeStart) return false;
-                if (rangeEnd && d > rangeEnd) return false;
-              }
             }
 
             // Vertical Filter
@@ -511,6 +512,41 @@
 
         // Render KPI Scorecards
         renderKpiScorecards(currRev, prevRev, periodCompanyTarget, periodSalesTarget, periodServiceTarget, periodProjectsTarget, periodInfo);
+
+        // Leads, Follow-ups, Service Tickets and Service & Spares split
+        // (2026-12-11). Counted by the same RevOpsStore helpers the ₹100 Cr
+        // Roadmap dashboard uses, so the two pages always agree.
+        try {
+          var makeInPeriod = function(rangeStart, rangeEnd) {
+            return function(dateStr) {
+              if (rangeStart || rangeEnd) {
+                var d = parseAppDate(dateStr);
+                if (!d) return false;
+                if (rangeStart && d < rangeStart) return false;
+                if (rangeEnd && d > rangeEnd) return false;
+                return true;
+              }
+              if (selectedFy !== 'All') return typeof getFinancialYear === 'function' && getFinancialYear(dateStr) === selectedFy;
+              return true;
+            };
+          };
+          var scopedLeads = rawLeads.filter(function(l) {
+            if (selectedVertical !== 'All' && classifyVerticalForAopBucket(l.vertical) !== selectedVertical) return false;
+            if (selectedEmpId !== 'All' && l.employeeId !== selectedEmpId) return false;
+            return true;
+          });
+          var allQuotes = window.RevOpsStore.getCollection('quotations') || [];
+          var tickets = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getCollection('serviceTickets') || [], selectedCompany);
+          var hasPrev = !!(prevStart || prevEnd);
+          renderExtraScorecards({
+            leads: window.RevOpsStore.getLeadScorecardMetrics(scopedLeads, allQuotes, makeInPeriod(currStart, currEnd)),
+            prevLeads: hasPrev ? window.RevOpsStore.getLeadScorecardMetrics(scopedLeads, allQuotes, makeInPeriod(prevStart, prevEnd)) : null,
+            tickets: window.RevOpsStore.getServiceTicketScorecardMetrics(tickets, makeInPeriod(currStart, currEnd)),
+            prevTickets: hasPrev ? window.RevOpsStore.getServiceTicketScorecardMetrics(tickets, makeInPeriod(prevStart, prevEnd)) : null,
+            split: window.RevOpsStore.getServiceRevenueSplit(currentOrders),
+            prevSplit: hasPrev ? window.RevOpsStore.getServiceRevenueSplit(previousOrders) : null
+          }, periodInfo);
+        } catch (eX) { console.error("Extra scorecards error:", eX); }
         renderHrSnapshot(employees, periodInfo);
 
         // Render Vertical Progress Bars
@@ -816,6 +852,71 @@
             </div>
           </div>
         `;
+      }
+
+      // Leads / Follow-ups / Service Tickets / Service & Spares split cards
+      // (owner request 2026-12-11). m = the RevOpsStore scorecard metrics.
+      function renderExtraScorecards(m, periodInfo) {
+        var grid = document.getElementById('kpi-extra-scorecards-grid');
+        if (!grid) return;
+        var prevLabel = periodInfo.prevLabel || 'Prev';
+        var hasPrev = !!m.prevLeads;
+        function trend(curr, prev) { return hasPrev ? calculateTrendBadge(curr, prev, prevLabel) : ''; }
+        // Lower is better (days to resolve): green when it went down.
+        function trendLowerBetter(curr, prev) {
+          if (!hasPrev || curr === null || prev === null || prev === 0) return '';
+          var diff = curr - prev;
+          var good = diff <= 0;
+          return '<span class="inline-flex items-center text-xs font-bold ' + (good ? 'text-emerald-700 bg-emerald-50 border-emerald-300' : 'text-rose-700 bg-rose-50 border-rose-300') + ' border px-2.5 py-1 rounded-full">' +
+            (diff <= 0 ? '▼ ' : '▲ ') + Math.abs(diff).toFixed(1) + ' days vs ' + escapeHtml(prevLabel) + '</span>';
+        }
+        function fmt1(v) { return (v === null || v === undefined) ? '—' : (Math.round(v * 10) / 10).toFixed(1); }
+        function card(borderClass, title, badge, valueHtml, subHtml) {
+          return '<div class="bg-white p-5 rounded-2xl shadow-xs border-4 ' + borderClass + ' flex flex-col justify-between">' +
+            '<div><div class="flex items-center justify-between gap-2 mb-2">' +
+            '<span class="text-sm font-bold uppercase tracking-wider text-slate-500">' + title + '</span>' + (badge || '') + '</div>' +
+            '<div class="text-3xl font-black text-slate-900 tracking-tight">' + valueHtml + '</div>' +
+            '<div class="text-sm text-slate-500 mt-1">' + subHtml + '</div></div></div>';
+        }
+
+        var L = m.leads, T = m.tickets, S = m.split;
+        var pL = m.prevLeads || {}, pT = m.prevTickets || {}, pS = m.prevSplit || {};
+
+        var leadsCard = card('border-sky-600', 'Number of Leads', trend(L.total, pL.total), String(L.total),
+          'Open <b class="text-slate-700">' + L.open + '</b> &bull; Won <b class="text-emerald-700">' + L.won + '</b> &bull; Lost <b class="text-rose-700">' + L.lost + '</b>' +
+          (L.trashed ? ' &bull; Trashed ' + L.trashed : '') +
+          '<br>Win rate: <b class="text-slate-700">' + (L.winRate === null ? '—' : Math.round(L.winRate) + '%') + '</b> <span class="text-xs">(won ÷ (won + lost))</span>');
+
+        var fuCard = card('border-teal-600', 'Avg Follow-ups per Lead', '',
+          '<span class="text-emerald-700">' + fmt1(L.avgFollowUpsWon) + '</span> <span class="text-base font-bold text-slate-400">Won</span>' +
+          ' &nbsp;<span class="text-rose-700">' + fmt1(L.avgFollowUpsLost) + '</span> <span class="text-base font-bold text-slate-400">Lost</span>',
+          'Based on ' + L.wonWithFollowUps + ' of ' + L.won + ' won and ' + L.lostWithFollowUps + ' of ' + L.lost + ' lost leads with logged follow-ups (lead + its quotations).');
+
+        var raisedCard = card('border-orange-600', 'Service Tickets Raised', trend(T.raised, pT.raised), String(T.raised),
+          '<b class="text-slate-700">' + T.raisedStillOpen + '</b> of these still open &bull; ' + T.openNow + ' open in total today');
+
+        var daysCard = card('border-amber-600', 'Avg Days to Resolve', trendLowerBetter(T.avgDaysToResolve, pT.avgDaysToResolve === undefined ? null : pT.avgDaysToResolve),
+          (T.avgDaysToResolve === null ? '—' : fmt1(T.avgDaysToResolve) + ' <span class="text-base font-bold text-slate-400">days</span>'),
+          'Over ' + T.resolvedCount + ' tickets resolved in this period' +
+          (T.oldestOpenDays !== null ? '<br>Oldest open ticket: <b class="' + (T.oldestOpenDays > 30 ? 'text-rose-700' : 'text-slate-700') + '">' + T.oldestOpenDays + ' days</b>' : ''));
+
+        var partsCard = card('border-emerald-500', 'Parts Revenue', trend(S.Parts, pS.Parts || 0), formatINR(S.Parts), 'Service & Parts orders marked "Parts"');
+        var serviceCard = card('border-emerald-700', 'Service Revenue', trend(S.Service, pS.Service || 0), formatINR(S.Service), 'Service & Parts orders marked "Service"');
+        var amcCard = card('border-lime-600', 'AMC Revenue', trend(S.AMC, pS.AMC || 0), formatINR(S.AMC), 'AMC Orders, by contract start date (before GST)');
+
+        var unmarkedNote = S.unmarkedCount > 0
+          ? '<div class="sm:col-span-2 lg:col-span-4 text-sm bg-amber-50 border-2 border-amber-300 text-amber-900 rounded-xl px-4 py-2.5">' +
+            '<b>' + formatINR(S.Unmarked) + '</b> in ' + S.unmarkedCount + ' Service &amp; Parts order' + (S.unmarkedCount === 1 ? '' : 's') +
+            ' not yet marked Parts or Service - counted in Service &amp; Spares above but not in these three cards. Open each order on the Orders page and choose "Parts or Service?".</div>'
+          : '';
+
+        grid.innerHTML =
+          '<h2 class="sm:col-span-2 lg:col-span-4 text-sm font-bold uppercase tracking-wider text-slate-500">Service &amp; Spares Breakdown</h2>' +
+          partsCard + serviceCard + amcCard +
+          card('border-slate-400', 'Service &amp; Spares Total', '', formatINR(S.total), 'Parts + Service + AMC' + (S.unmarkedCount > 0 ? ' + not yet marked' : '')) +
+          unmarkedNote +
+          '<h2 class="sm:col-span-2 lg:col-span-4 text-sm font-bold uppercase tracking-wider text-slate-500 mt-2">Leads &amp; Service Tickets</h2>' +
+          leadsCard + fuCard + raisedCard + daysCard;
       }
 
       // Workforce & DWM Compliance Snapshot - independent of the revenue

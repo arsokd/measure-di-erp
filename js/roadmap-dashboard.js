@@ -319,7 +319,8 @@ function _rmFormatValue(value, format) {
   if (value === null || value === undefined) return '—';
   if (format === 'percent') return Math.round(value) + '%';
   if (format === 'currency') return formatINR(Math.round(value));
-  if (format === 'days') return Math.round(value) + ' days';
+  if (format === 'days') return (Math.round(value * 10) / 10) + ' days';
+  if (format === 'decimal') return (Math.round(value * 10) / 10).toFixed(1);
   return String(Math.round(value));
 }
 
@@ -332,6 +333,7 @@ function _rmFormatDelta(latest, previous, format, lowerIsBetter) {
   if (latest === null || previous === null || latest === undefined || previous === undefined) return '';
   var diff = latest - previous;
   if (Math.abs(diff) < 0.5 && format !== 'currency') return '';
+  if (diff === 0) return ''; // no change - no "▼ ₹0" badge
   var sign = diff > 0 ? '+' : '';
   var text = format === 'currency' ? (sign + formatINR(Math.round(diff))) : (sign + Math.round(diff) + (format === 'percent' ? 'pp' : ''));
   var isGood = lowerIsBetter ? diff < 0 : diff > 0;
@@ -573,7 +575,9 @@ function _rmPointDefs() {
           cadence: 'Weekly', label: 'Follow-ups Logged', format: 'count', formula: 'Count of logged follow-up entries across all Leads, dated in this period',
           compute: function(period) {
             var count = 0;
-            leads.forEach(function(l) { (l.followUpHistory || []).forEach(function(f) { if (_rmInPeriod(f.timestamp, period)) count++; }); });
+            // loggedAt is what RevOpsStore.logFollowUp saves (this read only
+            // f.timestamp, so it always showed 0 - fixed 2026-12-11).
+            leads.forEach(function(l) { (l.followUpHistory || []).forEach(function(f) { if (_rmInPeriod(f.loggedAt || f.timestamp, period)) count++; }); });
             return { value: count, note: '' };
           }
         },
@@ -994,6 +998,84 @@ function _rmPointDefs() {
   ];
 }
 
+// ============ Key Scorecards strip (owner request 2026-12-11) ============
+// Leads, follow-ups per won/lost lead, service tickets, days to resolve,
+// and Parts / Service / AMC revenue - shown for whichever cadence is
+// active (latest period + trend). Counted by the same RevOpsStore helpers
+// the Executive Dashboard uses, so the two pages can never disagree.
+function _rmKeyScorecardDefs() {
+  var store = window.RevOpsStore;
+  var company = store.getSelectedCompany();
+  var leads = store.filterRecordsByCompany(store.getCollection('leads') || [], company);
+  var quotations = store.getCollection('quotations') || [];
+  var tickets = store.filterRecordsByCompany(store.getCollection('serviceTickets') || [], company);
+  var revenueOrders = store.filterRecordsByCompany(store.getRevenueOrders(), company);
+  function inP(period) { return function(d) { return _rmInPeriod(d, period); }; }
+  function scopedLeads(filters) {
+    return leads.filter(function(l) { return _rmMatchesEmployee(l, filters) && _rmMatchesVertical(l, filters); });
+  }
+  function scopedOrders(filters) {
+    return revenueOrders.filter(function(o) { return _rmMatchesEmployee(o, filters) && _rmMatchesVertical(o, filters); });
+  }
+  function fmt1(v) { return v === null ? '—' : (Math.round(v * 10) / 10).toFixed(1); }
+  function split(period, filters) { return store.getServiceRevenueSplit(scopedOrders(filters), inP(period)); }
+  return [
+    { label: 'Number of Leads', format: 'count', formula: 'Leads created in this period. Win rate = won ÷ (won + lost).',
+      compute: function(period, filters) {
+        var m = store.getLeadScorecardMetrics(scopedLeads(filters), quotations, inP(period));
+        return { value: m.total, note: 'Open ' + m.open + ' · Won ' + m.won + ' · Lost ' + m.lost + ' · Win rate ' + (m.winRate === null ? '—' : Math.round(m.winRate) + '%') };
+      } },
+    { label: 'Avg Follow-ups – Won Leads', format: 'decimal', formula: 'For won leads created in this period: logged follow-ups on the lead + its quotations, averaged over leads with at least one logged follow-up.',
+      compute: function(period, filters) {
+        var m = store.getLeadScorecardMetrics(scopedLeads(filters), quotations, inP(period));
+        return { value: m.avgFollowUpsWon, note: 'Based on ' + m.wonWithFollowUps + ' of ' + m.won + ' won leads · Lost leads: ' + fmt1(m.avgFollowUpsLost) };
+      } },
+    { label: 'Avg Follow-ups – Lost Leads', format: 'decimal', formula: 'Same as above, for lost leads.',
+      compute: function(period, filters) {
+        var m = store.getLeadScorecardMetrics(scopedLeads(filters), quotations, inP(period));
+        return { value: m.avgFollowUpsLost, note: 'Based on ' + m.lostWithFollowUps + ' of ' + m.lost + ' lost leads' };
+      } },
+    { label: 'Service Tickets Raised', format: 'count', lowerIsBetter: true, formula: 'Service tickets created in this period.',
+      compute: function(period) {
+        var m = store.getServiceTicketScorecardMetrics(tickets, inP(period));
+        return { value: m.raised, note: m.raisedStillOpen + ' of these still open' };
+      } },
+    { label: 'Avg Days to Resolve', format: 'days', formula: 'For tickets resolved/closed in this period: days from raised to resolved, averaged. Oldest open = age today of the oldest ticket still open.',
+      compute: function(period) {
+        var m = store.getServiceTicketScorecardMetrics(tickets, inP(period));
+        return { value: m.avgDaysToResolve, note: m.resolvedCount + ' resolved' + (m.oldestOpenDays !== null ? ' · Oldest open today: ' + m.oldestOpenDays + ' days' : '') };
+      } },
+    { label: 'Parts Revenue', format: 'currency', formula: 'Booked Service and Parts orders marked "Parts", by PO date.',
+      compute: function(period, filters) { var r = split(period, filters); return { value: r.Parts, note: r.unmarkedCount ? formatINR(r.Unmarked) + ' in ' + r.unmarkedCount + ' order(s) not yet marked Parts/Service' : '' }; } },
+    { label: 'Service Revenue', format: 'currency', formula: 'Booked Service and Parts orders marked "Service", by PO date.',
+      compute: function(period, filters) { return { value: split(period, filters).Service, note: '' }; } },
+    { label: 'AMC Revenue', format: 'currency', formula: 'AMC Orders (amount before GST), by contract start date.',
+      compute: function(period, filters) { return { value: split(period, filters).AMC, note: '' }; } }
+  ];
+}
+
+function _rmRenderKeyScorecards(periods, filters) {
+  var box = document.getElementById('roadmap-key-scorecards');
+  if (!box) return;
+  var tiles;
+  try {
+    tiles = _rmKeyScorecardDefs().map(function(def) {
+      try {
+        return '<div class="min-w-0">' + _rmStatTile(def, periods, filters) + '</div>';
+      } catch (e) {
+        console.warn('Key scorecard "' + def.label + '" failed:', e);
+        return '<div class="text-base text-rose-500">' + escapeHtml(def.label) + ': could not compute</div>';
+      }
+    }).join('');
+  } catch (e2) {
+    tiles = '<div class="text-sm text-rose-600">Could not load key scorecards: ' + escapeHtml(String(e2.message || e2)) + '</div>';
+  }
+  var latest = periods[periods.length - 1];
+  box.innerHTML = '<div class="text-base font-bold text-slate-400 uppercase tracking-wider">Key Scorecards</div>' +
+    '<div class="text-2xl font-bold text-slate-900 mb-3">Leads, Service &amp; Revenue Split <span class="text-base font-semibold text-slate-400">— ' + escapeHtml(_rmActiveCadence) + ', ' + escapeHtml(latest ? latest.label : '') + '</span></div>' +
+    '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-3">' + tiles + '</div>';
+}
+
 // ============ Master render ============
 function renderRoadmapDashboard() {
   var filters = _rmGetFilters();
@@ -1003,6 +1085,8 @@ function renderRoadmapDashboard() {
   var anchor = _rmAnchorDate(filters);
   var periodCount = ROADMAP_CADENCE_PERIOD_COUNT[_rmActiveCadence];
   var periods = _rmGeneratePeriods(_rmActiveCadence, anchor, periodCount);
+
+  _rmRenderKeyScorecards(periods, filters);
 
   var pointDefs;
   try {

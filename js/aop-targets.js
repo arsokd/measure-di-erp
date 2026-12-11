@@ -80,7 +80,7 @@ document.addEventListener('DOMContentLoaded', function() {
         var companyId = getAopCompanyFilter();
         var isOneCompany = companyId !== 'All';
         var t = store.getAopTargets(fy, companyId);
-        var orders = store.filterRecordsByCompany(store.getCollection('orders') || [], companyId);
+        var orders = store.filterRecordsByCompany(store.getRevenueOrders(), companyId); // normal + AMC orders (2026-12-11)
 
         // 1. Actual won orders per vertical (selected FY + company)
         var actuals = { 'Sales': 0, 'Service/Parts': 0, 'Projects': 0 };
@@ -106,7 +106,7 @@ document.addEventListener('DOMContentLoaded', function() {
           ? (t.sub || (fy === 'All' ? 'Combined All FYs Target' : 'FY ' + fy + ' Target'))
           : 'Split the total between the companies in the box below';
         document.getElementById('kpi-aop-actual').innerText = formatINR(totalWonRevenue);
-        document.getElementById('kpi-aop-actual-sub').innerText = 'Won Orders (' + (fy === 'All' ? 'All FYs' : 'FY ' + fy) +
+        document.getElementById('kpi-aop-actual-sub').innerText = 'Won Orders incl. AMC (' + (fy === 'All' ? 'All FYs' : 'FY ' + fy) +
           (isOneCompany ? ', ' + aopCompanyName(companyId) + ' only' : '') + ')';
 
         var badgeEl = document.getElementById('kpi-aop-status-badge');

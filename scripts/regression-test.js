@@ -275,6 +275,116 @@ async function testAopCompanySplit(browser) {
   return failures;
 }
 
+// ---------------------------------------------------------------------
+// New scorecards (2026-12-11): AMC Orders count as revenue everywhere
+// (getRevenueOrders -> Executive Dashboard, AOP page), Service & Spares is
+// split into Parts / Service / AMC (Order form "Parts or Service?"),
+// Number of Leads + win rate, average follow-ups for won vs lost leads
+// (lead + its quotations, leads with none left out), service tickets
+// raised + average days to resolve - on BOTH the Executive Dashboard and
+// the ₹100 Cr Roadmap dashboard's Key Scorecards strip.
+// ---------------------------------------------------------------------
+async function testLeadServiceAmcScorecards(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(500);
+  const m = await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    localStorage.removeItem('selectedCompanyFilter');
+    S.saveCollection('leads', [
+      { id: 'sc_l1', customerName: 'SC A', stage: 'Won', status: 'Won', createdDate: '10/06/2026', employeeId: 'E-001', followUpHistory: [{ loggedAt: '2026-06-11T10:00:00Z' }, { loggedAt: '2026-06-12T10:00:00Z' }] },
+      { id: 'sc_l2', customerName: 'SC B', stage: 'Order Received', status: 'Order Received', createdDate: '11/06/2026', employeeId: 'E-001' },
+      { id: 'sc_l3', customerName: 'SC C', stage: 'Lost', status: 'Lost', createdDate: '12/06/2026', employeeId: 'E-001', followUpHistory: [{}] },
+      { id: 'sc_l4', customerName: 'SC D', stage: 'Lost', status: 'Lost', createdDate: '12/06/2026', employeeId: 'E-001' },
+      { id: 'sc_l5', customerName: 'SC E', stage: 'Contacted', status: 'Contacted', createdDate: '13/06/2026', employeeId: 'E-001' }
+    ]);
+    S.saveCollection('quotations', [{ id: 'sc_q1', leadId: 'sc_l2', customerName: 'SC B', status: 'Converted to Order', items: [], createdDate: '12/06/2026', followUpHistory: [{}, {}, {}, {}] }]);
+    S.saveCollection('serviceTickets', [
+      { id: 'sc_t1', status: 'Resolved', createdDate: '01/06/2026', resolvedDate: '2026-06-05' },
+      { id: 'sc_t2', status: 'Closed', createdDate: '10/06/2026', resolvedDate: '2026-06-12' },
+      { id: 'sc_t3', status: 'Open', createdDate: '20/06/2026' }
+    ]);
+    S.saveCollection('orders', [
+      { id: 'sc_o1', status: 'Booked', vertical: 'Service and Parts', serviceLine: 'Parts', poDate: '2026-06-05', orderValue: 100000, employeeId: 'E-001', customerName: 'SC A' },
+      { id: 'sc_o2', status: 'Booked', vertical: 'Service and Parts', serviceLine: 'Service', poDate: '2026-06-06', orderValue: 50000, employeeId: 'E-001', customerName: 'SC A' },
+      { id: 'sc_o3', status: 'Booked', vertical: 'Service and Parts', poDate: '2026-06-07', orderValue: 20000, employeeId: 'E-001', customerName: 'SC A' }
+    ]);
+    S.saveCollection('amcOrders', [
+      { id: 'sc_amc1', status: 'Active', startDate: '2026-06-01', amount: 300000, customerName: 'SC A', employeeId: 'E-001' },
+      { id: 'sc_amc2', status: 'Cancelled', startDate: '2026-06-01', amount: 999999, customerName: 'SC A' }
+    ]);
+    var inJune = function (d) { var x = S._parseAnyDate(d); return !!x && x.getMonth() === 5 && x.getFullYear() === 2026; };
+    return {
+      lead: S.getLeadScorecardMetrics(S.getCollection('leads'), S.getCollection('quotations'), inJune),
+      tick: S.getServiceTicketScorecardMetrics(S.getCollection('serviceTickets'), inJune, new Date(2026, 6, 1)),
+      split: S.getServiceRevenueSplit(S.getRevenueOrders(), inJune),
+      share: S.getWonOrderShareByCompany('2026-27').total
+    };
+  });
+  assertEqual([m.lead.total, m.lead.open, m.lead.won, m.lead.lost, Math.round(m.lead.winRate)], [5, 1, 2, 2, 50], 'Scorecards: lead counts (Order Received counts as Won) + win rate', failures);
+  assertEqual([m.lead.avgFollowUpsWon, m.lead.wonWithFollowUps, m.lead.avgFollowUpsLost, m.lead.lostWithFollowUps], [3, 2, 1, 1], 'Scorecards: avg follow-ups won/lost (lead + its quotations; zero-follow-up leads left out)', failures);
+  assertEqual([m.tick.raised, m.tick.raisedStillOpen, m.tick.resolvedCount, m.tick.avgDaysToResolve, m.tick.oldestOpenDays], [3, 1, 2, 3, 11], 'Scorecards: tickets raised / still open / avg days to resolve / oldest open', failures);
+  assertEqual([m.split.Parts, m.split.Service, m.split.AMC, m.split.Unmarked, m.split.unmarkedCount], [100000, 50000, 300000, 20000, 1], 'Scorecards: Parts / Service / AMC split (cancelled AMC ignored)', failures);
+  assertEqual(m.share, 470000, 'Scorecards: AMC counted in last-year company share', failures);
+
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForTimeout(1500);
+  const dash = await page.evaluate(function () {
+    var fy = document.getElementById('dash-fy-select');
+    if (fy) { fy.value = '2026-27'; if (typeof onFilterChange === 'function') onFilterChange(); }
+    var g = document.getElementById('kpi-extra-scorecards-grid');
+    var top = document.getElementById('kpi-scorecards-grid');
+    return { extra: g ? g.innerText : '', top: top ? top.innerText : '' };
+  });
+  ['PARTS REVENUE', '₹1.00 L', 'SERVICE REVENUE', '₹50,000', 'AMC REVENUE', '₹3.00 L', 'not yet marked', 'NUMBER OF LEADS', 'Win rate', 'AVG FOLLOW-UPS PER LEAD', 'SERVICE TICKETS RAISED', 'AVG DAYS TO RESOLVE'].forEach(function (needle) {
+    assertTrue(dash.extra.toUpperCase().indexOf(needle.toUpperCase()) !== -1, 'Scorecards: Executive Dashboard shows "' + needle + '" - got: ' + dash.extra.replace(/\n/g, ' | ').slice(0, 400), failures);
+  });
+  assertTrue(dash.top.indexOf('₹4.70 L') !== -1, 'Scorecards: Executive Dashboard revenue includes AMC (₹4.70 L) - got: ' + dash.top.replace(/\n/g, ' | ').slice(0, 300), failures);
+
+  await page.goto(BASE_URL + '/aop-targets.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const aop = await page.evaluate(function () {
+    var fy = document.getElementById('fy-select');
+    if (fy) { fy.value = '2026-27'; if (typeof renderAopData === 'function') renderAopData(); }
+    return document.getElementById('kpi-aop-actual').innerText;
+  });
+  assertEqual(aop, '₹4.70 L', 'Scorecards: AOP page actuals include AMC', failures);
+
+  await page.goto(BASE_URL + '/roadmap-dashboard.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(1000);
+  const rm = await page.evaluate(function () {
+    var sel = document.getElementById('roadmap-month-select');
+    if (sel && !Array.from(sel.options).some(function (o) { return o.value === '2026-06'; }) && typeof setRoadmapFY === 'function') setRoadmapFY('2026');
+    if (sel) sel.value = '2026-06';
+    renderRoadmapDashboard();
+    return document.getElementById('roadmap-key-scorecards').innerText;
+  });
+  ['Number of Leads', 'Avg Follow-ups – Won Leads', 'Service Tickets Raised', 'Avg Days to Resolve', 'Parts Revenue', 'Service Revenue', 'AMC Revenue', '₹3.00 L'].forEach(function (needle) {
+    assertTrue(rm.indexOf(needle) !== -1, 'Scorecards: Roadmap strip shows "' + needle + '" - got: ' + rm.replace(/\n/g, ' | ').slice(0, 400), failures);
+  });
+
+  await page.goto(BASE_URL + '/orders.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const form = await page.evaluate(function () {
+    openOrderModal(Object.assign({}, window.RevOpsStore.getCollection('orders')[0]));
+    var shown = !document.getElementById('ord-service-line-field').classList.contains('hidden');
+    var val = document.getElementById('inp-ord-service-line').value;
+    var v = document.getElementById('inp-ord-vertical');
+    v.value = 'Projects'; v.dispatchEvent(new Event('change'));
+    var hidden = document.getElementById('ord-service-line-field').classList.contains('hidden');
+    return [shown, val, hidden];
+  });
+  assertEqual(form, [true, 'Parts', true], 'Scorecards: Order form "Parts or Service?" shows for Service and Parts only, keeps saved value', failures);
+
+  assertEqual(pageErrors, [], 'Scorecards: no page errors', failures);
+  await page.evaluate(function () {
+    ['leads', 'quotations', 'serviceTickets', 'orders', 'amcOrders'].forEach(function (c) { window.RevOpsStore.saveCollection(c, []); });
+  });
+  await page.close();
+  return failures;
+}
+
 // With the Firebase SDK connected (as in CI) the app deliberately never
 // writes its sample employee roster locally, so the employees list starts
 // empty - but several forms (e.g. Quotation "Owner") require picking one.
@@ -7980,7 +8090,8 @@ const TESTS = [
   ['Lead Registry visibility: canViewAllLeads flag (not role) gates seeing everyone\'s leads, Owner filter, and the Funnel Stage Bar; registry sorts newest-created first', testLeadRegistryVisibilityAndSortOrder],
   ['Follow-ups Due "Sale Closed" follows the real SOP: routes to whichever of Quotation/Order/Invoice is actually still missing, never assumes the deal is done', testSaleClosedDealChainGating],
   ['Company filter on Leads/Quotations/Orders/Invoices lists: narrows to one company, old no-company records count as Measure DI, choice is remembered, approval links show all', testSalesListCompanyFilter],
-  ['AOP target split per company: last year\'s share suggestion, split must add up, drives AOP page / Dashboard / K-30 Rollup per company', testAopCompanySplit]
+  ['AOP target split per company: last year\'s share suggestion, split must add up, drives AOP page / Dashboard / K-30 Rollup per company', testAopCompanySplit],
+  ['New scorecards: AMC counted as revenue, Parts/Service/AMC split, leads + win rate, follow-ups won vs lost, service tickets + days to resolve, on Executive + Roadmap dashboards', testLeadServiceAmcScorecards]
 ];
 
 (async () => {
