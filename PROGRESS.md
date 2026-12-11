@@ -534,6 +534,10 @@ Firebase address.
      `measuredichennai@gmail.com`; (c) then owner opens
      `https://measuredi-k30-erp-demo.netlify.app/demo-data.html` as admin
      and clicks **Fill demo data**.
+     **Owner DEFERRED (b)+(c) to next month (said 2026-12-11)** - don't
+     push it before January. Until then the demo's follow-ups / service
+     tickets / Parts / Service cards stay at 0 (owner asked about this;
+     explained it's missing data, not a bug - the generator covers them).
   0. The new scorecards / AMC-as-revenue change is LIVE (owner OK'd
      2026-12-11, `main` at `178b562`). Ask the owner if the live
      dashboards look right, and remind them: open old Service and Parts orders and pick "Parts
