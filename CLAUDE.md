@@ -172,6 +172,17 @@ shared by Netlify `main` and Firebase since they use the same
 project): logging in as a real employee anywhere signs *their* own
 session out.
 
+## Who sees which leads (owner decision 2026-12-11)
+
+Leads list visibility (`canViewAllTeamLeads()` in `js/leads.js`):
+Super Admin role OR Director flag OR the per-person "Can View All
+Leads" tick → every lead; everyone else → own + assigned only. Only
+Developer, Director and Sales Head (Murugan) are Super Admin - check
+with the owner before making anyone else Super Admin, since it now also
+means "sees all leads". If the owner says "leads are missing", check
+this rule and the shared Company/FY filters before suspecting data loss.
+Other sales pages (Quotations, Orders...) only restrict role "staff".
+
 ## Secrets gotchas (found 2026-12-09)
 
 - **Service account keys cap at 10 per account.** Hit this on

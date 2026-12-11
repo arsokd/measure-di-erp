@@ -500,6 +500,18 @@ Firebase address.
 
 ## ⚠️ Deploy status — read this before assuming anything is live
 
+- **2026-12-11 — LEADS: SUPER ADMINS SEE EVERY LEAD (DONE, LIVE).**
+  Owner reported not seeing leads entered since 8 Oct 2026 on the live
+  app. Cause (by design, not data loss): Lead Registry visibility was
+  ONLY the per-person "Can View All Leads" tick (Employees page) -
+  role ignored - and the developer login has no employee record, so it
+  only ever saw leads it created itself. Owner decided: Developer,
+  Director, Sales Head (Murugan) - the only Super Admins - see all.
+  `canViewAllTeamLeads()` in `js/leads.js` now: super_admin OR Director
+  OR the tick. Test Part B2 added; Employees note + User Guide updated.
+  Live (deploy green). **Waiting on**: owner to confirm the Oct-8+ leads
+  now show (Leads → All FYs + All Companies, Ctrl+Shift+R first).
+
 - **2026-12-10 (late) — AOP TARGET SPLIT PER COMPANY: DONE, LIVE on
   Firebase** (owner OK'd; `main` at `1b35593`, deploy run green).
   Owner still to do on the REAL app: enter the FY 2026-27 ₹20 Cr split
