@@ -501,15 +501,13 @@ Firebase address.
 
 - **>>> NEXT SESSION START HERE (agreed with owner 2026-12-11) <<<**
   Suggested order (owner to pick):
-  00. **WAITING ON OWNER (2026-12-11, later):** (a) OK to publish the
-     AMC-sync fix + Roadmap weekly fix to the live app (claude branch
-     `5b4aee5`, demo `d0b6244`, CI green) - see the entry below -
-     PLUS the bulk-template change (claude `c9cf91b`, demo `d297399`,
-     CI green): AMC Quotations/Orders/Invoices/Contracts templates got a
-     `company` column, AMC Orders got `employeeId` (salesperson, fills
-     `bookedBy` → revenue credited), new Data Center "Service Tickets"
-     template (feeds ticket scorecards), User Guide EN/TA/HI updated.
-     All three go to `main` together on the owner's OK;
+  00. **PUBLISHED to live (owner OK 2026-12-11):** AMC-sync fix
+     (`1fc4585`), Roadmap weekly fix (`d1e78e3`) and bulk templates
+     (`b170933`: `company` on all AMC templates, `employeeId` salesperson
+     on AMC Orders, new Data Center "Service Tickets" template). Remind
+     the team: open the AMC pages once on every browser/phone they used
+     for AMC, so old browser-only records upload.
+     **STILL WAITING ON OWNER:**
      (b) the demo Firebase project `measure-di-erp-demo` → switch to
      pay-as-you-go (Blaze) + ₹500 budget alert, one step at a time, as
      `measuredichennai@gmail.com`; (c) then owner opens
