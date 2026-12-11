@@ -545,6 +545,7 @@ var currentSplits = [];
             document.getElementById('inp-ord-customer-select').value = q.customerName.trim();
           }
           if (q.vertical) document.getElementById('inp-ord-vertical').value = normalizeVerticalClassification(q.vertical);
+          updateOrderServiceLineField();
           var industrySelect = document.getElementById('inp-ord-industry');
           if (industrySelect) {
             populateOrderIndustryDropdown();
@@ -643,9 +644,26 @@ var currentSplits = [];
         return v;
       }
 
+      // "Parts or Service?" (2026-12-11) - shown, and required, only for
+      // the Service and Parts vertical, so the dashboards can split Service
+      // & Spares revenue into Parts / Service (AMC comes from AMC Orders).
+      function isServiceVerticalValue(v) {
+        return /service|parts|spare/i.test(v || '');
+      }
+      function updateOrderServiceLineField() {
+        var field = document.getElementById('ord-service-line-field');
+        var select = document.getElementById('inp-ord-service-line');
+        var vertSelect = document.getElementById('inp-ord-vertical');
+        if (!field || !select || !vertSelect) return;
+        var show = isServiceVerticalValue(vertSelect.value);
+        field.classList.toggle('hidden', !show);
+        select.required = show;
+      }
+
       function populateOrderVerticalDropdown() {
         var select = document.getElementById('inp-ord-vertical');
         if (!select) return;
+        select.onchange = updateOrderServiceLineField;
         var items = (window.RevOpsStore.getCollection('verticalClassificationMaster') || []).filter(function(it) { return it.isActive !== false; });
         var currentVal = normalizeVerticalClassification(select.value);
         select.innerHTML = items.map(function(it) {
@@ -733,6 +751,7 @@ var currentSplits = [];
         setOrderCompanyDisplay(null);
         window.RevOpsStore.applyCompanySelectLock('inp-ord-company', null);
         populateOrderVerticalDropdown();
+        updateOrderServiceLineField();
         populateOrderIndustryDropdown();
         removePOImageAttachment();
         document.getElementById('linkage-info-box').classList.add('hidden');
@@ -753,6 +772,9 @@ var currentSplits = [];
           document.getElementById('inp-ord-ponum').value = orderData.poNumber || '';
           document.getElementById('inp-ord-podate').value = orderData.poDate || '';
           document.getElementById('inp-ord-vertical').value = normalizeVerticalClassification(orderData.vertical) || 'Projects';
+          var svcLine = window.RevOpsStore.getServiceLine(orderData);
+          document.getElementById('inp-ord-service-line').value = (svcLine === 'Parts' || svcLine === 'Service') ? svcLine : '';
+          updateOrderServiceLineField();
           document.getElementById('inp-ord-industry').value = orderData.industry || '';
           document.getElementById('inp-ord-site').value = orderData.siteOrPlantName || '';
           document.getElementById('ord-lead-id').value = orderData.leadId || '';
@@ -1068,6 +1090,11 @@ var currentSplits = [];
         var customerName = (document.getElementById('inp-ord-customer-select').value || document.getElementById('inp-ord-customer').value).trim();
         var vertical = document.getElementById('inp-ord-vertical').value;
         var industry = document.getElementById('inp-ord-industry').value;
+        var serviceLine = isServiceVerticalValue(vertical) ? document.getElementById('inp-ord-service-line').value : '';
+        if (isServiceVerticalValue(vertical) && !serviceLine) {
+          alert("Cannot Save Order:\n\nThis is a Service and Parts order - please choose \"Parts or Service?\" so the dashboards can show Parts and Service revenue separately.");
+          return;
+        }
 
         var val = Math.round(activeSelectedQuote.netSubtotal || activeSelectedQuote.netTaxableAmount || 0);
         var taxAmt = Number(activeSelectedQuote.taxAmount) || 0;
@@ -1110,6 +1137,7 @@ var currentSplits = [];
           poDate: poDate,
           customerName: customerName,
           vertical: vertical,
+          serviceLine: serviceLine,
           industry: industry,
           siteOrPlantName: orderSite,
           targetCluster: carriedOrderCluster,

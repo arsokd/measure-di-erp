@@ -576,7 +576,11 @@
           billedAmount: 0,
           status: 'Active',
           equipmentCoverage: document.getElementById('inp-order-equipment').value.trim(),
-          bookedBy: localStorage.getItem('userName') || 'Service Ops'
+          bookedBy: localStorage.getItem('userName') || 'Service Ops',
+          // employeeId (2026-12-11): AMC revenue now counts on every revenue
+          // page, credited to whoever booked it (older orders are matched
+          // by the bookedBy name instead - RevOpsStore.amcOrderToRevenueOrder).
+          employeeId: localStorage.getItem('employeeId') || ''
         };
 
         orders.unshift(orderObj);
