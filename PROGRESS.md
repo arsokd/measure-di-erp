@@ -13,6 +13,13 @@ hashes.
 
 ## Done
 
+### Short chat (2026-12-11, night) — demo empty cards
+Owner sent demo screenshots: Avg follow-ups, Service tickets, Avg days to
+resolve, Parts/Service revenue all 0. Cause: "Fill demo data" never run
+on the demo (generator already covers all these cards, linked lead →
+quote → order → invoice, tickets → service staff). Owner chose to wait:
+Blaze switch + Fill deferred to next month. No code changed.
+
 ### Bulk templates + AMC sync fix LIVE (2026-12-11, end of day)
 Owner asked "are the bulk templates up to date?" → two gaps found and
 fixed, then the owner said "publish all three", and they are now live on

@@ -232,6 +232,12 @@ records covering every dashboard. When a new dashboard metric is added,
 extend the generator so the demo isn't empty for it. The demo Firestore
 re-reads every document on every page load - keep the generated volume
 modest (~5k records).
+If the owner reports EMPTY demo cards (follow-ups, tickets, Parts/
+Service = 0), first check whether Fill has actually been run (sign it
+hasn't: the Dashboard's yellow "not yet marked Parts or Service" note is
+still there - Fill marks those old orders). Demo Firestore can't be read
+from here (rules 403), so ask the owner rather than editing the
+generator. Fill needs the demo project on Blaze first (free read quota).
 
 ## Bulk upload templates (learned 2026-12-11)
 
