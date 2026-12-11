@@ -172,13 +172,18 @@ var activeSpareParts = [];
         var orders = window.RevOpsStore ? (window.RevOpsStore.getCollection('orders') || []) : [];
         var partsRevenue = 0;
         var partsOrderCount = 0;
+        // Booked parts orders only (2026-12-11): Service and Parts orders
+        // marked "Parts" (plus older ones not yet marked Parts/Service);
+        // orders marked "Service" are service work, not parts. The old
+        // made-up ₹14.5 L shown when the real figure was zero is gone.
         orders.forEach(function(o) {
-          if (o.vertical === 'Service and Parts' || o.vertical === 'Service/Parts' || o.orderType === 'Spare Parts') {
+          if (window.RevOpsStore && !window.RevOpsStore.isOrderWon(o)) return;
+          var line = window.RevOpsStore ? window.RevOpsStore.getServiceLine(o) : null;
+          if (line === 'Parts' || line === 'Unmarked' || o.orderType === 'Spare Parts') {
             partsRevenue += (Number(o.amount) || Number(o.orderValue) || 0);
             partsOrderCount++;
           }
         });
-        if (partsRevenue === 0) partsRevenue = 1450000; // Realistic RevOps seed benchmark
 
         var totalValuation = 0;
         var lowStockCount = 0;

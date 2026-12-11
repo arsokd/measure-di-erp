@@ -49,7 +49,7 @@ function renderK30Rollup() {
   var employees = window.RevOpsStore.filterRecordsByCompany((window.RevOpsStore.getCollection('employees') || []).filter(function(e) {
     return e.isActive !== false && e.employeeId !== 'E-001';
   }), companyFilter);
-  var orders = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getCollection('orders') || [], companyFilter);
+  var orders = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getRevenueOrders(), companyFilter); // normal + AMC orders (2026-12-11)
   var commitments = window.RevOpsStore.filterRecordsByEmployeeCompany(window.RevOpsStore.getCollection('commitments') || [], companyFilter, 'employeeId');
   var attendance = window.RevOpsStore.filterRecordsByEmployeeCompany(window.RevOpsStore.getCollection('attendance') || [], companyFilter, 'employeeId');
   var dwmActivities = window.RevOpsStore.filterRecordsByEmployeeCompany(window.RevOpsStore.getCollection('dwmActivities') || [], companyFilter, 'employeeId');

@@ -130,7 +130,7 @@ var viewingEmpId = null;
       function renderScorecardForEmployee(empId) {
         var employees = window.RevOpsStore.getCollection('employees') || [];
         var kras = window.RevOpsStore.getCollection('kraTargets') || [];
-        var orders = window.RevOpsStore.getCollection('orders') || [];
+        var orders = window.RevOpsStore.getRevenueOrders(); // normal + AMC orders (2026-12-11)
         var dwmActivities = window.RevOpsStore.getCollection('dwmActivities') || [];
         var attendance = window.RevOpsStore.getCollection('attendance') || [];
         var leads = window.RevOpsStore.getCollection('leads') || [];

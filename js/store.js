@@ -2673,16 +2673,17 @@ Object.assign(window.RevOpsStore, {
         // "no revenue" on every chart. A historical backfill row being
         // entered at all means it's a confirmed booking, so status
         // defaults to 'Booked'.
-        headers: "orderId,company,customerName,vertical,industry,siteOrPlantName,targetCluster,referredBy,quotationId,leadId,poNumber,poDate,orderValue,gstPercent,advancePercent,employeeId,status",
+        headers: "orderId,company,customerName,vertical,industry,siteOrPlantName,targetCluster,referredBy,quotationId,leadId,poNumber,poDate,orderValue,gstPercent,advancePercent,employeeId,status,serviceLine",
         legendFields: [
           { column: 'vertical', collectionName: 'verticalClassificationMaster' },
           { column: 'industry', collectionName: 'projectSectorMaster' },
           { column: 'gstPercent', values: ['18', '12', '5', '0'] },
           { column: 'company', collectionName: 'companyMaster', note: 'Measure DI or Aditya Technologies. Leave blank for Measure DI (the default) - except a row linked to an existing Lead/Quotation/Order: there blank means the same company as that record.' },
-          { column: 'status', values: ['Booked', 'Won'] }
+          { column: 'status', values: ['Booked', 'Won'] },
+          { column: 'serviceLine', values: ['Parts', 'Service'], note: 'Only for vertical "Service and Parts": is this a spare-parts sale or service work? Leave blank for other verticals. (AMC contracts are booked on the AMC Orders page, not here.)' }
         ],
         sampleRows: [
-          "ORD-2026-99,Measure DI,JSW Steel Limited,Projects,Steel,Toranagallu Slag Yard,Karnataka - Bellary Cluster,,,,PO-JSW-99812,02/08/2026,1500000,18,30,E-004,Booked"
+          "ORD-2026-99,Measure DI,JSW Steel Limited,Projects,Steel,Toranagallu Slag Yard,Karnataka - Bellary Cluster,,,,PO-JSW-99812,02/08/2026,1500000,18,30,E-004,Booked,"
         ]
       },
       invoices: {
@@ -3432,6 +3433,196 @@ Object.assign(window.RevOpsStore, {
   getOrderDate: function(order) {
     if (!order) return '';
     return order.poDate || order.orderDate || order.createdDate || '';
+  },
+
+  // ============ REVENUE ORDERS = normal Orders + AMC Orders (2026-12-11) ============
+  // Owner decision 2026-12-11: AMC revenue counts EVERYWHERE revenue is
+  // added up (Executive Dashboard, AOP page, K-30 Rollup, My Scorecard,
+  // Monthly Plan actuals, last-year company share, Roadmap dashboard).
+  // AMC Orders live in their own collection (amc-orders.html) with a
+  // different shape, so they are turned into order-shaped "revenue lines"
+  // here - vertical 'Service and Parts', serviceLine 'AMC', dated by the
+  // AMC start date, value = AMC amount before GST - and every revenue
+  // page reads getRevenueOrders() instead of getCollection('orders').
+  // Never use this list to EDIT orders: the AMC lines are copies.
+  AMC_ORDER_NON_REVENUE_STATUSES: ['Cancelled', 'Rejected', 'Draft'],
+
+  _resolveAmcOrderEmployeeId: function(amcOrder, employees) {
+    if (amcOrder.employeeId) return amcOrder.employeeId;
+    var name = String(amcOrder.bookedBy || '').trim().toLowerCase();
+    if (!name) return '';
+    var match = (employees || []).find(function(e) { return String(e.fullName || '').trim().toLowerCase() === name; });
+    return match ? match.employeeId : '';
+  },
+
+  amcOrderToRevenueOrder: function(amcOrder, employees) {
+    if (!amcOrder) return null;
+    var isRevenue = this.AMC_ORDER_NON_REVENUE_STATUSES.indexOf(amcOrder.status) === -1;
+    var employeeId = this._resolveAmcOrderEmployeeId(amcOrder, employees || this.getCollection('employees') || []);
+    return {
+      id: amcOrder.id,
+      orderId: amcOrder.orderNumber || amcOrder.id,
+      poNumber: amcOrder.customerPo || amcOrder.orderNumber || amcOrder.id,
+      customerName: amcOrder.customerName || '',
+      companyId: amcOrder.companyId,
+      vertical: 'Service and Parts',
+      serviceLine: 'AMC',
+      isAmcOrder: true,
+      status: isRevenue ? 'Booked' : 'Cancelled',
+      poDate: amcOrder.startDate || amcOrder.createdDate || '',
+      orderValue: Number(amcOrder.amount) || 0,
+      employeeId: employeeId,
+      splits: employeeId ? [{ employeeId: employeeId, percent: 100 }] : []
+    };
+  },
+
+  getRevenueOrders: function() {
+    var self = this;
+    var orders = this.getCollection('orders') || [];
+    var employees = this.getCollection('employees') || [];
+    var amcLines = (this.getCollection('amcOrders') || []).map(function(a) { return self.amcOrderToRevenueOrder(a, employees); }).filter(Boolean);
+    return orders.concat(amcLines);
+  },
+
+  // Which Service & Spares revenue line an order belongs to: 'AMC' (an
+  // AMC Order), 'Parts' or 'Service' (picked on the Order form / the
+  // Orders bulk template's serviceLine column), 'Unmarked' (a Service and
+  // Parts order saved before that choice existed), or null when the
+  // order isn't Service & Spares at all.
+  SERVICE_LINES: ['Parts', 'Service'],
+  getServiceLine: function(order) {
+    if (!order) return null;
+    if (order.isAmcOrder) return 'AMC';
+    if (!/service|parts|spare/i.test(order.vertical || '')) return null;
+    var raw = String(order.serviceLine || '').trim();
+    if (/^amc/i.test(raw)) return 'AMC';
+    if (/^(part|spare)/i.test(raw)) return 'Parts';
+    if (/^serv/i.test(raw)) return 'Service';
+    return 'Unmarked';
+  },
+
+  // ============ SCORECARD METRICS shared by the Executive Dashboard and the
+  // ₹100 Cr Roadmap 14-Point dashboard (2026-12-11) ============
+  // Each takes an inPeriod(dateString) test from the calling page, so each
+  // page keeps its own period rules, but the counting itself is written
+  // once and the two dashboards can never disagree.
+  _parseAnyDate: function(dateStr) {
+    if (!dateStr) return null;
+    var s = String(dateStr);
+    var d = s.indexOf('/') !== -1 && typeof parseDateDDMMYYYY === 'function' ? parseDateDDMMYYYY(s) : new Date(s);
+    return (d && !isNaN(d.getTime())) ? d : null;
+  },
+
+  LEAD_WON_STAGES: ['Won', 'Order Received'],
+
+  getLeadOutcome: function(lead) {
+    var st = (lead && (lead.stage || lead.status)) || '';
+    if (this.LEAD_WON_STAGES.indexOf(st) !== -1) return 'Won';
+    if (st === 'Lost') return 'Lost';
+    if (st === 'Trashed') return 'Trashed';
+    return 'Open';
+  },
+
+  // Logged follow-ups on the Lead itself plus on every Quotation raised
+  // from it - once a lead is quoted, the chasing is logged on the quote.
+  getLeadFollowUpCount: function(lead, quotations) {
+    if (!lead) return 0;
+    var n = (lead.followUpHistory || []).length;
+    (quotations || []).forEach(function(q) {
+      if (q && q.leadId && q.leadId === lead.id) n += (q.followUpHistory || []).length;
+    });
+    return n;
+  },
+
+  // Leads created in the period: counts by outcome, win rate (won ÷
+  // (won + lost)), and average logged follow-ups for won and lost leads.
+  // Leads with ZERO logged follow-ups are left out of the averages (owner
+  // decision 2026-12-11) - their chasing was never recorded in the app,
+  // so counting them as 0 would only drag the average down - and the
+  // "based on" counts are returned so the card can say so.
+  getLeadScorecardMetrics: function(leads, quotations, inPeriod) {
+    var self = this;
+    var res = { total: 0, open: 0, won: 0, lost: 0, trashed: 0, winRate: null,
+      avgFollowUpsWon: null, avgFollowUpsLost: null, wonWithFollowUps: 0, lostWithFollowUps: 0 };
+    var wonSum = 0, lostSum = 0;
+    (leads || []).forEach(function(l) {
+      if (!l) return;
+      if (inPeriod && !inPeriod(l.createdDate || l.createdAt || l.date)) return;
+      res.total++;
+      var outcome = self.getLeadOutcome(l);
+      if (outcome === 'Won') res.won++;
+      else if (outcome === 'Lost') res.lost++;
+      else if (outcome === 'Trashed') res.trashed++;
+      else res.open++;
+      if (outcome === 'Won' || outcome === 'Lost') {
+        var n = self.getLeadFollowUpCount(l, quotations);
+        if (n > 0) {
+          if (outcome === 'Won') { wonSum += n; res.wonWithFollowUps++; } else { lostSum += n; res.lostWithFollowUps++; }
+        }
+      }
+    });
+    if (res.won + res.lost > 0) res.winRate = (res.won / (res.won + res.lost)) * 100;
+    if (res.wonWithFollowUps > 0) res.avgFollowUpsWon = wonSum / res.wonWithFollowUps;
+    if (res.lostWithFollowUps > 0) res.avgFollowUpsLost = lostSum / res.lostWithFollowUps;
+    return res;
+  },
+
+  isServiceTicketResolved: function(t) {
+    return !!t && (t.status === 'Resolved' || t.status === 'Closed');
+  },
+
+  // Tickets raised in the period (+ how many of those are still open),
+  // average days from raised to resolved for tickets RESOLVED in the
+  // period, and the age today of the oldest ticket still open (so a stuck
+  // ticket shows up before anyone closes it). asOf defaults to now.
+  getServiceTicketScorecardMetrics: function(tickets, inPeriod, asOf) {
+    var self = this;
+    var now = asOf || new Date();
+    var res = { raised: 0, raisedStillOpen: 0, resolvedCount: 0, avgDaysToResolve: null, openNow: 0, oldestOpenDays: null };
+    var daysSum = 0;
+    (tickets || []).forEach(function(t) {
+      if (!t) return;
+      var created = self._parseAnyDate(t.createdDate || t.createdAt);
+      var resolved = self.isServiceTicketResolved(t);
+      if (!inPeriod || inPeriod(t.createdDate || t.createdAt)) {
+        res.raised++;
+        if (!resolved) res.raisedStillOpen++;
+      }
+      if (resolved) {
+        var resolvedOn = self._parseAnyDate(t.resolvedDate);
+        if (created && resolvedOn && (!inPeriod || inPeriod(t.resolvedDate))) {
+          daysSum += Math.max(0, Math.round((resolvedOn - created) / 86400000));
+          res.resolvedCount++;
+        }
+      } else {
+        res.openNow++;
+        if (created) {
+          var age = Math.max(0, Math.floor((now - created) / 86400000));
+          if (res.oldestOpenDays === null || age > res.oldestOpenDays) res.oldestOpenDays = age;
+        }
+      }
+    });
+    if (res.resolvedCount > 0) res.avgDaysToResolve = daysSum / res.resolvedCount;
+    return res;
+  },
+
+  // Service & Spares revenue split into Parts / Service / AMC (+ orders
+  // not yet marked Parts or Service) for won revenue orders in the
+  // period. Pass getRevenueOrders() (already company-filtered).
+  getServiceRevenueSplit: function(revenueOrders, inPeriod) {
+    var self = this;
+    var res = { Parts: 0, Service: 0, AMC: 0, Unmarked: 0, unmarkedCount: 0, total: 0 };
+    (revenueOrders || []).forEach(function(o) {
+      if (!self.isOrderWon(o)) return;
+      var line = self.getServiceLine(o);
+      if (!line) return;
+      if (inPeriod && !inPeriod(self.getOrderDate(o))) return;
+      var val = Number(o.orderValue) || 0;
+      res[line] += val;
+      res.total += val;
+      if (line === 'Unmarked') res.unmarkedCount++;
+    });
+    return res;
   },
 
   // ============ CONFIGURATION MASTER LISTS (Lead Source, Industry Vertical,
@@ -4263,7 +4454,7 @@ Object.assign(window.RevOpsStore, {
   // count as Measure DI (same rule as everywhere else).
   getWonOrderShareByCompany: function(fy) {
     var self = this;
-    var orders = this.getCollection('orders') || [];
+    var orders = this.getRevenueOrders(); // normal + AMC orders (2026-12-11)
     var byCompany = {};
     var total = 0;
     orders.forEach(function(o) {
@@ -5074,7 +5265,7 @@ Object.assign(window.RevOpsStore, {
     var self = this;
     var leads = this.getCollection('leads') || [];
     var quotations = this.getCollection('quotations') || [];
-    var orders = this.getCollection('orders') || [];
+    var orders = this.getRevenueOrders(); // normal + AMC orders (2026-12-11)
 
     var enquiries = leads.filter(function(l) {
       return l.employeeId === employeeId && self._dateInYearMonth(l.createdDate, yearMonth);
