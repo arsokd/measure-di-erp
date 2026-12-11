@@ -501,6 +501,17 @@ Firebase address.
 
 - **>>> NEXT SESSION START HERE (agreed with owner 2026-12-11) <<<**
   Suggested order (owner to pick):
+  0. FIRST: the new scorecards / AMC-as-revenue change is ON DEMO ONLY
+     (see the 2026-12-11 entry below). Check the CI run for commit
+     `ea05115` on the claude branch was green (it was still running at
+     end of the 2026-12-11 chat:
+     `gh api "repos/arsokd/measure-di-erp/actions/runs?head_sha=<full sha>"`),
+     ask the owner if the demo looked right, and only on their OK
+     cherry-pick `ea05115` onto `main` and push (= live in ~3 min). Then
+     remind the owner: open old Service and Parts orders and pick "Parts
+     or Service?" (yellow note on the Dashboard lists how much is
+     unmarked); remove any AMC deal that was also typed in as a normal
+     order (it would now count twice).
   1. OWNER (no code): on the live AOP page, FY 2026-27, enter the real
      ₹20 Cr split (check the Suggestion box's real last-year share first;
      if Aditya looks too small, re-tag old Aditya records via Data Center
@@ -514,6 +525,31 @@ Firebase address.
   4. Telegram bot token (from owner's @BotFather chat) - deferred.
   5. Ask: is the "client dry-run" and FY26-27 bulk backfill Stage B/C
      still wanted? (Pending/parked section.)
+
+- **2026-12-11 — NEW SCORECARDS + AMC COUNTED AS REVENUE (ON DEMO,
+  waiting for owner's OK before `main`).** Commit `ea05115` (claude
+  branch) = `ce1b4b6` on demo. Owner asked for, and approved my
+  suggestions on: Number of Leads (Open/Won/Lost + win rate; "Order
+  Received" counts as Won), Avg follow-ups for Won vs Lost leads (lead +
+  its quotations' logged follow-ups; leads with none left out, card shows
+  "based on N"), Service tickets raised (+ still open) and Avg days to
+  resolve (+ oldest open ticket), and Service & Spares split into
+  **Parts / Service / AMC** as separate cards - on BOTH the Executive
+  Dashboard and the Roadmap 14-Point dashboard (new "Key Scorecards"
+  strip). Owner decided: **AMC revenue counts everywhere**
+  (`RevOpsStore.getRevenueOrders()` = orders + AMC orders; used by
+  Dashboard, AOP page, K-30 Rollup, My Scorecard, Monthly Plan actuals,
+  last-year company share). Orders had no Parts/Service marker, so the
+  Order form got a required **"Parts or Service?"** for the Service and
+  Parts vertical (`serviceLine`; also a bulk-template column); old orders
+  show as "not yet marked" in a yellow note until edited. Also fixed:
+  Dashboard trend badges (FY filter dropped the comparison period, so
+  they said "New"), Roadmap "Follow-ups Logged" always 0 (read the wrong
+  field), Parts Sales page's fake ₹14.5 L. Verified in headless browser
+  with sample data; test `testLeadServiceAmcScorecards` added; User Guide
+  EN/TA/HI updated. **Next**: owner checks demo → OK → push to `main`.
+  Tell owner: if any AMC deal was ALSO typed in as a normal order, it is
+  now counted twice - mark/remove those.
 
 - **2026-12-11 — LEADS: SUPER ADMINS SEE EVERY LEAD (DONE, LIVE).**
   Owner reported not seeing leads entered since 8 Oct 2026 on the live
