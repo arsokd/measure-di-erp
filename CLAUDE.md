@@ -211,6 +211,28 @@ Other sales pages (Quotations, Orders...) only restrict role "staff".
   decides (the FY filter used to wipe the comparison period, so trend
   badges always said "New"); FY check is only the fallback.
 
+## Saving data: saveRecord, never saveCollection (found 2026-12-11)
+
+- `RevOpsStore.saveCollection()` is LOCAL ONLY (this browser). Any user
+  save must go through `saveRecord(col, rec)`, and every collection a page
+  saves must be in `initRealtimeSyncAll`'s list, or other devices never
+  see it - and a listener's first snapshot PRUNES local records missing
+  from Firestore (unless flagged `_syncFailed`). The AMC module and
+  Service Leads had this bug for months (fixed `0c2b035`, with a one-time
+  per-browser upload of old local records). Firestore ids can't contain
+  "/" - use `RevOpsStore.firestoreSafeId()`.
+- Never seed fake sample records when Firebase is available
+  (`isFirebaseAvailable()`), only in offline mode.
+
+## Demo data (since 2026-12-11)
+
+`demo-data.html` + `js/demo-data-fill.js` live ONLY on the `demo` branch
+(do NOT cherry-pick to main). Admin clicks "Fill demo data" → `demofill_*`
+records covering every dashboard. When a new dashboard metric is added,
+extend the generator so the demo isn't empty for it. The demo Firestore
+re-reads every document on every page load - keep the generated volume
+modest (~5k records).
+
 ## Secrets gotchas (found 2026-12-09)
 
 - **Service account keys cap at 10 per account.** Hit this on
