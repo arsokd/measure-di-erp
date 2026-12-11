@@ -183,6 +183,34 @@ means "sees all leads". If the owner says "leads are missing", check
 this rule and the shared Company/FY filters before suspecting data loss.
 Other sales pages (Quotations, Orders...) only restrict role "staff".
 
+## Revenue = Orders + AMC Orders (owner decision 2026-12-11)
+
+- AMC revenue counts EVERYWHERE revenue is added up. Any page that sums
+  booked revenue must read `RevOpsStore.getRevenueOrders()` (normal
+  `orders` + `amcOrders` turned into order-shaped lines: vertical
+  'Service and Parts', `serviceLine:'AMC'`, `isAmcOrder:true`, dated by
+  `startDate`, value = `amount` before GST, credited to `employeeId` or
+  the `bookedBy` name) - never `getCollection('orders')` alone. Those
+  lines are copies: never edit/save them. Used by Executive Dashboard,
+  AOP page, K-30 Rollup, My Scorecard, Monthly Plan actuals,
+  `getWonOrderShareByCompany`, Roadmap Key Scorecards.
+- Service & Spares is split Parts / Service / AMC via
+  `RevOpsStore.getServiceLine(order)`; Parts/Service come from the Order
+  form's required "Parts or Service?" (`serviceLine`, Service and Parts
+  vertical only). Older orders = 'Unmarked' (shown in a yellow note).
+- Lead / follow-up / service-ticket / revenue-split scorecard numbers are
+  computed ONCE in `js/store.js` (`getLeadScorecardMetrics`,
+  `getServiceTicketScorecardMetrics`, `getServiceRevenueSplit`, each
+  taking the page's own `inPeriod(dateStr)`) and shared by the Executive
+  Dashboard and the Roadmap 14-Point dashboard - add new metrics the same
+  way so the two pages can't disagree. Owner rules baked in: "Order
+  Received" = Won; follow-ups = lead's + its quotations'; leads with zero
+  logged follow-ups are left out of the averages.
+- Follow-up entries (`logFollowUp`) are dated `loggedAt`, not `timestamp`.
+- Executive Dashboard period filter: when a date range exists it alone
+  decides (the FY filter used to wipe the comparison period, so trend
+  badges always said "New"); FY check is only the fallback.
+
 ## Secrets gotchas (found 2026-12-09)
 
 - **Service account keys cap at 10 per account.** Hit this on
