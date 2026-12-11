@@ -502,11 +502,9 @@ Firebase address.
 - **>>> NEXT SESSION START HERE (agreed with owner 2026-12-11) <<<**
   Suggested order (owner to pick):
   0. FIRST: the new scorecards / AMC-as-revenue change is ON DEMO ONLY
-     (see the 2026-12-11 entry below). Check the CI run for commit
-     `ea05115` on the claude branch was green (it was still running at
-     end of the 2026-12-11 chat:
-     `gh api "repos/arsokd/measure-di-erp/actions/runs?head_sha=<full sha>"`),
-     ask the owner if the demo looked right, and only on their OK
+     (see the 2026-12-11 entry below). CI for commit `ea05115` (claude
+     branch) is GREEN (full suite incl. the new test). Ask the owner if
+     the demo looked right, and only on their OK
      cherry-pick `ea05115` onto `main` and push (= live in ~3 min). Then
      remind the owner: open old Service and Parts orders and pick "Parts
      or Service?" (yellow note on the Dashboard lists how much is
