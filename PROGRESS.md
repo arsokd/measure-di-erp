@@ -628,7 +628,16 @@ Firebase address.
   (The ~20 failing CI tests mentioned at the time were fixed later the
   same day - see "CI IS GREEN" above.)
 
-- **Where everything stands at end of 2026-12-10:**
+- **Where everything stands at end of 2026-12-11:** live Firebase app =
+  `main` at `178b562` (Super Admins see all leads + new scorecards / AMC
+  counted as revenue); later `main` commits are docs only. `demo` has the
+  same app code (`ce1b4b6`). CI green. Cloud Functions unchanged since
+  2026-12-09. Owner's open to-dos: mark old Service and Parts orders
+  Parts/Service; remove any AMC deal double-entered as a normal order;
+  AOP FY26-27 split + verticals; Employees → Aditya staff; the two live
+  tests (Gmail send, password reset).
+
+- **Where everything stood at end of 2026-12-10:**
   - **Live app = Firebase** (`measure-di-k30-erp.web.app`): has ALL of
     2026-12-10's work (company on sales chain + templates, Change Company
     tool, Order company dropdown, lock rule, list company filter, seed/
