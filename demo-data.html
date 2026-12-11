@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#982B68" />
+    <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="K-30 ERP" />
+    <script src="pwa-register.js" defer></script>
+    <title>K-30_ERP - Fill Demo Data</title>
+    <link rel="stylesheet" href="/src/index.css">
+    <script src="js/error-monitor.js"></script>
+    <script src="js/report-problem.js" defer></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="js/firebase-init.js"></script>
+    <script src="js/store.js"></script>
+    <script src="js/seed-data.js"></script>
+    <script src="auth-guard.js"></script>
+    <script src="js/demo-data-fill.js"></script>
+  </head>
+  <body class="bg-slate-900 min-h-screen text-slate-100 font-sans antialiased">
+    <div id="navbar-container"></div>
+    <main class="max-w-3xl mx-auto px-4 py-8 space-y-6">
+      <div class="bg-slate-850 p-6 rounded-2xl border border-slate-800 shadow-xl">
+        <h1 class="text-2xl font-black text-white">🧪 Fill Demo Data <span class="text-xs font-bold text-amber-400">(demo site only)</span></h1>
+        <p class="text-sm text-slate-300 mt-2">Adds a complete set of made-up records (April 2024 to today) so every dashboard on this demo site has numbers: orders, AMC quotes/orders/invoices/contracts, leads with follow-ups, quotations, service tickets, invoices and payments, attendance, DWM, commitments, monthly plans, training, reviews and targets.</p>
+        <p class="text-xs text-slate-400 mt-2">Safe to click again: it refreshes the same records (all named <code>demofill_…</code>), it never duplicates them. Click it again now and then so the "today / this week" cards stay current. Your own test records are left alone.</p>
+        <div id="demo-fill-guard" class="hidden mt-4 p-3 rounded-xl bg-red-900/40 border border-red-700 text-sm text-red-200"></div>
+        <div id="demo-fill-actions" class="mt-5 flex flex-wrap gap-3">
+          <button id="btn-demo-fill" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-bold cursor-pointer">Fill demo data</button>
+          <button id="btn-demo-remove" class="px-4 py-2.5 bg-slate-700 hover:bg-slate-600 text-slate-100 rounded-xl text-sm font-bold cursor-pointer">Remove demo data</button>
+        </div>
+        <div id="demo-fill-status" class="mt-4 text-sm text-slate-200"></div>
+      </div>
+    </main>
+    <script>
+      (function () {
+        var guard = document.getElementById('demo-fill-guard');
+        var statusEl = document.getElementById('demo-fill-status');
+        function block(msg) {
+          guard.textContent = msg; guard.classList.remove('hidden');
+          document.getElementById('demo-fill-actions').classList.add('hidden');
+        }
+        // Hard guard: only ever on the demo database, only for admins.
+        var projectId = '';
+        try { projectId = window.firebase && firebase.apps && firebase.apps.length ? firebase.app().options.projectId : ''; } catch (e) {}
+        if (projectId && projectId !== 'measure-di-erp-demo') { block('This page only works on the demo site. Nothing was changed.'); return; }
+        if (!(window.isLeadershipOrAdmin && window.isLeadershipOrAdmin())) { block('Only an admin can fill demo data.'); return; }
+        function busy(on) { ['btn-demo-fill', 'btn-demo-remove'].forEach(function (id) { document.getElementById(id).disabled = on; document.getElementById(id).classList.toggle('opacity-50', on); }); }
+        function progress(done, total) { statusEl.textContent = 'Saving… ' + done + ' of ' + total; }
+        document.getElementById('btn-demo-fill').onclick = function () {
+          busy(true); statusEl.textContent = 'Building demo records…';
+          var data = DemoDataFill.build(window.RevOpsStore, new Date());
+          DemoDataFill.write(window.RevOpsStore, data, progress).then(function (res) {
+            statusEl.innerHTML = '✅ Done - ' + res.written + ' records saved' + (res.firestore ? ' to the demo database' : ' (offline: this browser only)') + '. Open any dashboard to see them.';
+          }).catch(function (err) {
+            statusEl.textContent = '❌ Could not finish: ' + (err && err.message ? err.message : err) + '. If it says quota/resource-exhausted, the demo project has hit its free daily limit.';
+          }).then(function () { busy(false); });
+        };
+        document.getElementById('btn-demo-remove').onclick = function () {
+          if (!confirm('Remove all records created by "Fill demo data"?')) return;
+          busy(true); statusEl.textContent = 'Removing…';
+          DemoDataFill.remove(window.RevOpsStore, progress).then(function (res) {
+            statusEl.textContent = '✅ Removed ' + res.removed + ' demo records.';
+          }).catch(function (err) { statusEl.textContent = '❌ ' + (err && err.message ? err.message : err); })
+            .then(function () { busy(false); });
+        };
+      })();
+    </script>
+  </body>
+</html>
