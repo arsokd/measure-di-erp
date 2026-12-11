@@ -1495,6 +1495,7 @@ function openDataImportExportModal() {
                 <option value="amcQuotations">AMC Quotations</option>
                 <option value="amcOrders">AMC Orders</option>
                 <option value="amcInvoices">AMC Invoices</option>
+                <option value="serviceTickets">Service Tickets (complaints & resolution)</option>
               </optgroup>
             </select>
           </div>

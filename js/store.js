@@ -2954,15 +2954,16 @@ Object.assign(window.RevOpsStore, {
       },
       amcContracts: {
         filename: "measure_di_amc_contracts_template.csv",
-        headers: "contractNumber,customerName,location,equipmentModel,serialNumbers,contractTier,annualValue,invoicingMilestone,startDate,endDate,financialYear,slaResponse,assignedEngineerId,pmFrequency",
+        headers: "contractNumber,company,customerName,location,equipmentModel,serialNumbers,contractTier,annualValue,invoicingMilestone,startDate,endDate,financialYear,slaResponse,assignedEngineerId,pmFrequency",
         legendFields: [
+          { column: 'company', collectionName: 'companyMaster', note: 'Measure DI or Aditya Technologies. Leave blank for Measure DI (the default).' },
           { column: 'contractTier', collectionName: 'amcContractTierMaster' },
           { column: 'invoicingMilestone', collectionName: 'amcInvoicingMilestoneMaster' },
           { column: 'slaResponse', collectionName: 'slaResponseTierMaster' },
           { column: 'pmFrequency', collectionName: 'pmVisitFrequencyMaster' }
         ],
         sampleRows: [
-          "AMC-2027-050,JSW Steel Limited,Toranagallu Slag Yard Ballari Karnataka,Wireless Crane Scale 50T (CS-50W),CS-50T-2026-001,Comprehensive,240000,25% Quarterly Advance,2027-04-01,2028-03-31,2027-28,4 Hours Emergency,E-004,Quarterly (4 Visits/Year)"
+          "AMC-2027-050,Measure DI,JSW Steel Limited,Toranagallu Slag Yard Ballari Karnataka,Wireless Crane Scale 50T (CS-50W),CS-50T-2026-001,Comprehensive,240000,25% Quarterly Advance,2027-04-01,2028-03-31,2027-28,4 Hours Emergency,E-004,Quarterly (4 Visits/Year)"
         ]
       },
       // AMC Quote/Order/Invoice (Focus Point 2) - grandTotal is included
@@ -2976,34 +2977,64 @@ Object.assign(window.RevOpsStore, {
         // should show what actually happened to it (Converted to Order,
         // Rejected, etc.), not silently default to blank, which the
         // page's own status filter and colored badge both read directly.
-        headers: "customerName,plantSite,contractType,duration,pmFrequency,responseSla,sparesDiscount,amount,grandTotal,equipmentCoverage,terms,status,createdDate",
+        headers: "company,customerName,plantSite,contractType,duration,pmFrequency,responseSla,sparesDiscount,amount,grandTotal,equipmentCoverage,terms,status,createdDate",
         legendFields: [
+          { column: 'company', collectionName: 'companyMaster', note: 'Measure DI or Aditya Technologies. Leave blank for Measure DI (the default).' },
           { column: 'contractType', values: ['Comprehensive AMC', 'Non-Comprehensive AMC'] },
           { column: 'status', values: ['Draft', 'Pending Approval', 'Approved', 'Sent to Client', 'Converted to Order', 'Rejected'] }
         ],
         sampleRows: [
-          "JSW Steel Limited,Toranagallu Slag Yard Ballari Karnataka,Comprehensive AMC,1 Year,4 Visits (Quarterly PM),Within 4 Hours (Critical Line),15,240000,283200,Wireless Crane Scale 50T (CS-50W),Standard AMC terms apply,Converted to Order,10/04/2026"
+          "Measure DI,JSW Steel Limited,Toranagallu Slag Yard Ballari Karnataka,Comprehensive AMC,1 Year,4 Visits (Quarterly PM),Within 4 Hours (Critical Line),15,240000,283200,Wireless Crane Scale 50T (CS-50W),Standard AMC terms apply,Converted to Order,10/04/2026"
         ]
       },
       amcOrders: {
         filename: "measure_di_amc_orders_template.csv",
-        headers: "customerPo,customerName,plantSite,contractType,startDate,endDate,billingSchedule,amount,grandTotal,equipmentCoverage,status",
+        // company + employeeId added 2026-12-11: AMC revenue now counts on
+        // every revenue page (getRevenueOrders) - credited to employeeId
+        // (the salesperson who booked it) and to the company given here.
+        headers: "company,customerPo,customerName,plantSite,contractType,startDate,endDate,billingSchedule,amount,grandTotal,equipmentCoverage,status,employeeId",
         legendFields: [
+          { column: 'company', collectionName: 'companyMaster', note: 'Measure DI or Aditya Technologies. Leave blank for Measure DI (the default).' },
+          { column: 'employeeId', note: 'Employee ID of the salesperson who booked this AMC (e.g. E-004) - the AMC revenue is credited to them on My Scorecard, K-30 and Monthly Plan. Leave blank only if unknown.' },
           { column: 'contractType', values: ['Comprehensive AMC', 'Non-Comprehensive AMC'] },
           { column: 'status', values: ['Active', 'Booked', 'Expiring Soon', 'Renewed', 'Completed'] }
         ],
         sampleRows: [
-          "PO/JSW/2026/8812,JSW Steel Limited,Toranagallu Slag Yard Ballari Karnataka,Comprehensive AMC,2026-04-01,2027-03-31,Quarterly Advance,240000,283200,Wireless Crane Scale 50T (CS-50W),Active"
+          "Measure DI,PO/JSW/2026/8812,JSW Steel Limited,Toranagallu Slag Yard Ballari Karnataka,Comprehensive AMC,2026-04-01,2027-03-31,Quarterly Advance,240000,283200,Wireless Crane Scale 50T (CS-50W),Active,E-004"
         ]
       },
       amcInvoices: {
         filename: "measure_di_amc_invoices_template.csv",
-        headers: "customerName,customerGstin,orderRef,invoiceDate,description,taxableAmount,gstAmount,grandTotal,status",
+        headers: "company,customerName,customerGstin,orderRef,invoiceDate,description,taxableAmount,gstAmount,grandTotal,status",
         legendFields: [
+          { column: 'company', collectionName: 'companyMaster', note: 'Measure DI or Aditya Technologies. Leave blank for Measure DI (the default) - or, with an AMC Order in orderRef, the same company as that order.' },
           { column: 'status', values: ['Approved', 'Paid'] }
         ],
         sampleRows: [
-          "JSW Steel Limited,29AAACJ1011A1Z2,AMC-ORD-2026-001,15/07/2026,Q2 FY26-27 AMC milestone billing,60000,10800,70800,Paid"
+          ",JSW Steel Limited,29AAACJ1011A1Z2,AMC-ORD-2026-001,15/07/2026,Q2 FY26-27 AMC milestone billing,60000,10800,70800,Paid"
+        ]
+      },
+      // Service Tickets (added 2026-12-11) - so older tickets can be
+      // backfilled and counted by the "Service Tickets Raised" / "Avg Days
+      // to Resolve" scorecards (Executive Dashboard + Roadmap). Dates may
+      // be DD/MM/YYYY or YYYY-MM-DD; normalizeBulkServiceTicket() stores
+      // them the way the Service Tickets page itself does.
+      serviceTickets: {
+        filename: "measure_di_service_tickets_template.csv",
+        headers: "ticketNumber,company,customerName,equipmentModel,equipmentSerial,vertical,complaintCategory,complaintDescription,severity,warrantyStatus,status,assignedTo,createdDate,resolvedDate,resolutionNotes,rootCause,csatRating",
+        legendFields: [
+          { column: 'company', collectionName: 'companyMaster', note: 'Measure DI or Aditya Technologies. Leave blank for Measure DI (the default).' },
+          { column: 'vertical', values: ['Service/Parts', 'Projects', 'Sales'] },
+          { column: 'complaintCategory', collectionName: 'complaintCategoryMaster' },
+          { column: 'severity', values: ['Critical', 'High', 'Medium', 'Low'] },
+          { column: 'warrantyStatus', values: ['AMC Contract', 'Under Warranty', 'Out of Warranty', 'Paid Call'] },
+          { column: 'status', values: ['Open', 'In Progress', 'Resolved', 'Closed'] },
+          { column: 'assignedTo', note: 'Employee ID of the service engineer (e.g. E-020).' },
+          { column: 'resolvedDate', note: 'Only for Resolved / Closed tickets - the day it was fixed. Used for "Avg Days to Resolve".' },
+          { column: 'csatRating', note: 'Customer satisfaction 1 (poor) to 5 (excellent). Leave blank if not taken.' }
+        ],
+        sampleRows: [
+          "TKT-2025-101,Measure DI,Tata Steel Long Products,Weighbridge 60T,EQ-9042,Service/Parts,Load Cell Drift,Reading fluctuates by 150 kg at Gate 2,High,AMC Contract,Resolved,E-020,12/07/2025,15/07/2025,Replaced junction box and recalibrated,Moisture in junction box,5"
         ]
       }
     };
@@ -3405,10 +3436,17 @@ Object.assign(window.RevOpsStore, {
     var strictCols = [];
     var flexibleCols = [];
     var notesByCol = {};
+    var noteOnly = [];
     var maxLen = 0;
 
     (fieldLegends || []).forEach(function(fl) {
       if (colIndex[fl.column] === undefined) return;
+      // A legend entry with only a note (no list of values, e.g. "type the
+      // salesperson's Employee ID") is printed as a plain help line.
+      if (!fl.values && !fl.collectionName) {
+        if (fl.note) noteOnly.push('# ' + fl.column + ' — ' + fl.note);
+        return;
+      }
       var names = self.resolveLegendFieldValues(fl);
       if (names.length === 0) return;
       columnValues[fl.column] = names;
@@ -3419,7 +3457,7 @@ Object.assign(window.RevOpsStore, {
     });
 
     var columns = Object.keys(columnValues);
-    if (columns.length === 0) return [];
+    if (columns.length === 0 && noteOnly.length === 0) return [];
 
     function blankRow() { return headers.map(function() { return ''; }); }
 
@@ -3445,6 +3483,12 @@ Object.assign(window.RevOpsStore, {
       row[0] = notesByCol[col]
         ? '# ' + col + ' — ' + notesByCol[col]
         : '# ' + col + ' — one of the values above and nothing else. Capital letters, extra spaces, or a trailing "s" do not matter - it will still match.';
+      rows.push(row);
+    });
+
+    noteOnly.forEach(function(line) {
+      var row = blankRow();
+      row[0] = line;
       rows.push(row);
     });
 
@@ -3525,7 +3569,8 @@ Object.assign(window.RevOpsStore, {
     trainingLog: 'trainingLog',
     amcQuotations: 'amcQuotations',
     amcOrders: 'amcOrders',
-    amcInvoices: 'amcInvoices'
+    amcInvoices: 'amcInvoices',
+    serviceTickets: 'serviceTickets'
   },
 
   getOrderDate: function(order) {
@@ -4317,13 +4362,17 @@ Object.assign(window.RevOpsStore, {
   // person's attention (unrecognised company text, or a company that
   // differs from the linked parent's), for the upload summary.
   SALES_CHAIN_COLLECTIONS: ['leads', 'quotations', 'orders', 'invoices'],
+  // Bulk-upload templates that carry a "company" column but are not part
+  // of the Lead -> Quotation -> Order -> Invoice chain (added 2026-12-11).
+  BULK_COMPANY_EXTRA_COLLECTIONS: ['amcQuotations', 'amcOrders', 'amcInvoices', 'amcContracts', 'serviceTickets'],
+
   resolveBulkRecordCompany: function(colName, record) {
-    if (this.SALES_CHAIN_COLLECTIONS.indexOf(colName) === -1 || !record) return null;
+    if (!record || (this.SALES_CHAIN_COLLECTIONS.indexOf(colName) === -1 && this.BULK_COMPANY_EXTRA_COLLECTIONS.indexOf(colName) === -1)) return null;
     var self = this;
     var typed = record.company !== undefined && record.company !== '' ? record.company : (record.companyName || record.companyId || '');
     delete record.company;
     delete record.companyName;
-    var label = record.leadNumber || record.quoteNumber || record.orderId || record.invoiceNumber || record.customerName || 'a row';
+    var label = record.leadNumber || record.quoteNumber || record.orderId || record.invoiceNumber || record.ticketNumber || record.contractNumber || record.customerName || 'a row';
 
     function findIn(collection, value, fields) {
       if (!value) return null;
@@ -4339,6 +4388,8 @@ Object.assign(window.RevOpsStore, {
       parent = findIn('quotations', record.quotationId, ['id', 'quoteNumber']) || findIn('leads', record.leadId, ['id', 'leadNumber']);
     } else if (colName === 'invoices') {
       parent = findIn('orders', record.orderId, ['id', 'orderId']);
+    } else if (colName === 'amcInvoices') {
+      parent = findIn('amcOrders', record.orderRef, ['id', 'orderNumber', 'customerPo']);
     }
     var parentCompanyId = parent ? (parent.companyId || this.getDefaultCompanyId()) : null;
 
@@ -4908,7 +4959,8 @@ Object.assign(window.RevOpsStore, {
     trainingLog: ['durationHours'],
     amcQuotations: ['sparesDiscount', 'amount', 'grandTotal'],
     amcOrders: ['amount', 'grandTotal'],
-    amcInvoices: ['taxableAmount', 'gstAmount', 'grandTotal']
+    amcInvoices: ['taxableAmount', 'gstAmount', 'grandTotal'],
+    serviceTickets: ['csatRating']
   },
   coerceCsvNumericFields: function(colName, record) {
     var fields = this.CSV_NUMERIC_FIELDS[colName];
@@ -4918,6 +4970,45 @@ Object.assign(window.RevOpsStore, {
         record[f] = Number(record[f]);
       }
     });
+    return record;
+  },
+
+  // Per-collection touch-ups so a bulk-uploaded row looks exactly like one
+  // saved from its own page (2026-12-11):
+  // - amcOrders: bookedBy (the name shown on the AMC Orders page) filled
+  //   from the employeeId column; revenue is credited by employeeId.
+  // - serviceTickets: id = ticket number ("/" made safe, never reusing an
+  //   existing id), createdDate stored DD/MM/YYYY and resolvedDate
+  //   YYYY-MM-DD like the Service Tickets page, engineer name looked up,
+  //   status Open when blank.
+  normalizeBulkRecordExtras: function(colName, record, existingItems) {
+    var self = this;
+    var employees = this.getCollection('employees') || [];
+    function empName(id) {
+      var e = id ? employees.find(function(x) { return x.employeeId === String(id).trim(); }) : null;
+      return e ? e.fullName : '';
+    }
+    function pad(n) { return String(n).padStart(2, '0'); }
+    if (colName === 'amcOrders') {
+      if (record.employeeId) record.employeeId = String(record.employeeId).trim();
+      if (!record.bookedBy && record.employeeId) record.bookedBy = empName(record.employeeId) || record.employeeId;
+    } else if (colName === 'serviceTickets') {
+      if (record.ticketNumber && !record.id) {
+        var safe = this.firestoreSafeId(String(record.ticketNumber).trim());
+        var taken = (existingItems || []).some(function(t) { return t.id === safe; });
+        if (!taken) record.id = safe;
+      }
+      var c = this._parseAnyDate(record.createdDate);
+      if (c) record.createdDate = pad(c.getDate()) + '/' + pad(c.getMonth() + 1) + '/' + c.getFullYear();
+      var rd = this._parseAnyDate(record.resolvedDate);
+      if (rd) record.resolvedDate = rd.getFullYear() + '-' + pad(rd.getMonth() + 1) + '-' + pad(rd.getDate());
+      if (!record.status) record.status = 'Open';
+      if (record.assignedTo) {
+        record.assignedTo = String(record.assignedTo).trim();
+        if (!record.assignedToName) record.assignedToName = empName(record.assignedTo);
+      }
+      if (record.csatRating === undefined || record.csatRating === '') record.csatRating = 0;
+    }
     return record;
   },
 
@@ -4947,6 +5038,7 @@ Object.assign(window.RevOpsStore, {
       var companyNote = self.resolveBulkRecordCompany(colName, record);
       if (companyNote) companyNotes.push(companyNote);
       if (legendFields.length > 0) self.normalizeRecordAgainstLegend(record, legendFields);
+      self.normalizeBulkRecordExtras(colName, record, currentItems);
       if (!record.id) {
         record.id = colName.substring(0, 3) + '_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
       }
