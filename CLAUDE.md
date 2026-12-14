@@ -254,6 +254,29 @@ generator. Fill needs the demo project on Blaze first (free read quota).
 - Store dates in the same format the page itself saves (e.g. service
   tickets: `createdDate` DD/MM/YYYY, `resolvedDate` YYYY-MM-DD).
 
+## Company letterhead on everything sent out (owner's standing rule 2026-12-14)
+
+Every outgoing document and client email - quotations, tax invoices,
+payment receipts, AR adjustment memos, payment reminders, service-ticket
+and invoice/quotation emails - shows the letterhead of the RECORD'S OWN
+company, read from `RevOpsStore.getCompanyLetterhead(companyId)` (alias
+of `getQuotationLetterhead`, `QUOTATION_LETTERHEADS` in `js/store.js`):
+- Measure DI Technologies - murugan@measuredi.com - +91 89398 21707 -
+  "1st floor 12th Avenue, Corporate office, 20/1, Vaigai Colony,
+  Mettuppalayam, Ashok Nagar, Chennai, Tamil Nadu 600083" -
+  GSTIN 33AAOCM5612M1Z6 - `/img/logo-measuredi.jpg`
+- Aditya Technologies - murugan@adityaweighing.com - +91 89398 21707 -
+  "No.20, 1, 12th Avenue, Vaigai Colony, Ashok Nagar, Chennai, Tamil
+  Nadu 600083" - GSTIN 33ABEPR5421P1ZD - `/img/logo-aditya.jpg`
+Write "12th Avenue", never "12th Ave". NEVER hard-code a company name,
+address, email or phone in a page or email again (the old Guindy / Plot
+No. 42 / +91 98406 29928 / measuredichennai contact lines are gone from
+client-facing output). New documents/emails must use the helper; pass
+`companyId` to `BrevoMailer.sendEmail` so the default HTML wrapper
+brands correctly. Kept on purpose: internal CC `measuredichennai@
+gmail.com`, legal trade name in "Account Name" / "For <COMPANY>"
+signature lines, GSTIN/CIN.
+
 ## Checking the live Firebase site with curl
 
 `firebase.json` rewrites every unknown path to `/index.html`, so a missing
