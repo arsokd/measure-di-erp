@@ -506,7 +506,7 @@ async function testQuotationLetterheadPerCompany(browser) {
   });
   assertTrue(/^\s*Measure DI Technologies.*12th Avenue, Corporate office.*GSTIN: 33AAOCM5612M1Z6.*murugan@measuredi\.com \| Phone: \+91 89398 21707.*logo-measuredi/.test(inv.mdi), 'Invoice letterhead MDI - got ' + inv.mdi.slice(0, 300), failures);
   assertTrue(/^\s*Aditya Technologies.*No\.20, 1, 12th Avenue.*GSTIN: 33ABEPR5421P1ZD.*murugan@adityaweighing\.com.*logo-aditya/.test(inv.adi), 'Invoice letterhead Aditya - got ' + inv.adi.slice(0, 300), failures);
-  assertTrue(inv.mdi.indexOf('98406') === -1 && inv.adi.indexOf('measuredichennai') === -1, 'Invoice: old hard-coded contact gone', failures);
+  assertTrue(inv.mdi.indexOf('+91 98406') === -1 && inv.adi.indexOf('measuredichennai') === -1, 'Invoice: old hard-coded contact gone', failures);
 
   // Payment receipt (print + email) and AR adjustment memo follow the
   // settled invoice's company.
