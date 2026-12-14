@@ -461,10 +461,23 @@ async function testRemindersAndMissedPunchDwm(browser) {
     var bar = el ? el.getAttribute('data-reminder-mode') + ':' + (el.offsetHeight < 80) : 'none';
     toggleReminderExpanded('followups');
     el = document.getElementById('followup-due-global-popup');
-    return { bar: bar, opened: el ? (el.getAttribute('data-reminder-mode') || 'full') : 'none' };
+    var opened = el ? (el.getAttribute('data-reminder-mode') || 'full') : 'none';
+    toggleReminderExpanded('followups'); // back to a bar
+    // Assigned Service Tickets alert: same rhythm (owner 2026-12-14),
+    // its bar stacks above the follow-up bar, snooze hides it.
+    window.RevOpsStore.saveCollection('serviceTickets', [{ id: 'rt_tk1', ticketNumber: 'TKT-R1', assignedTo: 'E-001', status: 'Open', customerName: 'Cust' }]);
+    localStorage.setItem('reminderSnooze_tickets', 'null');
+    checkAssignedServiceTicketsPopup();
+    var tk = document.getElementById('assigned-tickets-global-popup');
+    var tkBar = tk ? tk.getAttribute('data-reminder-mode') + ':' + /bottom-\[11rem\]/.test(tk.className) : 'none';
+    snoozeReminder('tickets');
+    checkAssignedServiceTicketsPopup();
+    return { bar: bar, opened: opened, tkBar: tkBar, tkAfterSnooze: !!document.getElementById('assigned-tickets-global-popup') };
   });
   assertEqual(m.bar, 'bar:true', 'Reminders: phone shows a slim bar', failures);
   assertEqual(m.opened, 'full', 'Reminders: tapping the bar opens the full box', failures);
+  assertEqual(m.tkBar, 'bar:true', 'Reminders: service tickets show as a bar stacked above follow-ups', failures);
+  assertEqual(m.tkAfterSnooze, false, 'Reminders: service tickets "Remind me later" hides them', failures);
   assertTrue(pageErrors.length === 0 && mobErrors.length === 0, 'Reminders/missed punch: no page errors - got ' + pageErrors.concat(mobErrors).join(' | '), failures);
   await mob.close();
   await page.close();
