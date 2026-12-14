@@ -4223,6 +4223,74 @@ Object.assign(window.RevOpsStore, {
   },
   getCompanyLetterhead: function(companyId) { return this.getQuotationLetterhead(companyId); },
 
+  // Company bank accounts (owner 2026-12-14: "use each company's own bank
+  // account"). bankDetailsMaster records carry companyId (set in Master
+  // Data -> Company Bank Account); a record without one is Measure DI's,
+  // as everywhere else. Default account first.
+  getCompanyBankAccounts: function(companyId) {
+    var cid = companyId || this.getDefaultCompanyId();
+    var def = this.getDefaultCompanyId();
+    return (this.getCollection('bankDetailsMaster') || []).filter(function(b) {
+      return (b.companyId || def) === cid;
+    }).sort(function(x, y) { return (y.isDefault ? 1 : 0) - (x.isDefault ? 1 : 0); });
+  },
+  formatBankLine: function(b) {
+    if (!b) return '';
+    return (b.bankName || '') + ' - Current A/c: ' + (b.accountNumber || '') + ' (IFSC: ' + (b.ifscCode || '') + ', ' + (b.branch || b.branchName || '') + ')';
+  },
+  getCompanyBankLine: function(companyId) {
+    return this.formatBankLine(this.getCompanyBankAccounts(companyId)[0]);
+  },
+  // The bank line a document should print for this company. Keeps the
+  // chosen line when it is this company's account (or free text that
+  // matches no account in Master Data); swaps in this company's default
+  // when the chosen line is ANOTHER company's account (e.g. an Aditya
+  // invoice saved with a Measure DI account). '' = no account known.
+  // Fills an Invoice/Quotation "Bank details" dropdown with the given
+  // company's accounts only (keeps the current choice if it is still
+  // there). Empty Master Data keeps the old built-in sample list for the
+  // default company (offline mode).
+  populateCompanyBankSelect: function(selectId, companyId) {
+    var sel = typeof document !== 'undefined' && document.getElementById(selectId);
+    if (!sel) return;
+    var self = this;
+    var prev = sel.value;
+    var banks = this.getCompanyBankAccounts(companyId);
+    var masterEmpty = (this.getCollection('bankDetailsMaster') || []).length === 0;
+    if (masterEmpty && (companyId || this.getDefaultCompanyId()) === this.getDefaultCompanyId()) {
+      banks = [
+        { bankName: 'HDFC Bank', accountNumber: '50200049283719', ifscCode: 'HDFC0000123', branchName: 'Guindy, Chennai', isDefault: true },
+        { bankName: 'State Bank of India', accountNumber: '39281726351', ifscCode: 'SBIN0001824', branchName: 'Industrial Estate, Chennai' },
+        { bankName: 'ICICI Bank', accountNumber: '001105029384', ifscCode: 'ICIC0000011', branchName: 'Nandanam, Chennai' }
+      ];
+    }
+    sel.innerHTML = '';
+    if (!banks.length) {
+      var none = document.createElement('option');
+      none.value = '';
+      none.innerText = '- No bank account for this company yet (add it in Master Data > Company Bank Account) -';
+      sel.appendChild(none);
+      return;
+    }
+    banks.forEach(function(b) {
+      var opt = document.createElement('option');
+      opt.value = self.formatBankLine(b);
+      opt.innerText = (b.bankName || '') + ' - ' + (b.accountNumber || '') + ' (' + (b.branch || b.branchName || 'Primary') + ')';
+      sel.appendChild(opt);
+    });
+    var keep = prev && Array.prototype.some.call(sel.options, function(o) { return o.value === prev; });
+    sel.value = keep ? prev : sel.options[0].value;
+  },
+  resolveBankLineForCompany: function(companyId, chosenLine) {
+    var own = this.getCompanyBankAccounts(companyId);
+    var all = this.getCollection('bankDetailsMaster') || [];
+    var line = chosenLine || '';
+    function has(b) { return b.accountNumber && line.indexOf(String(b.accountNumber)) !== -1; }
+    if (line && own.some(has)) return line;
+    if (line && !all.some(has)) return line;
+    return own.length ? this.formatBankLine(own[0]) : '';
+  },
+
   getCompanyById: function(companyId) {
     var companies = this.getCollection('companyMaster') || [];
     var found = companyId && companies.find(function(c) { return c.id === companyId; });

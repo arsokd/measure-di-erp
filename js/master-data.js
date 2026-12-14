@@ -455,6 +455,7 @@ var activeMasterTab = 'products';
         header.innerHTML = `
           <tr>
             <th class="py-3 px-4">Bank Name & Branch</th>
+            <th class="py-3 px-4">Company</th>
             <th class="py-3 px-4 font-mono">Account Number</th>
             <th class="py-3 px-4 font-mono text-center">IFSC Code</th>
             <th class="py-3 px-4 text-center">Account Type</th>
@@ -467,10 +468,11 @@ var activeMasterTab = 'products';
           tr.className = "hover:bg-slate-800/40 transition-colors";
           tr.innerHTML = `
             <td class="py-3 px-4 font-bold text-white">${escapeHtml(b.bankName)} <span class="text-slate-400 text-[10px] block">${escapeHtml(b.branch || 'Main Branch')}</span></td>
+            <td class="py-3 px-4 text-slate-200">${escapeHtml(window.RevOpsStore.getCompanyLetterhead(b.companyId).name)}${b.isDefault ? ' <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-950 text-indigo-300 border border-indigo-800/60">DEFAULT</span>' : ''}</td>
             <td class="py-3 px-4 font-mono text-indigo-300 font-bold">${escapeHtml(b.accountNumber)}</td>
             <td class="py-3 px-4 text-center font-mono text-amber-400">${escapeHtml(b.ifscCode)}</td>
             <td class="py-3 px-4 text-center"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-800/60">${escapeHtml(b.accountType || 'Current')}</span></td>
-            <td class="py-3 px-4 text-slate-300">${escapeHtml(b.beneficiaryName || 'MEASURE DI TECHNOLOGIES')}</td>
+            <td class="py-3 px-4 text-slate-300">${escapeHtml(b.beneficiaryName || (window.RevOpsStore.getCompanyById(b.companyId).tradeName || '').toUpperCase())}</td>
             <td class="py-3 px-4 text-center">
               <button onclick="editMasterRecord('${b.id}')" class="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg"><i class="fa-solid fa-pen-to-square"></i></button>
               <button onclick="deleteMasterRecord('${b.id}')" class="p-1.5 bg-slate-800 hover:bg-rose-900/60 text-rose-400 rounded-lg ml-1"><i class="fa-solid fa-trash-can"></i></button>
@@ -779,7 +781,22 @@ var activeMasterTab = 'products';
         `;
       } else if (activeMasterTab === 'banks') {
         var d = recordData || {};
+        var bankCoId = d.companyId || window.RevOpsStore.getDefaultCompanyId();
+        var bankCos = (window.RevOpsStore.getCollection('companyMaster') || []).filter(function(c) { return c && c.id; });
+        if (!bankCos.length) bankCos = [{ id: 'company_measuredi' }, { id: 'company_aditya' }];
         container.innerHTML = `
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">Company *</label>
+              <select id="inp-rec-bankco" data-no-search="true" class="w-full px-3 py-2 bg-slate-950 border border-slate-750 rounded-xl text-xs text-white">
+                ${bankCos.map(function(c) { return '<option value="' + escapeHtml(c.id) + '"' + (c.id === bankCoId ? ' selected' : '') + '>' + escapeHtml(window.RevOpsStore.getCompanyLetterhead(c.id).name) + '</option>'; }).join('')}
+              </select>
+            </div>
+            <label class="flex items-end gap-2 pb-2 text-xs text-slate-300 cursor-pointer">
+              <input type="checkbox" id="inp-rec-bankdefault" ${d.isDefault ? 'checked' : ''} class="w-4 h-4" />
+              Default account for this company (printed on its invoices, quotations, reminders)
+            </label>
+          </div>
           <div>
             <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">Bank Name *</label>
             <input type="text" id="inp-rec-bank" required value="${escapeHtml(d.bankName || '')}" placeholder="HDFC Bank Ltd" class="w-full px-3 py-2 bg-slate-950 border border-slate-750 rounded-xl text-xs text-white" />
@@ -801,7 +818,7 @@ var activeMasterTab = 'products';
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">Beneficiary Name</label>
-              <input type="text" id="inp-rec-bene" value="${escapeHtml(d.beneficiaryName || 'MEASURE DI TECHNOLOGIES')}" class="w-full px-3 py-2 bg-slate-950 border border-slate-750 rounded-xl text-xs text-white" />
+              <input type="text" id="inp-rec-bene" value="${escapeHtml(d.beneficiaryName || (window.RevOpsStore.getCompanyById(bankCoId).tradeName || '').toUpperCase())}" class="w-full px-3 py-2 bg-slate-950 border border-slate-750 rounded-xl text-xs text-white" />
             </div>
           </div>
         `;
@@ -1104,7 +1121,9 @@ var activeMasterTab = 'products';
           ifscCode: document.getElementById('inp-rec-ifsc').value.trim().toUpperCase(),
           branch: document.getElementById('inp-rec-branch').value.trim(),
           beneficiaryName: document.getElementById('inp-rec-bene').value.trim(),
-          accountType: 'Current Account'
+          accountType: 'Current Account',
+          companyId: document.getElementById('inp-rec-bankco').value,
+          isDefault: document.getElementById('inp-rec-bankdefault').checked
         };
       } else if (activeMasterTab === 'companies') {
         colName = 'companyMaster';
@@ -1197,6 +1216,15 @@ var activeMasterTab = 'products';
         return;
       }
 
+      // One default bank account per company: ticking it here clears the
+      // tick on that company's other accounts.
+      if (colName === 'bankDetailsMaster' && recordObj.isDefault) {
+        (window.RevOpsStore.getCollection('bankDetailsMaster') || []).forEach(function(b) {
+          if (b.id !== recordObj.id && b.isDefault && (b.companyId || window.RevOpsStore.getDefaultCompanyId()) === recordObj.companyId) {
+            window.RevOpsStore.saveRecord('bankDetailsMaster', Object.assign({}, b, { isDefault: false }));
+          }
+        });
+      }
       window.RevOpsStore.saveRecord(colName, recordObj);
 
       if (window.RevOpsStore.logAudit) {
@@ -1413,8 +1441,8 @@ var activeMasterTab = 'products';
           "Tata Steel Limited,ASW-2000 Slag Yard Weigher,SN-2024-ASW-042,Kalinganagar Plant,2026-12-31"
         ];
       } else if (activeMasterTab === 'banks') {
-        headers = "bankName,accountNumber,ifscCode,branch,beneficiaryName,accountType";
-        sampleRows = ["HDFC Bank Ltd,50200088992211,HDFC0001234,Anna Nagar Chennai,MEASURE DI TECHNOLOGIES,Current Account"];
+        headers = "bankName,accountNumber,ifscCode,branch,beneficiaryName,accountType,companyId";
+        sampleRows = ["HDFC Bank Ltd,50200088992211,HDFC0001234,Anna Nagar Chennai,MEASURE DI TECHNOLOGIES,Current Account,company_measuredi"];
       } else if (activeMasterTab === 'clients') {
         headers = "clientName,gstin,city,contactPerson,email,phone";
         sampleRows = ["JSW Steel Limited,29AAACJ1011A1Z2,Ballari,Mr. Rajesh,rajesh@jsw.in,9840112233"];
