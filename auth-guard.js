@@ -439,9 +439,15 @@ function snoozeReminder(kind) {
     localStorage.setItem('reminderSnooze_' + kind, JSON.stringify({ period: getReminderPeriodKey(), emp: localStorage.getItem('employeeId') }));
   } catch (e) {}
   _reminderExpanded[kind] = false;
-  if (kind === 'commitments') checkCommitmentsDuePopup(); else checkFollowUpDuePopup();
+  rerenderReminder(kind);
 }
 window.snoozeReminder = snoozeReminder;
+
+function rerenderReminder(kind) {
+  if (kind === 'commitments') checkCommitmentsDuePopup();
+  else if (kind === 'tickets') checkAssignedServiceTicketsPopup();
+  else checkFollowUpDuePopup();
+}
 
 function isMobileReminderView() {
   return (window.innerWidth || 1024) < 768;
@@ -449,7 +455,7 @@ function isMobileReminderView() {
 
 function toggleReminderExpanded(kind) {
   _reminderExpanded[kind] = !_reminderExpanded[kind];
-  if (kind === 'commitments') checkCommitmentsDuePopup(); else checkFollowUpDuePopup();
+  rerenderReminder(kind);
 }
 window.toggleReminderExpanded = toggleReminderExpanded;
 
@@ -490,6 +496,7 @@ function startReminderTicker() {
     _lastReminderPeriod = p;
     checkFollowUpDuePopup();
     checkCommitmentsDuePopup();
+    checkAssignedServiceTicketsPopup();
   }, 60000);
 }
 
@@ -1325,10 +1332,10 @@ function renderRevOpsNavbar(userName, userRole, hasDirectReports) {
   // Trigger popups for assigned tickets / pending approvals, if any exist
   // for the current user
   setTimeout(function() {
-    checkAssignedServiceTicketsPopup();
     checkPendingApprovalsPopup();
     checkFollowUpDuePopup();
     checkCommitmentsDuePopup();
+    checkAssignedServiceTicketsPopup(); // after the other two: its phone bar stacks above theirs
     checkMissedPunchBanner();
     startReminderTicker();
   }, 400);
@@ -1349,22 +1356,27 @@ function checkAssignedServiceTicketsPopup() {
       return matchesEmp && isOpen;
     });
 
-    if (myAssignedTickets.length === 0) return;
-
-    // Check if dismissed in this session
-    var sessionKey = 'notified_tickets_' + empId + '_' + new Date().toISOString().slice(0, 10);
-    if (sessionStorage.getItem(sessionKey)) return;
-
+    // Same rhythm as Follow-ups / Commitments (owner 2026-12-14): shows
+    // at each reminder time (10:00, 14:00, 17:30) until snoozed with
+    // "Remind me later"; on phones a slim bar stacked above the others.
     var popupId = 'assigned-tickets-global-popup';
-    if (document.getElementById(popupId)) return;
+    var existing = document.getElementById(popupId);
+    if (existing) existing.remove();
+    if (myAssignedTickets.length === 0 || isReminderSnoozed('tickets')) return;
+    var sessionKey = 'tickets';
+
+    if (isMobileReminderView() && !_reminderExpanded.tickets) {
+      var barsBelow = ['followup-due-global-popup', 'commitments-due-global-popup'].filter(function(id) { return document.getElementById(id); }).length;
+      var bottomCls = ['bottom-[7.5rem]', 'bottom-[11rem]', 'bottom-[14.5rem]'][barsBelow];
+      document.body.appendChild(buildReminderBar(popupId, 'tickets', '🔧', myAssignedTickets.length + ' service ticket(s) assigned', 'bg-amber-700 border border-amber-500', bottomCls));
+      return;
+    }
 
     var popup = document.createElement('div');
     popup.id = popupId;
-    // bottom-20 on mobile clears the fixed bottom nav bar (md:hidden,
-    // ~56-60px tall) so this doesn't sit on top of it or the page's main
-    // call-to-action button; md:bottom-5 restores the original desktop
-    // position, where there's no bottom nav to clear.
-    popup.className = "fixed bottom-20 right-3 left-3 md:left-auto md:bottom-5 md:right-5 z-50 max-w-md md:w-full bg-slate-900 border-2 border-amber-500/80 rounded-2xl shadow-2xl p-5 text-white animate-bounce-short";
+    popup.className = isMobileReminderView()
+      ? "fixed bottom-[7.5rem] left-3 right-3 z-[52] bg-slate-900 border-2 border-amber-500/80 rounded-2xl shadow-2xl p-3 text-white"
+      : "fixed bottom-5 right-3 left-3 md:left-auto md:right-5 z-50 max-w-md md:w-full bg-slate-900 border-2 border-amber-500/80 rounded-2xl shadow-2xl p-5 text-white animate-bounce-short";
     popup.innerHTML = `
       <div class="flex items-start justify-between gap-3 pb-2 border-b border-slate-800">
         <div class="flex items-center space-x-2.5">
@@ -1395,10 +1407,8 @@ function checkAssignedServiceTicketsPopup() {
         ${myAssignedTickets.length > 3 ? `<p class="text-[10px] text-center text-slate-400 italic">+ ${myAssignedTickets.length - 3} more tickets in your queue</p>` : ''}
       </div>
 
-      <div class="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
-        <button onclick="dismissAssignedTicketsPopup('${sessionKey}')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold cursor-pointer">
-          Dismiss
-        </button>
+      ${reminderFooterHtml('tickets')}
+      <div class="pt-2 flex items-center justify-end gap-2">
         <a href="service-tickets.html" class="px-3.5 py-1.5 bg-[#982B68] hover:bg-[#802256] text-white rounded-lg text-xs font-bold shadow-xs transition-colors flex items-center space-x-1 cursor-pointer">
           <span>Review Tickets</span>
           <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
@@ -1412,11 +1422,9 @@ function checkAssignedServiceTicketsPopup() {
   }
 }
 
-function dismissAssignedTicketsPopup(sessionKey) {
+function dismissAssignedTicketsPopup() {
   try {
-    sessionStorage.setItem(sessionKey, 'true');
-    var el = document.getElementById('assigned-tickets-global-popup');
-    if (el) el.remove();
+    snoozeReminder('tickets');
   } catch(e) {}
 }
 
