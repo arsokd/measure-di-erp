@@ -390,6 +390,87 @@ async function testRoadmapWeeklyAnchor(browser) {
   return failures;
 }
 
+// Reminders (2026-12-14): Follow-ups / Commitments Due boxes have "Remind
+// me later" (hidden until the next of 10:00 / 14:00 / 17:30) and show as a
+// slim bar on a phone. Missed punch: next-morning banner, and a correction
+// request can carry that day's DWM, applied only on manager approval.
+async function testRemindersAndMissedPunchDwm(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/attendance.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    var res = {};
+    res.periods = [[9, 59], [10, 0], [14, 0], [17, 29], [17, 30]].map(function (h) { return getReminderPeriodKey(new Date(2026, 11, 14, h[0], h[1])).split('#')[1]; }).join(',');
+    S.getDueFollowUps = function () { return [{ colName: 'leads', id: 'L1', ref: 'LD-1', customerName: 'ABC', followUpCount: 0, status: 'Open' }]; };
+    localStorage.setItem('reminderSnooze_followups', 'null');
+    checkFollowUpDuePopup();
+    res.shown = !!document.getElementById('followup-due-global-popup');
+    snoozeReminder('followups');
+    res.hiddenAfterSnooze = !document.getElementById('followup-due-global-popup');
+    localStorage.setItem('reminderSnooze_followups', JSON.stringify({ period: '2000-01-01#1', emp: 'E-001' }));
+    checkFollowUpDuePopup();
+    res.backNextPeriod = !!document.getElementById('followup-due-global-popup');
+
+    var y = new Date(); y.setDate(y.getDate() - 1);
+    var yd = String(y.getDate()).padStart(2, '0') + '/' + String(y.getMonth() + 1).padStart(2, '0') + '/' + y.getFullYear();
+    var pin = new Date(y.getTime()); pin.setHours(9, 30, 0, 0);
+    S.saveCollection('attendance', [{ id: 'mp_att', employeeId: 'E-001', employeeName: 'T', date: yd, punchInTime: pin.toISOString(), punchOutTime: null, status: 'Punched In' }]);
+    S.saveCollection('dwmActivities', [{ id: 'mp_d1', employeeId: 'E-001', date: yd, activityDescription: 'Call leads', isTicked: true, accomplishmentStatus: 'Pending', hoursSpent: 2 }]);
+    var missed = S.getMissedPunchDays('E-001', 7);
+    res.missedFirst = missed.length ? missed[0].kind + '@' + (missed[0].date === yd) : 'none';
+    var req = S.requestAttendanceCorrection('E-001', 'T', yd, '', '18:00', 'Forgot', { updates: [{ id: 'mp_d1', accomplishmentStatus: 'Done' }, { id: 'not_mine', accomplishmentStatus: 'Done' }], newItems: [{ description: 'Site visit', hours: '3', status: 'Partial' }, { description: '  ' }] });
+    res.reqOk = req.success;
+    res.dwmUntouchedBeforeApproval = S.getCollection('dwmActivities').filter(function (a) { return a.date === yd; }).map(function (a) { return a.accomplishmentStatus; }).join(',');
+    var att = S.getCollection('attendance').find(function (a) { return a.id === 'mp_att'; });
+    res.stored = (att.requestedDwmUpdates || []).length + '/' + (att.requestedDwmNew || []).length;
+    res.notMissedWhilePending = S.getMissedPunchDays('E-001', 7).every(function (d) { return d.date !== yd; });
+    S.approveAttendanceCorrection('mp_att', 'E-002', 'Boss', 'ok');
+    att = S.getCollection('attendance').find(function (a) { return a.id === 'mp_att'; });
+    var acts = S.getCollection('dwmActivities').filter(function (a) { return a.date === yd && a.employeeId === 'E-001'; });
+    res.after = att.status + '|' + att.dwmPlanCount + '|' + att.dwmAccomplishedCount + '|' + att.scoreRatificationStatus;
+    res.acts = acts.map(function (a) { return a.activityDescription + ':' + a.accomplishmentStatus + ':' + (a.backdatedViaCorrection ? 'B' : '-'); }).sort().join(',');
+    return res;
+  });
+  assertEqual(r.periods, '0,1,2,2,3', 'Reminders: periods split at 10:00 / 14:00 / 17:30', failures);
+  assertTrue(r.shown && r.hiddenAfterSnooze && r.backNextPeriod, 'Reminders: shown, hidden by Remind me later, back in the next period - ' + JSON.stringify(r), failures);
+  assertEqual(r.missedFirst, 'no-punch-out@true', 'Missed punch: yesterday without Punch Out is listed', failures);
+  assertTrue(r.reqOk, 'Missed punch: correction with DWM accepted', failures);
+  assertEqual(r.dwmUntouchedBeforeApproval, 'Pending', 'Missed punch: DWM not changed before approval', failures);
+  assertEqual(r.stored, '1/1', 'Missed punch: only own-day activities and non-empty new rows stored', failures);
+  assertTrue(r.notMissedWhilePending, 'Missed punch: a day with a pending correction is not nagged about', failures);
+  assertEqual(r.after, 'Completed|2|2|Pending', 'Missed punch: approval completes the day and queues score ratification', failures);
+  assertEqual(r.acts, 'Call leads:Done:B,Site visit:Partial:B', 'Missed punch: approval applies DWM status + adds new work', failures);
+
+  const mob = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const mobErrors = [];
+  mob.on('pageerror', function (err) { mobErrors.push(err.message); });
+  await mob.addInitScript(function () {
+    localStorage.setItem('userRole', 'super_admin');
+    localStorage.setItem('userName', 'Mr. Murugan V');
+    localStorage.setItem('employeeId', 'E-001');
+  });
+  await mob.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
+  await mob.waitForTimeout(800);
+  const m = await mob.evaluate(function () {
+    window.RevOpsStore.getDueFollowUps = function () { return [{ colName: 'leads', id: 'L1', ref: 'LD-1', customerName: 'ABC', followUpCount: 0, status: 'Open' }]; };
+    localStorage.setItem('reminderSnooze_followups', 'null');
+    checkFollowUpDuePopup();
+    var el = document.getElementById('followup-due-global-popup');
+    var bar = el ? el.getAttribute('data-reminder-mode') + ':' + (el.offsetHeight < 80) : 'none';
+    toggleReminderExpanded('followups');
+    el = document.getElementById('followup-due-global-popup');
+    return { bar: bar, opened: el ? (el.getAttribute('data-reminder-mode') || 'full') : 'none' };
+  });
+  assertEqual(m.bar, 'bar:true', 'Reminders: phone shows a slim bar', failures);
+  assertEqual(m.opened, 'full', 'Reminders: tapping the bar opens the full box', failures);
+  assertTrue(pageErrors.length === 0 && mobErrors.length === 0, 'Reminders/missed punch: no page errors - got ' + pageErrors.concat(mobErrors).join(' | '), failures);
+  await mob.close();
+  await page.close();
+  return failures;
+}
+
 // Bulk templates (2026-12-11): AMC templates carry Company (+ salesperson
 // on AMC Orders) and a new Service Tickets template feeds the ticket
 // scorecards.
@@ -8171,6 +8252,7 @@ async function testSaleClosedDealChainGating(browser) {
 }
 
 const TESTS = [
+  ['Reminders 3x a day + phone bar; missed punch with DWM, manager approval', testRemindersAndMissedPunchDwm],
   ['SLA day-based seeding, migration, severity dropdown & date math', testSlaDayBasedSeedingAndMigration],
   ['Ticket email subject line', testQuotationVerticalAndTicketSubject],
   ['Service Lead customer dropdown scope & contact cascade', testServiceLeadCustomerCascade],
