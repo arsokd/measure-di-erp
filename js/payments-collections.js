@@ -337,6 +337,7 @@
         document.getElementById('inp-pay-status-display').innerText = "⏳ Pending Finance Verification";
         document.getElementById('inp-pay-milestone').value = "1st Milestone Advance Payment against Purchase Order";
         document.getElementById('inp-pay-remarks').value = "";
+        refreshPayBankOptions('');
 
         if (prefillInvoiceId) {
           var select = document.getElementById('inp-pay-invoice-select');
@@ -451,7 +452,8 @@
         document.getElementById('inp-pay-reason').value = p.paymentReason || 'Part payment';
         document.getElementById('inp-pay-mode').value = p.paymentMode;
         document.getElementById('inp-pay-utr').value = p.utrNumber || '';
-        document.getElementById('inp-pay-bank').value = p.bankAccount || document.getElementById('inp-pay-bank').options[0].value;
+        refreshPayBankOptions(p.invoiceId, p.bankAccount);
+        if (!p.bankAccount && document.getElementById('inp-pay-bank').options[0]) document.getElementById('inp-pay-bank').value = document.getElementById('inp-pay-bank').options[0].value;
         document.getElementById('inp-pay-date').value = p.paymentDate;
         document.getElementById('inp-pay-milestone').value = p.paymentMilestone || '';
         document.getElementById('inp-pay-status-display').innerText = p.verifiedByAccounts === true ? ("✅ Verified & Cleared by " + (p.accountsApproverName || 'Finance Head')) : "⏳ Pending Finance Verification";
@@ -573,7 +575,7 @@
           <div class="grid grid-cols-2 gap-4 text-xs">
             <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl">
               <span class="text-[10px] font-bold uppercase text-slate-400 block mb-1">Company Bank Narration:</span>
-              <p class="font-mono text-[11px] text-slate-700">${escapeHtml(p.bankAccount || 'HDFC Bank - 50200049283719')}</p>
+              <p class="font-mono text-[11px] text-slate-700">${escapeHtml(p.bankAccount || window.RevOpsStore.getCompanyBankLine(linkedInv && linkedInv.companyId) || '--')}</p>
               ${p.remarks ? `<p class="text-[11px] text-slate-500 mt-1 italic">${escapeHtml(p.remarks)}</p>` : ''}
             </div>
 
@@ -712,7 +714,7 @@ CURRENT REMITTANCE ACKNOWLEDGEMENT DETAILS
 - Total Settlement Value: ${formatINR(totalSettled)}
 - Remittance Mode: ${p.paymentMode}
 - Bank Reference / UTR Number: ${p.utrNumber || 'N/A'}
-- Beneficiary Bank Account: ${p.bankAccount || 'HDFC Bank - 50200049283719'}
+- Beneficiary Bank Account: ${p.bankAccount || window.RevOpsStore.getCompanyBankLine(linkedInv && linkedInv.companyId) || '--'}
 
 =======================================================
 INVOICE CUMULATIVE PAYMENT & LEDGER STATEMENT
@@ -841,8 +843,9 @@ Email: ${recLh.email} | Phone: ${recLh.phone}`;
         var remCompanyId = remIds.length === 1 ? remIds[0]
           : (window.RevOpsStore.getSelectedCompany && window.RevOpsStore.getSelectedCompany() !== 'all' ? window.RevOpsStore.getSelectedCompany() : '');
         var remLh = window.RevOpsStore.getCompanyLetterhead(remCompanyId);
+        var remBank = window.RevOpsStore.getCompanyBankLine(remCompanyId) || ('Please contact ' + remLh.email + ' for our bank details');
         var subject = `[Payment Reminder] ${remLh.name} - Outstanding Balance Ref: ${clientName}`;
-        var body = `Dear ${clientName} Accounts Team,\n\nThis is a friendly reminder that an outstanding commercial balance of ${formatINR(balanceDue)} is currently pending settlement with ${remLh.name}.\n\nKindly review your pending invoices and arrange remittance at your earliest convenience.\n\nRemittance Bank:\nHDFC Bank - A/c No: 50200049283719 (IFSC: HDFC0000123, Guindy Chennai)\n\nThank you,\nFinance & Accounts Team\n${remLh.name}\n${remLh.address}\nEmail: ${remLh.email} | Phone: ${remLh.phone}`;
+        var body = `Dear ${clientName} Accounts Team,\n\nThis is a friendly reminder that an outstanding commercial balance of ${formatINR(balanceDue)} is currently pending settlement with ${remLh.name}.\n\nKindly review your pending invoices and arrange remittance at your earliest convenience.\n\nRemittance Bank (account name: ${remLh.legalName || remLh.name}):\n${remBank}\n\nThank you,\nFinance & Accounts Team\n${remLh.name}\n${remLh.address}\nEmail: ${remLh.email} | Phone: ${remLh.phone}`;
         
         var confirmSend = confirm(`Send automatic payment reminder to ${clientName} (${toEmail}) for outstanding balance of ${formatINR(balanceDue)}?`);
         if (!confirmSend) return;

@@ -140,6 +140,26 @@ var currentPaymentView = 'transactions';
         if (hint) hint.innerText = `${activeCount} Pending Invoices with Unsettled Balance`;
       }
 
+      // "Company Account Credited" lists only the accounts of the
+      // invoice's own company (owner 2026-12-14). keepValue = the value a
+      // saved payment already holds, kept even if it is an older format.
+      function refreshPayBankOptions(invId, keepValue) {
+        var sel = document.getElementById('inp-pay-bank');
+        if (!sel) return;
+        var inv = invId ? (window.RevOpsStore.getCollection('invoices') || []).find(function(i) { return i.id === invId; }) : null;
+        if ((window.RevOpsStore.getCollection('bankDetailsMaster') || []).length === 0) {
+          if (keepValue) sel.value = keepValue;
+          return; // no accounts in Master Data yet: leave the page's built-in list
+        }
+        window.RevOpsStore.populateCompanyBankSelect('inp-pay-bank', inv ? inv.companyId : '');
+        if (keepValue && !Array.prototype.some.call(sel.options, function(o) { return o.value === keepValue; })) {
+          var o = document.createElement('option');
+          o.value = keepValue; o.innerText = keepValue;
+          sel.insertBefore(o, sel.firstChild);
+        }
+        if (keepValue) sel.value = keepValue;
+      }
+
       function onInvoiceSelected(invId) {
         var snapBox = document.getElementById('inv-financial-snapshot');
         if (!invId) {
@@ -163,6 +183,7 @@ var currentPaymentView = 'transactions';
         document.getElementById('inp-pay-invoice').value = invoiceNum;
         document.getElementById('inp-pay-amount').value = balance > 0 ? balance : 100000;
         document.getElementById('inp-pay-milestone').value = milestone || 'Commercial Settlement';
+        refreshPayBankOptions(invId);
 
         document.getElementById('snap-inv-total').innerText = formatINR(grandTotal);
         document.getElementById('snap-inv-paid').innerText = formatINR(paid);
