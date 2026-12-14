@@ -13,6 +13,34 @@ hashes.
 
 ## Done
 
+### Subhashini's requests + company letterhead + own bank accounts LIVE (2026-12-14)
+Owner said "Yes" to publish; live on Firebase (`main` `d1c2474`, deploy
+green, checked with curl). Demo has the same.
+1. **Reminders 3x a day** (10:00, 14:00, 17:30) for Follow-ups Due and
+   Commitments Due, with "Remind me later" (hides until the next slot);
+   on phones a slim bar above the bottom menu instead of a full-screen box.
+2. **Missed punch-in/out**: amber bar "You didn't punch out on ..." → Fix
+   now opens Attendance correction for that day, with that day's DWM
+   (mark Done/Partial/Not Done, add activities). Reporting manager
+   approves on My Team → attendance + DWM fixed, score goes for ratification.
+3. **Company letterhead everywhere** (quotation, tax invoice, receipt,
+   adjustment memo, invoice/receipt/reminder/ticket emails): name, logo,
+   "12th Avenue" address, murugan@ email, +91 89398 21707. Standing rule
+   in CLAUDE.md.
+4. **Each company's own bank account**: Master Data → Company Bank
+   Account now has Company + Default. Old accounts count as Measure DI.
+- **Waiting on owner**: (a) add Aditya's real bank account in Master Data
+  (Company = Aditya, tick Default) and tick Default on Measure DI's main
+  one - until then Aditya documents say "please contact ... for bank
+  details"; (b) confirm the new addresses match each GST registration
+  (app's old legal addresses were MDI "38/1, 12th Avenue..." and Aditya
+  "6, Suresh Nagar, Chennai 600087"); (c) whether "Assigned Service
+  Tickets" alert should also be a slim phone bar; (d) demo: retry "Fill
+  demo data" (permissions bug fixed on demo `3ac2257`) + set a budget
+  alert on the demo Blaze project.
+- **Next**: Subhashini's point 1 - offline entry that uploads when back
+  online (needs app-shell caching in `public/sw.js` + pending-upload badge).
+
 ### Short chat (2026-12-11, night) — demo empty cards
 Owner sent demo screenshots: Avg follow-ups, Service tickets, Avg days to
 resolve, Parts/Service revenue all 0. Cause: "Fill demo data" never run
