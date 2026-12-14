@@ -507,8 +507,14 @@
     });
     if (!store.isFirebaseAvailable()) return Promise.resolve({ written: countAll(data), firestore: false });
 
+    // userActivity is NOT sent to Firestore: its rule lets each person write
+    // only their OWN last-active entry (not even a Super Admin may write
+    // someone else's), and its ids are real employee ids, not demofill_.
+    // One refused write fails its whole batch ("Missing or insufficient
+    // permissions"), so it stays a local-only copy.
+    var LOCAL_ONLY = { userActivity: true };
     var ops = [];
-    cols.forEach(function (col) { data[col].forEach(function (rec) { ops.push({ col: col, id: rec.id, data: store.sanitizeRecord(rec) }); }); });
+    cols.forEach(function (col) { if (LOCAL_ONLY[col]) return; data[col].forEach(function (rec) { ops.push({ col: col, id: rec.id, data: store.sanitizeRecord(rec) }); }); });
     (data._markServiceLine || []).forEach(function (m) { ops.push({ col: 'orders', id: m.id, data: { serviceLine: m.serviceLine } }); });
     var done = 0;
     var chunks = [];
