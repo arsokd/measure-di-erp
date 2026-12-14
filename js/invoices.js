@@ -1306,23 +1306,25 @@ var currentTab = 'All';
           attachList.innerHTML = html;
         }
         
-        var subject = `[Measure DI Technologies] ${inv.invoiceType || 'Tax Invoice'} ${inv.invoiceNumber} - ${inv.customerName}`;
+        var invLh = window.RevOpsStore.getCompanyLetterhead(inv.companyId);
+        var subject = `[${invLh.name}] ${inv.invoiceType || 'Tax Invoice'} ${inv.invoiceNumber} - ${inv.customerName}`;
         document.getElementById('inp-send-subject').value = subject;
 
         var body = `Dear ${inv.contactPerson || inv.customerName} Team,
 
-Greetings from Measure DI Technologies Private Limited.
+Greetings from ${invLh.name}.
 
 Please find attached our official ${inv.invoiceType || 'Tax Invoice'} Ref: ${inv.invoiceNumber} dated ${inv.invoiceDate}.
 
 The attached PDF contains the complete line-item breakdown, applicable taxes, total amount payable, payment due date, and our bank remittance details.
 
-Kindly process the payment within the agreed credit terms and share the UTR / transaction remittance advice to measuredichennai@gmail.com for receipt issuance.
+Kindly process the payment within the agreed credit terms and share the UTR / transaction remittance advice to ${invLh.email} for receipt issuance.
 
 Warm regards,
 ${inv.employeeName || 'Accounts & Finance Team'}
-Measure DI Technologies Pvt Ltd
-Mobile: +91 98406 29928 | Web: www.measuredi.com`;
+${invLh.name}
+${invLh.address}
+Email: ${invLh.email} | Phone: ${invLh.phone}`;
 
         document.getElementById('inp-send-body').value = body;
 
@@ -1489,6 +1491,7 @@ Mobile: +91 98406 29928 | Web: www.measuredi.com`;
       // an identical, fully up-to-date document for that exact invoice.
       function buildInvoicePrintableHtml(inv) {
         var company = window.RevOpsStore.getCompanyById(inv.companyId);
+        var lh = window.RevOpsStore.getCompanyLetterhead(inv.companyId);
         var constitutionBadge = (company.constitution || '').toUpperCase().indexOf('PROPRIETOR') !== -1 ? 'PROPRIETORSHIP' : 'PVT LTD';
         var itemsHtml = '';
         if (inv.items && inv.items.length > 0) {
@@ -1543,14 +1546,14 @@ Mobile: +91 98406 29928 | Web: www.measuredi.com`;
           <div class="flex justify-between items-start border-b-2 border-slate-900 pb-4">
             <div>
               <div class="flex items-center space-x-2">
-                ${company.logoPath ? `<img src="${escapeHtml(company.logoPath)}" alt="${escapeHtml(company.tradeName || company.name)} logo" class="h-8 w-auto object-contain" onerror="this.remove()" />` : ''}
-                <span class="text-2xl font-black text-indigo-950 tracking-tight">${escapeHtml(company.tradeName || company.name)}</span>
+                ${lh.logoPath ? `<img src="${escapeHtml(lh.logoPath)}" alt="${escapeHtml(lh.name)} logo" class="h-14 w-auto max-w-[160px] object-contain" onerror="this.remove()" />` : ''}
+                <span class="text-2xl font-black text-indigo-950 tracking-tight">${escapeHtml(lh.name)}</span>
                 <span class="px-2 py-0.5 rounded bg-indigo-900 text-white text-[10px] font-black uppercase">${constitutionBadge}</span>
               </div>
               <p class="text-xs text-slate-600 mt-1 leading-relaxed">
-                ${escapeHtml(company.address)}<br>
-                <strong>GSTIN:</strong> ${escapeHtml(company.gstin)}${company.cin ? ` | <strong>CIN:</strong> ${escapeHtml(company.cin)}` : ''}<br>
-                <strong>Email:</strong> measuredichennai@gmail.com | <strong>Phone:</strong> +91 98406 29928
+                ${escapeHtml(lh.address)}<br>
+                <strong>GSTIN:</strong> ${escapeHtml(lh.gstin || company.gstin)}${company.cin ? ` | <strong>CIN:</strong> ${escapeHtml(company.cin)}` : ''}<br>
+                <strong>Email:</strong> ${escapeHtml(lh.email)} | <strong>Phone:</strong> ${escapeHtml(lh.phone)}
               </p>
             </div>
             <div class="text-right">

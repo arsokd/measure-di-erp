@@ -4173,24 +4173,27 @@ Object.assign(window.RevOpsStore, {
     signatoryTitle: 'Managing Director & CEO',
     isActive: true
   },
-  // Letterhead printed on quotations (and used in the quotation email
-  // signature) per company - owner's instruction 2026-12-14. Kept apart
-  // from the GST/legal fields (tradeName, address, gstin), which tax
-  // invoices and bank details still use. A company record may override
-  // any of these with quoteName / quoteEmail / quotePhone / quoteAddress.
+  // Company letterhead (owner's standing instruction 2026-12-14): the
+  // name, address, email, phone and logo on EVERY outgoing document and
+  // email - quotations, invoices, receipts, adjustments, service-ticket
+  // and reminder emails - come from here, per the record's own company.
+  // Never hard-code a company contact in a page again. legalName (GST
+  // trade name) and gstin stay on tax documents, signatures and bank
+  // details. A companyMaster record may override any field with
+  // quoteName / quoteEmail / quotePhone / quoteAddress.
   QUOTATION_LETTERHEADS: {
     company_measuredi: {
       name: 'Measure DI Technologies',
       email: 'murugan@measuredi.com',
       phone: '+91 89398 21707',
-      address: '1st floor 12th Ave, Corporate office, 20/1, Vaigai Colony, Mettuppalayam, Ashok Nagar, Chennai, Tamil Nadu 600083',
+      address: '1st floor 12th Avenue, Corporate office, 20/1, Vaigai Colony, Mettuppalayam, Ashok Nagar, Chennai, Tamil Nadu 600083',
       logoPath: '/img/logo-measuredi.jpg'
     },
     company_aditya: {
       name: 'Aditya Technologies',
       email: 'murugan@adityaweighing.com',
       phone: '+91 89398 21707',
-      address: 'No.20, 1, 12th Ave, Vaigai Colony, Ashok Nagar, Chennai, Tamil Nadu 600083',
+      address: 'No.20, 1, 12th Avenue, Vaigai Colony, Ashok Nagar, Chennai, Tamil Nadu 600083',
       logoPath: '/img/logo-aditya.jpg'
     }
   },
@@ -4211,10 +4214,14 @@ Object.assign(window.RevOpsStore, {
       phone: company.quotePhone || base.phone,
       address: company.quoteAddress || base.address,
       logoPath: company.logoPath || base.logoPath,
+      legalName: company.tradeName || company.name || base.name,
       gstin: company.gstin || '',
+      cin: company.cin || '',
+      constitution: company.constitution || '',
       numberCode: company.numberCode || ''
     };
   },
+  getCompanyLetterhead: function(companyId) { return this.getQuotationLetterhead(companyId); },
 
   getCompanyById: function(companyId) {
     var companies = this.getCollection('companyMaster') || [];

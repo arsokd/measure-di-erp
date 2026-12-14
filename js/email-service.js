@@ -23,7 +23,8 @@
       subject,
       textContent = '',
       htmlContent = '',
-      attachments = []
+      attachments = [],
+      companyId = ''
     } = options;
 
     if (!to) {
@@ -34,7 +35,7 @@
       throw new Error('Subject is required.');
     }
 
-    const payloadHtml = htmlContent || generateDefaultHtml(subject, textContent);
+    const payloadHtml = htmlContent || generateDefaultHtml(subject, textContent, companyId);
 
     let idToken = null;
     try {
@@ -120,6 +121,7 @@
       inReplyTo = '',
       references = '',
       attachments = [],
+      companyId = '',
       // The email account that owns `threadId` (recorded from a previous
       // send). Gmail thread IDs only exist inside the mailbox that created
       // them - reusing one from a different real Gmail account 404s with
@@ -132,7 +134,7 @@
     if (!to) throw new Error('Recipient email (to) is required.');
     if (!subject) throw new Error('Subject is required.');
 
-    const payloadHtml = htmlContent || generateDefaultHtml(subject, textContent);
+    const payloadHtml = htmlContent || generateDefaultHtml(subject, textContent, companyId);
 
     const currentUser = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
     if (!currentUser) throw new Error('You must be signed in to send email.');
@@ -192,7 +194,8 @@
     }
   }
 
-  function generateDefaultHtml(subject, textContent) {
+  function generateDefaultHtml(subject, textContent, companyId) {
+    var lh = resolveCompany({ companyId: companyId });
     return `
       <!DOCTYPE html>
       <html>
@@ -211,7 +214,7 @@
       <body>
         <div class="container">
           <div class="header">
-            <h1>Measure DI Systems & Services</h1>
+            <h1>${escapeHtml(lh.name)}</h1>
             <p>Customer Support & Revenue Operations</p>
           </div>
           <div class="content">
@@ -219,8 +222,8 @@
             <div style="white-space: pre-wrap; font-size: 14px; color: #334155;">${escapeHtml(textContent)}</div>
           </div>
           <div class="footer">
-            <p style="margin: 0 0 4px 0;"><strong>Measure Dynamics & Instrumentation Pvt Ltd</strong></p>
-            <p style="margin: 0;">Plot No. 42, Industrial Estate, Chennai, Tamil Nadu • measuredichennai@gmail.com</p>
+            <p style="margin: 0 0 4px 0;"><strong>${escapeHtml(lh.name)}</strong></p>
+            <p style="margin: 0;">${letterheadContactLine(lh)}</p>
           </div>
         </div>
       </body>
@@ -243,17 +246,23 @@
     return '₹' + n.toLocaleString('en-IN');
   }
 
-  // Company (legal entity) branding for the email header/footer text -
-  // Measure DI or Aditya, whichever this ticket/quote/invoice was raised
-  // under. The actual sending account (measuredi.com Gmail) stays the same
-  // for both companies; only the displayed name changes. Falls back to
-  // Measure DI's identity if companyMaster isn't available for any reason,
-  // matching this app's pre-existing default everywhere else.
+  // Company letterhead (name, address, email, phone) for the email
+  // header/footer - Measure DI or Aditya, whichever this ticket/quote/
+  // invoice was raised under. Always read from
+  // RevOpsStore.getCompanyLetterhead (owner's standing rule 2026-12-14:
+  // no hard-coded company contacts). The actual sending account stays the
+  // same for both companies; only the displayed identity changes.
   function resolveCompany(record) {
-    var fallback = { name: 'Measure DI', tradeName: 'Measure Dynamics & Instrumentation Pvt Ltd', address: 'Plot No. 42, Industrial Estate, Chennai, Tamil Nadu' };
-    if (!window.RevOpsStore || typeof window.RevOpsStore.getCompanyById !== 'function') return fallback;
-    var company = window.RevOpsStore.getCompanyById(record && record.companyId);
-    return company || fallback;
+    var fallback = { name: 'Measure DI Technologies', address: '1st floor 12th Avenue, Corporate office, 20/1, Vaigai Colony, Mettuppalayam, Ashok Nagar, Chennai, Tamil Nadu 600083', email: 'murugan@measuredi.com', phone: '+91 89398 21707' };
+    var lh = (window.RevOpsStore && typeof window.RevOpsStore.getCompanyLetterhead === 'function')
+      ? window.RevOpsStore.getCompanyLetterhead(record && record.companyId) : fallback;
+    lh = Object.assign({}, fallback, lh || {});
+    lh.tradeName = lh.name;
+    return lh;
+  }
+
+  function letterheadContactLine(lh) {
+    return escapeHtml(lh.address) + '<br>Email: ' + escapeHtml(lh.email) + ' • Phone: ' + escapeHtml(lh.phone);
   }
 
   /**
@@ -339,7 +348,7 @@
           </div>
           <div class="ftr">
             <p style="margin: 0 0 4px 0;"><strong>${escapeHtml(company.tradeName || company.name)}</strong></p>
-            <p style="margin: 0;">Support Desk: measuredichennai@gmail.com • Chennai, Tamil Nadu</p>
+            <p style="margin: 0;">${letterheadContactLine(company)}</p>
           </div>
         </div>
       </body>
@@ -415,7 +424,7 @@
           </div>
           <div class="ftr">
             <p style="margin: 0 0 4px 0;"><strong>${escapeHtml(company.tradeName || company.name)}</strong></p>
-            <p style="margin: 0;">Industrial Automation & Heavy-Duty Dynamic Weighing Systems • measuredichennai@gmail.com</p>
+            <p style="margin: 0;">${letterheadContactLine(company)}</p>
           </div>
         </div>
       </body>
@@ -427,7 +436,7 @@
       toName: quote.customerName,
       cc,
       subject,
-      textContent: customDetails.body || `Quotation ${quote.quoteNumber} from Measure DI - see attached PDF for full commercial details.`,
+      textContent: customDetails.body || `Quotation ${quote.quoteNumber} from ${company.name} - see attached PDF for full commercial details.`,
       htmlContent,
       attachments,
       threadId: quote.gmailThreadId || '',
@@ -481,7 +490,7 @@
           </div>
           <div class="ftr">
             <p style="margin: 0 0 4px 0;"><strong>${escapeHtml(company.tradeName || company.name)}</strong></p>
-            <p style="margin: 0;">Finance & Accounts: measuredichennai@gmail.com • Chennai, Tamil Nadu</p>
+            <p style="margin: 0;">${letterheadContactLine(company)}</p>
           </div>
         </div>
       </body>

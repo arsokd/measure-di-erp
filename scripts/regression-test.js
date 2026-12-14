@@ -486,9 +486,48 @@ async function testQuotationLetterheadPerCompany(browser) {
     return { mdi: render('company_measuredi'), adi: render('company_aditya'), none: render(undefined) };
   });
   assertTrue(/^Measure DI Technologies \|\|.*Vaigai Colony, Mettuppalayam.*murugan@measuredi\.com.*\+91 89398 21707.*logo-measuredi/.test(r.mdi), 'Letterhead Measure DI - got ' + r.mdi, failures);
-  assertTrue(/^Aditya Technologies \|\|.*12th Ave, Vaigai Colony.*murugan@adityaweighing\.com.*\+91 89398 21707.*logo-aditya/.test(r.adi), 'Letterhead Aditya - got ' + r.adi, failures);
+  assertTrue(/^Aditya Technologies \|\|.*12th Avenue, Vaigai Colony.*murugan@adityaweighing\.com.*\+91 89398 21707.*logo-aditya/.test(r.adi), 'Letterhead Aditya - got ' + r.adi, failures);
+  assertTrue(/1st floor 12th Avenue, Corporate office/.test(r.mdi), 'Letterhead MDI says "12th Avenue" - got ' + r.mdi, failures);
   assertTrue(r.none.indexOf('Measure DI Technologies') === 0, 'Letterhead: no company = Measure DI - got ' + r.none, failures);
   assertTrue(r.mdi.indexOf('Guindy') === -1 && r.adi.indexOf('sales@measuredi.com') === -1, 'Letterhead: old hard-coded contact gone', failures);
+
+  // Same letterhead on the tax invoice (owner 2026-12-14: "update invoices,
+  // and all other communication").
+  await page.goto(BASE_URL + '/invoices.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const inv = await page.evaluate(function () {
+    function txt(cid) {
+      var d = document.createElement('div');
+      d.innerHTML = buildInvoicePrintableHtml({ id: 'lh_i', invoiceNumber: 'INV-LH', companyId: cid, customerName: 'C', items: [], grandTotal: 1 });
+      return d.innerText.replace(/\s+/g, ' ') + ' || ' + (d.querySelector('img') ? d.querySelector('img').getAttribute('src') : '');
+    }
+    return { mdi: txt('company_measuredi'), adi: txt('company_aditya') };
+  });
+  assertTrue(/^\s*Measure DI Technologies.*12th Avenue, Corporate office.*GSTIN: 33AAOCM5612M1Z6.*murugan@measuredi\.com \| Phone: \+91 89398 21707.*logo-measuredi/.test(inv.mdi), 'Invoice letterhead MDI - got ' + inv.mdi.slice(0, 300), failures);
+  assertTrue(/^\s*Aditya Technologies.*No\.20, 1, 12th Avenue.*GSTIN: 33ABEPR5421P1ZD.*murugan@adityaweighing\.com.*logo-aditya/.test(inv.adi), 'Invoice letterhead Aditya - got ' + inv.adi.slice(0, 300), failures);
+  assertTrue(inv.mdi.indexOf('98406') === -1 && inv.adi.indexOf('measuredichennai') === -1, 'Invoice: old hard-coded contact gone', failures);
+
+  // Payment receipt (print + email) and AR adjustment memo follow the
+  // settled invoice's company.
+  await page.goto(BASE_URL + '/payments.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const pay = await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    S.saveCollection('invoices', [{ id: 'lh_iA', invoiceNumber: 'INV-LHA', companyId: 'company_aditya', customerName: 'Cust A', grandTotal: 100 }]);
+    S.saveCollection('payments', [{ id: 'lh_pay001', invoiceId: 'lh_iA', invoiceNumber: 'INV-LHA', customerName: 'Cust A', amount: 100, paymentDate: '14/12/2026', paymentMode: 'NEFT' }]);
+    S.saveCollection('arAdjustments', [{ id: 'lh_adj1', invoiceId: 'lh_iA', invoiceNumber: 'INV-LHA', amount: 5, status: 'Approved' }]);
+    viewPrintableReceipt('lh_pay001');
+    var rec = document.getElementById('printable-receipt-wrapper').innerText.replace(/\s+/g, ' ');
+    viewPrintableAdjVoucher('lh_adj1');
+    var adj = document.getElementById('printable-adj-wrapper').innerText.replace(/\s+/g, ' ');
+    openSendReceiptModal('lh_pay001');
+    return { rec: rec, adj: adj, subj: document.getElementById('inp-rec-subject').value, body: document.getElementById('inp-rec-body').value };
+  });
+  assertTrue(/^\s*Aditya Technologies.*12th Avenue.*murugan@adityaweighing\.com/.test(pay.rec), 'Receipt letterhead Aditya - got ' + pay.rec.slice(0, 250), failures);
+  assertTrue(/^\s*Aditya Technologies.*12th Avenue.*murugan@adityaweighing\.com/.test(pay.adj), 'Adjustment memo letterhead Aditya - got ' + pay.adj.slice(0, 250), failures);
+  assertTrue(pay.subj.indexOf('[Aditya Technologies]') === 0, 'Receipt email subject - got ' + pay.subj, failures);
+  assertTrue(/Aditya Technologies\nNo\.20, 1, 12th Avenue.*\nEmail: murugan@adityaweighing\.com \| Phone: \+91 89398 21707$/.test(pay.body) && pay.body.indexOf('SIDCO') === -1, 'Receipt email signature - got ' + pay.body.slice(-250), failures);
+
   assertTrue(pageErrors.length === 0, 'Letterhead: no page errors - got ' + pageErrors.join(' | '), failures);
   await page.close();
   return failures;
@@ -8276,7 +8315,7 @@ async function testSaleClosedDealChainGating(browser) {
 
 const TESTS = [
   ['Reminders 3x a day + phone bar; missed punch with DWM, manager approval', testRemindersAndMissedPunchDwm],
-  ['Quotation letterhead follows the company (name, address, email, phone, logo)', testQuotationLetterheadPerCompany],
+  ['Letterhead follows the company on quotations, invoices, receipts, adjustments', testQuotationLetterheadPerCompany],
   ['SLA day-based seeding, migration, severity dropdown & date math', testSlaDayBasedSeedingAndMigration],
   ['Ticket email subject line', testQuotationVerticalAndTicketSubject],
   ['Service Lead customer dropdown scope & contact cascade', testServiceLeadCustomerCascade],
