@@ -485,6 +485,48 @@ async function testRemindersAndMissedPunchDwm(browser) {
   return failures;
 }
 
+// Offline entry (2026-12-14, Subhashini's request): with no internet a
+// save is kept on the device at once, marked waiting, shown in a badge;
+// back online it uploads WITHOUT the device-only _syncFailed note.
+async function testOfflineSaveAndUpload(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/dwm.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  await page.context().setOffline(true);
+  const off = await page.evaluate(async function () {
+    var S = window.RevOpsStore;
+    var t0 = Date.now();
+    var res = await S.saveRecord('dwmActivities', { id: 'rt_off_1', employeeId: 'E-001', description: 'Offline work' });
+    await new Promise(function (r) { setTimeout(r, 600); });
+    var badge = document.getElementById('pending-upload-badge');
+    return { fast: Date.now() - t0 < 3000, offline: !!res.offline, pending: S.countPendingUploads(), badge: badge ? badge.innerText : '' };
+  });
+  assertTrue(off.fast && off.offline, 'Offline: save returns at once, marked offline - got ' + JSON.stringify(off), failures);
+  assertEqual(off.pending, 1, 'Offline: one record waiting to upload', failures);
+  assertTrue(/Offline · 1 waiting to upload/.test(off.badge), 'Offline: badge shows the waiting count - got ' + off.badge, failures);
+
+  await page.context().setOffline(false);
+  const on = await page.evaluate(async function () {
+    var S = window.RevOpsStore;
+    var sent = [];
+    var realDb = window.db, realAvail = S.isFirebaseAvailable;
+    window.db = { collection: function (c) { return { doc: function (id) { return { set: function (data) { sent.push(c + '/' + id + ':' + ('_syncFailed' in data)); return Promise.resolve(); } }; } }; } };
+    S.isFirebaseAvailable = function () { return true; };
+    S.retryFailedSyncs();
+    await new Promise(function (r) { setTimeout(r, 900); });
+    window.db = realDb; S.isFirebaseAvailable = realAvail;
+    return { sent: sent.join(','), pending: S.countPendingUploads(), badge: !!document.getElementById('pending-upload-badge'), payloadClean: !('_syncFailed' in S._firestorePayload({ a: 1, _syncFailed: true })) };
+  });
+  assertEqual(on.sent, 'dwmActivities/rt_off_1:false', 'Offline: back online the record uploads without the device-only flag', failures);
+  assertEqual(on.pending, 0, 'Offline: nothing left waiting after upload', failures);
+  assertEqual(on.badge, false, 'Offline: badge goes away once uploaded', failures);
+  assertTrue(on.payloadClean, 'Offline: _firestorePayload strips _syncFailed', failures);
+  assertTrue(pageErrors.length === 0, 'Offline: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
 // Quotation letterhead (2026-12-14): name / address / email / phone / logo
 // follow the quotation's company (no more hard-coded Measure DI contact).
 async function testQuotationLetterheadPerCompany(browser) {
@@ -8364,6 +8406,7 @@ async function testSaleClosedDealChainGating(browser) {
 const TESTS = [
   ['Reminders 3x a day + phone bar; missed punch with DWM, manager approval', testRemindersAndMissedPunchDwm],
   ['Letterhead follows the company on quotations, invoices, receipts, adjustments', testQuotationLetterheadPerCompany],
+  ['Offline save kept on device, badge, uploads when back online', testOfflineSaveAndUpload],
   ['SLA day-based seeding, migration, severity dropdown & date math', testSlaDayBasedSeedingAndMigration],
   ['Ticket email subject line', testQuotationVerticalAndTicketSubject],
   ['Service Lead customer dropdown scope & contact cascade', testServiceLeadCustomerCascade],
