@@ -266,7 +266,7 @@ document.addEventListener('DOMContentLoaded', function() {
             <td class="py-3 px-4 text-slate-700">${escapeHtml(att.date)}</td>
             <td class="py-3 px-4 text-slate-700">${escapeHtml(reqIn)}</td>
             <td class="py-3 px-4 text-slate-700">${escapeHtml(reqOut)}</td>
-            <td class="py-3 px-4 text-slate-600 max-w-xs">${escapeHtml(att.correctionReason || '')}</td>
+            <td class="py-3 px-4 text-slate-600 max-w-xs">${escapeHtml(att.correctionReason || '')}${correctionDwmSummaryHtml(att)}</td>
             <td class="py-3 px-4 text-center whitespace-nowrap">
               <button onclick="approveCorrection('${escapeHtml(att.id)}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[10px] rounded-lg transition-colors cursor-pointer mr-1.5">Approve</button>
               <button onclick="rejectCorrection('${escapeHtml(att.id)}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-[10px] rounded-lg border border-rose-200 transition-colors cursor-pointer">Reject</button>
@@ -276,8 +276,27 @@ document.addEventListener('DOMContentLoaded', function() {
         });
       }
 
+      // DWM work entered with a correction request (see
+      // requestAttendanceCorrection in store.js) - listed so the manager
+      // sees exactly what they are approving.
+      function correctionDwmSummaryHtml(att) {
+        var acts = window.RevOpsStore.getCollection('dwmActivities') || [];
+        var label = { 'Done': 'Done', 'Partial': 'Partially Done', 'Not Done': 'Not Done' };
+        var lines = [];
+        (att.requestedDwmUpdates || []).forEach(function(u) {
+          var a = acts.find(function(x) { return x.id === u.id; });
+          lines.push((a ? a.activityDescription : 'Planned activity') + ' - ' + (label[u.accomplishmentStatus] || u.accomplishmentStatus));
+        });
+        (att.requestedDwmNew || []).forEach(function(n) {
+          lines.push(n.description + ' (' + n.hours + ' h) - ' + (label[n.status] || n.status) + ' [new]');
+        });
+        if (!lines.length) return '';
+        return '<div class="mt-1.5 p-1.5 bg-indigo-50 border border-indigo-100 rounded-lg text-[10px] text-indigo-900"><div class="font-bold uppercase tracking-wider text-[9px] text-indigo-600">DWM for that day</div>' +
+          lines.map(function(l) { return '<div>&bull; ' + escapeHtml(l) + '</div>'; }).join('') + '</div>';
+      }
+
       function approveCorrection(attId) {
-        if (!confirm("Approve this attendance correction? The requested time(s) will become this employee's official punch record for that day.")) return;
+        if (!confirm("Approve this attendance correction? The requested time(s) - and any DWM work listed with it - will become this employee's official record for that day.")) return;
 
         var myEmpId = localStorage.getItem('employeeId');
         var myName = localStorage.getItem('userName');

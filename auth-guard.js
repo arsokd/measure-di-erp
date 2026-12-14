@@ -392,9 +392,111 @@ function handleSaleClosedClick(colName, id) {
 }
 window.handleSaleClosedClick = handleSaleClosedClick;
 
-// Persistent, intentionally-not-permanently-dismissible popup: re-checks
-// and re-renders on every single page load for as long as the signed-in
-// user has anything due. Unlike checkPendingApprovalsPopup above, there is
+
+// ---- Reminder schedule for the Follow-ups Due / Commitments Due boxes ----
+// Owner's request (2026-12-14, from Subhashini): the boxes must not sit on
+// the screen all day. They pop up at 10:00, 14:00 and 17:30 (device
+// time); "Remind me later" hides a box until the next of those times. On
+// a phone a box shows only as a slim bar at the bottom (tap to open), so
+// it never covers the menus. The day is split into 4 periods (before
+// 10:00, 10:00-14:00, 14:00-17:30, after 17:30); a snooze lasts for the
+// period it was given in.
+var REMINDER_SLOTS = [[10, 0], [14, 0], [17, 30]];
+var _reminderExpanded = {};
+
+function getReminderPeriodKey(now) {
+  now = now || new Date();
+  var mins = now.getHours() * 60 + now.getMinutes();
+  var idx = 0;
+  REMINDER_SLOTS.forEach(function(slot, i) { if (mins >= slot[0] * 60 + slot[1]) idx = i + 1; });
+  return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0') + '#' + idx;
+}
+window.getReminderPeriodKey = getReminderPeriodKey;
+
+function getNextReminderLabel(now) {
+  now = now || new Date();
+  var mins = now.getHours() * 60 + now.getMinutes();
+  function fmt(slot) {
+    var h = slot[0] % 12 || 12;
+    return h + ':' + String(slot[1]).padStart(2, '0') + (slot[0] < 12 ? ' am' : ' pm');
+  }
+  for (var i = 0; i < REMINDER_SLOTS.length; i++) {
+    if (mins < REMINDER_SLOTS[i][0] * 60 + REMINDER_SLOTS[i][1]) return fmt(REMINDER_SLOTS[i]);
+  }
+  return fmt(REMINDER_SLOTS[0]) + ' tomorrow';
+}
+
+function isReminderSnoozed(kind) {
+  try {
+    var v = JSON.parse(localStorage.getItem('reminderSnooze_' + kind) || 'null');
+    return !!(v && v.period === getReminderPeriodKey() && v.emp === localStorage.getItem('employeeId'));
+  } catch (e) { return false; }
+}
+window.isReminderSnoozed = isReminderSnoozed;
+
+function snoozeReminder(kind) {
+  try {
+    localStorage.setItem('reminderSnooze_' + kind, JSON.stringify({ period: getReminderPeriodKey(), emp: localStorage.getItem('employeeId') }));
+  } catch (e) {}
+  _reminderExpanded[kind] = false;
+  if (kind === 'commitments') checkCommitmentsDuePopup(); else checkFollowUpDuePopup();
+}
+window.snoozeReminder = snoozeReminder;
+
+function isMobileReminderView() {
+  return (window.innerWidth || 1024) < 768;
+}
+
+function toggleReminderExpanded(kind) {
+  _reminderExpanded[kind] = !_reminderExpanded[kind];
+  if (kind === 'commitments') checkCommitmentsDuePopup(); else checkFollowUpDuePopup();
+}
+window.toggleReminderExpanded = toggleReminderExpanded;
+
+// Slim bottom bar used on phones while a box is not opened.
+function buildReminderBar(popupId, kind, icon, text, colorClasses, bottomClass) {
+  var bar = document.createElement('div');
+  bar.id = popupId;
+  bar.setAttribute('data-reminder-mode', 'bar');
+  bar.className = 'fixed ' + bottomClass + ' left-3 right-3 z-50 flex items-center gap-2 rounded-xl shadow-2xl text-white px-3 py-2 ' + colorClasses;
+  bar.innerHTML =
+    '<button type="button" onclick="toggleReminderExpanded(\'' + kind + '\')" class="flex-1 min-w-0 flex items-center gap-2 text-left text-xs font-bold cursor-pointer">' +
+      '<span class="shrink-0">' + icon + '</span><span class="truncate">' + escapeHtml(text) + '</span>' +
+      '<span class="shrink-0 underline text-[11px] font-semibold opacity-90">Open</span>' +
+    '</button>' +
+    '<button type="button" onclick="snoozeReminder(\'' + kind + '\')" title="Remind me later (' + escapeHtml(getNextReminderLabel()) + ')" class="shrink-0 w-7 h-7 rounded-lg bg-black/25 hover:bg-black/40 text-sm font-bold cursor-pointer">&times;</button>';
+  return bar;
+}
+
+// Footer row for the opened box: Remind me later (+ Minimise on phones).
+function reminderFooterHtml(kind) {
+  return '<div class="pt-2 border-t border-slate-800 flex items-center gap-1.5">' +
+    '<button type="button" onclick="snoozeReminder(\'' + kind + '\')" class="flex-1 px-2 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-100 rounded-lg text-[10px] font-bold cursor-pointer" title="Hide until the next reminder time">⏰ Remind me later (' + escapeHtml(getNextReminderLabel()) + ')</button>' +
+    (isMobileReminderView() ? '<button type="button" onclick="toggleReminderExpanded(\'' + kind + '\')" class="px-2 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-[10px] font-bold cursor-pointer">Minimise</button>' : '') +
+  '</div>';
+}
+
+// Re-checks once a minute so a snoozed box comes back at the next
+// reminder time without needing a page reload (only rebuilds when the
+// period actually changes, so an open box isn't redrawn every minute).
+var _lastReminderPeriod = null;
+function startReminderTicker() {
+  if (window._reminderTickerStarted) return;
+  window._reminderTickerStarted = true;
+  _lastReminderPeriod = getReminderPeriodKey();
+  setInterval(function() {
+    var p = getReminderPeriodKey();
+    if (p === _lastReminderPeriod) return;
+    _lastReminderPeriod = p;
+    checkFollowUpDuePopup();
+    checkCommitmentsDuePopup();
+  }, 60000);
+}
+
+// Follow-ups Due popup: re-checks and re-renders on every page load for
+// as long as the signed-in user has anything due, except while snoozed
+// with "Remind me later" (until the next reminder time - see
+// REMINDER_SLOTS above; changed at the owner's request 2026-12-14). Unlike checkPendingApprovalsPopup above, there is
 // no "already notified" tracking here at all - that's the whole point
 // (client's explicit ask: keep popping up until a follow-up is actually
 // logged or the record is closed out, never a one-time notice).
@@ -409,8 +511,14 @@ function checkFollowUpDuePopup() {
     }
 
     var due = window.RevOpsStore.getDueFollowUps(empId);
-    if (due.length === 0) {
+    if (due.length === 0 || isReminderSnoozed('followups')) {
       if (existing) existing.remove();
+      return;
+    }
+
+    if (isMobileReminderView() && !_reminderExpanded.followups) {
+      if (existing) existing.remove();
+      document.body.appendChild(buildReminderBar(popupId, 'followups', '📞', due.length + ' follow-up(s) due', 'bg-rose-700 border border-rose-500', 'bottom-[7.5rem]'));
       return;
     }
 
@@ -422,7 +530,10 @@ function checkFollowUpDuePopup() {
 
     var popup = document.createElement('div');
     popup.id = popupId;
-    popup.className = 'fixed bottom-5 right-5 left-3 md:left-auto z-50 max-w-sm md:w-full bg-slate-900 border-2 border-rose-600/80 rounded-2xl shadow-2xl p-4 text-white';
+    var mobileFU = isMobileReminderView();
+    popup.className = mobileFU
+      ? 'fixed bottom-[7.5rem] left-3 right-3 z-50 bg-slate-900 border-2 border-rose-600/80 rounded-2xl shadow-2xl p-3 text-white'
+      : 'fixed bottom-5 right-5 left-3 md:left-auto z-50 max-w-sm md:w-full bg-slate-900 border-2 border-rose-600/80 rounded-2xl shadow-2xl p-4 text-white';
     popup.innerHTML = `
       <div id="followup-due-popup-handle" class="flex items-center gap-2 pb-2 border-b border-slate-800 cursor-move select-none" title="Drag to move">
         <div class="w-7 h-7 rounded-lg bg-rose-600 flex items-center justify-center text-sm shrink-0">📞</div>
@@ -432,7 +543,7 @@ function checkFollowUpDuePopup() {
         </div>
         <i class="fa-solid fa-up-down-left-right text-slate-600 text-xs shrink-0"></i>
       </div>
-      <div class="py-2 space-y-1.5 max-h-48 overflow-y-auto">
+      <div class="py-2 space-y-1.5 ${mobileFU ? 'max-h-[38vh]' : 'max-h-48'} overflow-y-auto">
         ${due.map(function(item) {
           var typeLabel = item.colName === 'leads' ? 'Lead' : 'Quotation';
           // "Sale Closed" never just assumes the deal is done - it checks
@@ -457,14 +568,68 @@ function checkFollowUpDuePopup() {
           `;
         }).join('')}
       </div>
+      ${reminderFooterHtml('followups')}
     `;
     document.body.appendChild(popup);
-    makeFollowUpPopupDraggable(popup, document.getElementById('followup-due-popup-handle'));
+    if (!mobileFU) makeFollowUpPopupDraggable(popup, document.getElementById('followup-due-popup-handle'));
   } catch(e) {
     console.warn("Follow-up due popup check failed:", e);
   }
 }
 window.checkFollowUpDuePopup = checkFollowUpDuePopup;
+
+// Next-morning "you missed a punch" reminder (owner's request 2026-12-14):
+// a slim amber bar at the top of every page listing past days still
+// missing a Punch Out (or with no attendance at all on the last working
+// day). "Fix now" opens the Attendance correction form for that date
+// (times + that day's DWM, approved by the reporting manager); "Hide"
+// stops reminding about that one date on this device (e.g. leave/holiday).
+function checkMissedPunchBanner() {
+  try {
+    var empId = localStorage.getItem('employeeId');
+    var barId = 'missed-punch-banner';
+    var existing = document.getElementById(barId);
+    if (existing) existing.remove();
+    if (!empId || !window.RevOpsStore || typeof window.RevOpsStore.getMissedPunchDays !== 'function') return;
+    var hiddenKey = 'missedPunchHidden_' + empId;
+    var hidden = [];
+    try { hidden = JSON.parse(localStorage.getItem(hiddenKey) || '[]') || []; } catch (e) {}
+    var days = window.RevOpsStore.getMissedPunchDays(empId, 7).filter(function(d) { return hidden.indexOf(d.date) === -1; });
+    if (!days.length) return;
+    var first = days[0];
+    var text = first.kind === 'no-punch-out'
+      ? "You didn't punch out on " + first.date + '.'
+      : 'No attendance recorded for ' + first.date + '.';
+    if (days.length > 1) text += ' (+' + (days.length - 1) + ' more day' + (days.length > 2 ? 's' : '') + ')';
+    var bar = document.createElement('div');
+    bar.id = barId;
+    bar.className = 'w-full bg-amber-100 border-b border-amber-300 text-amber-900 text-xs px-4 py-2 flex flex-wrap items-center gap-2 justify-center';
+    bar.innerHTML = '<span class="font-semibold">⚠️ ' + escapeHtml(text) + '</span>' +
+      '<a href="attendance.html?fixDate=' + encodeURIComponent(first.date.replace(/\//g, '-')) + '" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold">Fix now</a>' +
+      '<button type="button" onclick="hideMissedPunchDay(\'' + escapeHtml(first.date) + '\')" class="px-2.5 py-1 bg-white/70 hover:bg-white text-amber-900 rounded-lg font-semibold border border-amber-300 cursor-pointer" title="Stop reminding me about this day (e.g. I was on leave)">Hide</button>';
+    // Top of the page's own content (the app header/sidebar are fixed and
+    // the body is already padded below them).
+    bar.className += ' rounded-xl mb-4';
+    var main = document.querySelector('main');
+    if (main) main.insertBefore(bar, main.firstChild);
+    else document.body.appendChild(bar);
+  } catch (e) {
+    console.warn('Missed punch banner check failed:', e);
+  }
+}
+window.checkMissedPunchBanner = checkMissedPunchBanner;
+
+function hideMissedPunchDay(date) {
+  var empId = localStorage.getItem('employeeId');
+  var key = 'missedPunchHidden_' + empId;
+  try {
+    var list = JSON.parse(localStorage.getItem(key) || '[]') || [];
+    if (list.indexOf(date) === -1) list.push(date);
+    localStorage.setItem(key, JSON.stringify(list.slice(-60)));
+  } catch (e) {}
+  checkMissedPunchBanner();
+}
+window.hideMissedPunchDay = hideMissedPunchDay;
 
 // Persistent "Commitments Due" popup - same never-permanently-dismissible
 // design as the Follow-ups Due popup above (re-checks on every page load
@@ -483,16 +648,28 @@ function checkCommitmentsDuePopup() {
     }
 
     var due = window.RevOpsStore.getDueCommitments(empId);
-    if (due.length === 0) {
+    if (due.length === 0 || isReminderSnoozed('commitments')) {
       if (existing) existing.remove();
       return;
     }
 
     if (existing) existing.remove();
 
+    // On a phone the two bars stack above the bottom menu bar and the Report Issue button:
+    // Follow-ups lowest,
+    // Commitments just above it (or lowest, if there is no follow-up bar).
+    var fuShown = !!document.getElementById('followup-due-global-popup');
+    if (isMobileReminderView() && !_reminderExpanded.commitments) {
+      document.body.appendChild(buildReminderBar(popupId, 'commitments', '📌', due.length + ' commitment(s) due', 'bg-indigo-700 border border-indigo-500', fuShown ? 'bottom-[11rem]' : 'bottom-[7.5rem]'));
+      return;
+    }
+
     var popup = document.createElement('div');
     popup.id = popupId;
-    popup.className = 'fixed top-20 right-5 left-3 md:left-auto z-50 max-w-sm md:w-full bg-slate-900 border-2 border-indigo-600/80 rounded-2xl shadow-2xl p-4 text-white';
+    var mobileCM = isMobileReminderView();
+    popup.className = mobileCM
+      ? 'fixed bottom-[7.5rem] left-3 right-3 z-[51] bg-slate-900 border-2 border-indigo-600/80 rounded-2xl shadow-2xl p-3 text-white'
+      : 'fixed top-20 right-5 left-3 md:left-auto z-50 max-w-sm md:w-full bg-slate-900 border-2 border-indigo-600/80 rounded-2xl shadow-2xl p-4 text-white';
     popup.innerHTML = `
       <div id="commitments-due-popup-handle" class="flex items-center gap-2 pb-2 border-b border-slate-800 cursor-move select-none" title="Drag to move">
         <div class="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center text-sm shrink-0">📌</div>
@@ -502,7 +679,7 @@ function checkCommitmentsDuePopup() {
         </div>
         <i class="fa-solid fa-up-down-left-right text-slate-600 text-xs shrink-0"></i>
       </div>
-      <div class="py-2 space-y-1.5 max-h-48 overflow-y-auto">
+      <div class="py-2 space-y-1.5 ${mobileCM ? 'max-h-[38vh]' : 'max-h-48'} overflow-y-auto">
         ${due.map(function(item) {
           var isOverdue = window.RevOpsStore.isCommitmentOverdue(item);
           return `
@@ -519,9 +696,10 @@ function checkCommitmentsDuePopup() {
           `;
         }).join('')}
       </div>
+      ${reminderFooterHtml('commitments')}
     `;
     document.body.appendChild(popup);
-    makeFollowUpPopupDraggable(popup, document.getElementById('commitments-due-popup-handle'), 'commitmentsPopupPos');
+    if (!mobileCM) makeFollowUpPopupDraggable(popup, document.getElementById('commitments-due-popup-handle'), 'commitmentsPopupPos');
   } catch(e) {
     console.warn("Commitments due popup check failed:", e);
   }
@@ -1151,6 +1329,8 @@ function renderRevOpsNavbar(userName, userRole, hasDirectReports) {
     checkPendingApprovalsPopup();
     checkFollowUpDuePopup();
     checkCommitmentsDuePopup();
+    checkMissedPunchBanner();
+    startReminderTicker();
   }, 400);
 }
 

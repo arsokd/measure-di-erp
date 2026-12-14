@@ -6,7 +6,15 @@ var viewingAttEmpId = null;
         }
       });
 
+      function openCorrectionFromUrl() {
+        try {
+          var fix = new URLSearchParams(window.location.search).get('fixDate');
+          if (fix) openCorrectionModal(fix);
+        } catch (e) {}
+      }
+
       function initAttendancePage() {
+        setTimeout(openCorrectionFromUrl, 300);
         var userRole = localStorage.getItem('userRole');
         var myEmpId = localStorage.getItem('employeeId');
         var employees = window.RevOpsStore.getCollection('employees') || [];
@@ -236,13 +244,80 @@ var viewingAttEmpId = null;
       // so staff can troubleshoot GPS before making the trip to DWM.
       // ===== Attendance Correction Request (missed Punch In/Out on a past day) =====
 
-      function openCorrectionModal() {
+      function openCorrectionModal(prefillAppDate) {
         document.getElementById('correction-date').value = "";
         document.getElementById('correction-date').max = getIsoYesterday();
         document.getElementById('correction-punch-in').value = "";
         document.getElementById('correction-punch-out').value = "";
         document.getElementById('correction-reason').value = "";
+        if (prefillAppDate) {
+          var p = String(prefillAppDate).split(/[\/-]/);
+          if (p.length === 3) document.getElementById('correction-date').value = p[2] + '-' + p[1] + '-' + p[0];
+        }
+        onCorrectionDateChange();
         document.getElementById('correction-modal').classList.remove('hidden');
+      }
+
+      // When a date is picked: pre-fill the punch-in time that was already
+      // captured that day, list that day's planned DWM activities so the
+      // employee can mark each one, and start one blank "new activity" row.
+      function onCorrectionDateChange() {
+        var box = document.getElementById('correction-dwm-box');
+        var existingWrap = document.getElementById('correction-dwm-existing');
+        var newWrap = document.getElementById('correction-dwm-new');
+        existingWrap.innerHTML = "";
+        newWrap.innerHTML = "";
+        var appDate = isoDateToAppDate(document.getElementById('correction-date').value);
+        if (!appDate) { box.classList.add('hidden'); return; }
+        box.classList.remove('hidden');
+
+        var myEmpId = localStorage.getItem('employeeId');
+        var att = (window.RevOpsStore.getCollection('attendance') || []).find(function(a) { return a.employeeId === myEmpId && a.date === appDate; });
+        if (att && att.punchInTime && !document.getElementById('correction-punch-in').value) {
+          var t = new Date(att.punchInTime);
+          document.getElementById('correction-punch-in').value = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+        }
+
+        var acts = (window.RevOpsStore.getCollection('dwmActivities') || []).filter(function(a) {
+          return a.employeeId === myEmpId && a.date === appDate && a.isTicked !== false;
+        });
+        acts.forEach(function(a) {
+          var cur = a.accomplishmentStatus && a.accomplishmentStatus !== 'Pending' ? a.accomplishmentStatus : '';
+          var row = document.createElement('div');
+          row.className = 'flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-2 py-1.5';
+          row.innerHTML = '<div class="flex-1 min-w-0 text-[11px] font-semibold text-slate-800 truncate" title="' + escapeHtml(a.activityDescription || '') + '">' + escapeHtml(a.activityDescription || '(activity)') + '</div>' +
+            '<select data-no-search="true" data-dwm-id="' + escapeHtml(a.id) + '" class="correction-dwm-existing-status px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-[11px] font-semibold">' +
+              '<option value="">- status -</option>' +
+              ['Done', 'Partial', 'Not Done'].map(function(s) { return '<option value="' + s + '"' + (cur === s ? ' selected' : '') + '>' + (s === 'Partial' ? 'Partially Done' : s) + '</option>'; }).join('') +
+            '</select>';
+          existingWrap.appendChild(row);
+        });
+        addCorrectionDwmRow();
+      }
+
+      function addCorrectionDwmRow() {
+        var wrap = document.getElementById('correction-dwm-new');
+        var row = document.createElement('div');
+        row.className = 'correction-dwm-new-row flex items-center gap-1.5';
+        row.innerHTML = '<input type="text" placeholder="Activity done (e.g. Client visit - ABC Ltd)" class="cdn-desc flex-1 min-w-0 px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px]" />' +
+          '<input type="number" min="0.5" max="24" step="0.5" placeholder="Hrs" class="cdn-hours w-16 px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px]" />' +
+          '<select data-no-search="true" class="cdn-status px-1.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px]"><option value="Done">Done</option><option value="Partial">Partially</option><option value="Not Done">Not Done</option></select>' +
+          '<button type="button" onclick="this.parentNode.remove()" class="w-6 h-6 text-slate-400 hover:text-rose-600 font-bold cursor-pointer" title="Remove">&times;</button>';
+        wrap.appendChild(row);
+      }
+
+      function collectCorrectionDwm() {
+        var updates = [];
+        document.querySelectorAll('.correction-dwm-existing-status').forEach(function(sel) {
+          if (sel.value) updates.push({ id: sel.getAttribute('data-dwm-id'), accomplishmentStatus: sel.value });
+        });
+        var newItems = [];
+        document.querySelectorAll('.correction-dwm-new-row').forEach(function(row) {
+          var desc = row.querySelector('.cdn-desc').value.trim();
+          if (!desc) return;
+          newItems.push({ description: desc, hours: row.querySelector('.cdn-hours').value, status: row.querySelector('.cdn-status').value });
+        });
+        return { updates: updates, newItems: newItems };
       }
 
       function closeCorrectionModal() {
@@ -287,7 +362,7 @@ var viewingAttEmpId = null;
         var myEmpId = localStorage.getItem('employeeId');
         var myName = localStorage.getItem('userName');
 
-        var result = window.RevOpsStore.requestAttendanceCorrection(myEmpId, myName, appDate, punchIn, punchOut, reason);
+        var result = window.RevOpsStore.requestAttendanceCorrection(myEmpId, myName, appDate, punchIn, punchOut, reason, collectCorrectionDwm());
         if (!result.success) {
           var messages = {
             'not-past-date': "You can only request a correction for a past day - today's attendance goes through the normal Punch In/Out flow on the DWM page.",
