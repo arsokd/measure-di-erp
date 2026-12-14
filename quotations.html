@@ -446,11 +446,11 @@
       </div>
     </div>
     
-    <div id="printQuoteModal" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-xs z-[55] flex items-center justify-center p-4 overflow-y-auto">
+    <div id="printQuoteModal" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-xs z-[55] flex items-start justify-center p-4 overflow-y-auto">
       <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-3xl w-full my-8 overflow-hidden">
         
         <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Measure DI Official Commercial Quotation</span>
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Official Commercial Quotation</span>
           <div class="flex items-center space-x-2">
             <button onclick="openSendQuoteModalFromPrint()" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-lg flex items-center space-x-1 cursor-pointer">
               <span>✉️ Send to Client</span>
@@ -467,8 +467,8 @@
           
           <div class="flex justify-between items-start border-b-2 border-slate-900 pb-6">
             <div>
-              <div class="flex items-center space-x-2">
-                <img id="pdf-co-logo" src="" alt="" class="hidden h-8 w-8 rounded-lg object-contain" onload="this.classList.remove('hidden'); document.getElementById('pdf-co-logo-badge').classList.add('hidden');" onerror="this.classList.add('hidden'); document.getElementById('pdf-co-logo-badge').classList.remove('hidden');" />
+              <div class="flex items-center space-x-3">
+                <img id="pdf-co-logo" src="" alt="" class="hidden h-16 w-auto max-w-[180px] object-contain" onload="this.classList.remove('hidden'); document.getElementById('pdf-co-logo-badge').classList.add('hidden');" onerror="this.classList.add('hidden'); document.getElementById('pdf-co-logo-badge').classList.remove('hidden');" />
                 <div id="pdf-co-logo-badge" class="w-8 h-8 rounded-lg bg-[#982B68] text-white flex items-center justify-center font-black text-xs">MDI</div>
                 <div>
                   <h2 class="text-lg font-black text-slate-900 tracking-wider" id="pdf-co-name">MEASURE DI TECHNOLOGIES</h2>
@@ -476,8 +476,7 @@
                 </div>
               </div>
               <p class="text-[10px] text-slate-500 mt-2 leading-tight" id="pdf-co-address-block">
-                Head Office: Plot 42, Industrial Estate, Guindy, Chennai - 600032<br>
-                GSTIN: 33AAACM1234F1Z8 | Email: sales@measuredi.com | Phone: +91 98406 29928
+                <!-- Filled from RevOpsStore.getQuotationLetterhead() -->
               </p>
             </div>
             <div class="text-right">

@@ -1901,12 +1901,13 @@ var currentEditingQuoteId = null;
         // logo shown must always match whichever company this Lead/
         // Quotation was raised under, never a fixed hardcoded identity.
         var company = window.RevOpsStore.getCompanyById(q.companyId);
-        document.getElementById('pdf-co-name').innerText = company.tradeName || company.name;
+        var lh = window.RevOpsStore.getQuotationLetterhead(q.companyId);
+        document.getElementById('pdf-co-name').innerText = lh.name;
         document.getElementById('pdf-co-logo-badge').innerText = company.numberCode || 'MDI';
         var logoImg = document.getElementById('pdf-co-logo');
         var logoBadge = document.getElementById('pdf-co-logo-badge');
-        if (company.logoPath) {
-          logoImg.src = company.logoPath;
+        if (lh.logoPath) {
+          logoImg.src = lh.logoPath;
           logoImg.classList.remove('hidden');
           logoBadge.classList.add('hidden');
         } else {
@@ -1914,10 +1915,13 @@ var currentEditingQuoteId = null;
           logoBadge.classList.remove('hidden');
         }
         var taglineEl = document.getElementById('pdf-co-tagline');
-        taglineEl.classList.toggle('hidden', company.numberCode !== 'MDI');
+        // The logos already carry the tagline ("Made to Measure" / "Next
+        // Gen Solutions"), so no separate tagline line under the name.
+        taglineEl.classList.add('hidden');
         document.getElementById('pdf-co-address-block').innerHTML =
-          escapeHtml(company.address) + '<br>' +
-          'GSTIN: ' + escapeHtml(company.gstin) + ' | Email: sales@measuredi.com | Phone: +91 98406 29928';
+          escapeHtml(lh.address) + '<br>' +
+          (lh.gstin ? 'GSTIN: ' + escapeHtml(lh.gstin) + ' | ' : '') +
+          'Email: ' + escapeHtml(lh.email) + ' | Phone: ' + escapeHtml(lh.phone);
         document.getElementById('pdf-co-signature-line').innerText = 'For ' + (company.tradeName || company.name).toUpperCase();
 
         document.getElementById('pdf-quote-number').innerText = q.quoteNumber + ' (Ver ' + (q.revision || 1) + ')';
@@ -2125,18 +2129,19 @@ var currentEditingQuoteId = null;
           mainContactGreeting = (q.contactPerson && q.contactPerson.trim()) ? q.contactPerson.trim() : "Purchase Authority";
         }
 
-        // Email Body
+        // Email Body - signature follows the quotation's own company.
+        var sendLh = window.RevOpsStore.getQuotationLetterhead(q.companyId);
         var bodyInput = document.getElementById('inp-send-body');
         var bodyText = "Dear " + mainContactGreeting + ",\n\n" +
-          "Greetings from Measure DI Technologies!\n\n" +
+          "Greetings from " + sendLh.name + "!\n\n" +
           "We are pleased to submit our official commercial quotation Ref: " + q.quoteNumber + " (Version " + (q.revision || 1) + ") for " + q.customerName + ", valid until " + (q.expiryDate || '30 days') + ".\n\n" +
           "Attached to this email is the official commercial quotation PDF containing complete line-item specifications, pricing, HSN tax breakdowns, and authorized seal.\n\n" +
           "Please review and feel free to contact us for any technical or commercial clarifications.\n\n" +
           "Best Regards,\n" +
           (q.employeeName || 'Sales Department') + "\n" +
-          "Measure DI Technologies\n" +
-          "Plot 42, Industrial Estate, Guindy, Chennai - 600032\n" +
-          "Email: sales@measuredi.com | Phone: +91 98406 29928";
+          sendLh.name + "\n" +
+          sendLh.address + "\n" +
+          "Email: " + sendLh.email + " | Phone: " + sendLh.phone;
 
         bodyInput.value = bodyText;
 
