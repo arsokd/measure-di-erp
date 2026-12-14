@@ -448,6 +448,7 @@ async function testRemindersAndMissedPunchDwm(browser) {
   mob.on('pageerror', function (err) { mobErrors.push(err.message); });
   await mob.addInitScript(function () {
     localStorage.setItem('userRole', 'super_admin');
+    localStorage.setItem('userEmail', 'murugan@measuredi.com');
     localStorage.setItem('userName', 'Mr. Murugan V');
     localStorage.setItem('employeeId', 'E-001');
   });
