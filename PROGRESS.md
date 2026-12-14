@@ -13,6 +13,26 @@ hashes.
 
 ## Done
 
+### Offline working + Service Tickets reminder LIVE (2026-12-14, later)
+Owner said "publish to live"; `main` `8a37030`, deploy green, checked with curl.
+- **Offline entry** (Subhashini's point 1): `public/sw.js` keeps pages
+  network-first (fresh when online; kept copy when offline or >7s slow;
+  core field pages kept on install). `saveRecord` offline → saved on the
+  device at once, `_syncFailed`, uploads on reconnect (retryFailedSyncs);
+  top badge "📴 Offline · N waiting to upload". Needs one online visit
+  first; login, attachments, emails still need internet; don't clear
+  browser data while entries wait. SW is skipped for test browsers
+  (`navigator.webdriver`) unless `localStorage.forceServiceWorker='1'`.
+- Fixed: `_syncFailed` used to be uploaded to Firestore on retry; now
+  stripped (`_firestorePayload`) and ignored in snapshots.
+- **Assigned Service Tickets** alert: same 3x-a-day / Remind me later /
+  phone-bar behaviour as Follow-ups and Commitments.
+- Owner confirmed the "12th Avenue" addresses are the GST addresses; code
+  defaults updated. Optional for owner: update the old addresses in
+  Master Data → Companies (documents no longer use them).
+- **Waiting on owner**: Aditya bank account + Default ticks in Master
+  Data; a real-phone offline test (airplane mode) by Subhashini.
+
 ### Subhashini's requests + company letterhead + own bank accounts LIVE (2026-12-14)
 Owner said "Yes" to publish; live on Firebase (`main` `d1c2474`, deploy
 green, checked with curl). Demo has the same.
