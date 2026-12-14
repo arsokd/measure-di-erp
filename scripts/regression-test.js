@@ -493,6 +493,16 @@ async function testOfflineSaveAndUpload(browser) {
   const { page, pageErrors } = await newPage(browser);
   await page.goto(BASE_URL + '/dwm.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(800);
+  // This suite runs with no database, so the app's own sample records are
+  // already "waiting to upload" here - clear those first, count only ours.
+  await page.evaluate(function () {
+    Object.keys(localStorage).forEach(function (k) {
+      var items = window.RevOpsStore._memCache[k];
+      if (!Array.isArray(items)) { try { items = JSON.parse(localStorage.getItem(k)); } catch (e) { return; } }
+      if (!Array.isArray(items) || !items.some(function (it) { return it && it._syncFailed; })) return;
+      window.RevOpsStore.saveCollection(k, items.map(function (it) { var c = Object.assign({}, it); delete c._syncFailed; return c; }));
+    });
+  });
   await page.context().setOffline(true);
   const off = await page.evaluate(async function () {
     var S = window.RevOpsStore;
