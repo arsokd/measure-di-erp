@@ -137,27 +137,10 @@ var currentEditingQuoteId = null;
       // Same bank-details picker pattern Invoices already uses, so a
       // quotation's printed "Bank Remittance Instructions" section shows
       // a real selected account instead of a generic placeholder.
+      // Bank accounts of the quotation's own company only (owner 2026-12-14).
       function populateQuoteBankDropdown() {
-        var bankSelect = document.getElementById('inp-quote-bank');
-        if (!bankSelect) return;
-
-        var banks = window.RevOpsStore.getCollection('bankDetailsMaster') || [];
-        if (banks.length === 0) {
-          banks = [
-            { id: 'bank-1', bankName: 'HDFC Bank', accountNumber: '50200049283719', ifscCode: 'HDFC0000123', branchName: 'Guindy, Chennai', isDefault: true },
-            { id: 'bank-2', bankName: 'State Bank of India', accountNumber: '39281726351', ifscCode: 'SBIN0001824', branchName: 'Industrial Estate, Chennai', isDefault: false },
-            { id: 'bank-3', bankName: 'ICICI Bank', accountNumber: '001105029384', ifscCode: 'ICIC0000011', branchName: 'Nandanam, Chennai', isDefault: false }
-          ];
-        }
-
-        bankSelect.innerHTML = "";
-        banks.forEach(function(b) {
-          var opt = document.createElement('option');
-          opt.value = b.bankName + ' - Current A/c: ' + b.accountNumber + ' (IFSC: ' + b.ifscCode + ', ' + (b.branchName || '') + ')';
-          opt.innerText = b.bankName + ' - ' + b.accountNumber + ' (' + (b.branchName || 'Primary') + ')';
-          if (b.isDefault) opt.selected = true;
-          bankSelect.appendChild(opt);
-        });
+        var co = document.getElementById('inp-quote-company');
+        window.RevOpsStore.populateCompanyBankSelect('inp-quote-bank', co ? co.value : '');
       }
 
       function renderQuoteDealAttachmentsList() {
@@ -332,7 +315,7 @@ var currentEditingQuoteId = null;
           if (prefillContact) document.getElementById('inp-quote-contact').value = prefillContact;
           if (prefillPhone) document.getElementById('inp-quote-mobile').value = prefillPhone;
           if (prefillEmail) document.getElementById('inp-quote-email').value = prefillEmail;
-          if (prefillCompanyId) document.getElementById('inp-quote-company').value = prefillCompanyId;
+          if (prefillCompanyId) { document.getElementById('inp-quote-company').value = prefillCompanyId; populateQuoteBankDropdown(); }
           if (prefillModel && activeQuoteItems.length > 0) {
             activeQuoteItems[0].description = prefillModel;
             renderQuoteLineItems();
@@ -912,6 +895,7 @@ var currentEditingQuoteId = null;
             document.getElementById('inp-quote-vertical').value = normalizeVerticalClassification(q.vertical) || 'Projects';
             document.getElementById('inp-quote-industry').value = q.industry || '';
             document.getElementById('inp-quote-company').value = q.companyId || window.RevOpsStore.getDefaultCompanyId();
+            populateQuoteBankDropdown();
             document.getElementById('inp-quote-owner').value = q.employeeId || myEmpId;
             document.getElementById('inp-quote-address').value = q.address || '';
             document.getElementById('inp-quote-date').value = formatDateForInput(q.createdDate);
@@ -959,6 +943,7 @@ var currentEditingQuoteId = null;
           document.getElementById('inp-quote-address').value = "";
           document.getElementById('inp-quote-vertical').value = "Projects";
           document.getElementById('inp-quote-company').value = window.RevOpsStore.getDefaultCompanyId();
+          populateQuoteBankDropdown();
           document.getElementById('inp-quote-date').value = new Date().toISOString().slice(0, 10);
           document.getElementById('inp-quote-validity').value = "30";
           document.getElementById('inp-quote-leadtime').value = "3-4 Weeks from advance PO";
@@ -1207,6 +1192,7 @@ var currentEditingQuoteId = null;
         var companySelect = document.getElementById('inp-quote-company');
         if (companySelect) {
           companySelect.value = lead.companyId || window.RevOpsStore.getDefaultCompanyId();
+          populateQuoteBankDropdown();
         }
 
         // 4. Sales Representative / Owner
@@ -1517,7 +1503,7 @@ var currentEditingQuoteId = null;
         var overallDiscPercent = parseFloat(document.getElementById('inp-overall-disc-percent').value) || 0;
         var terms = document.getElementById('inp-quote-terms').value;
         var remarks = document.getElementById('inp-quote-remarks').value;
-        var bankDetails = document.getElementById('inp-quote-bank').value;
+        var bankDetails = window.RevOpsStore.resolveBankLineForCompany(companyId, document.getElementById('inp-quote-bank').value);
         var followUpDate = document.getElementById('inp-quote-followup-date').value;
         var existingQuoteForValidation = quoteId ? getQuotationsList().find(function(it) { return it.id === quoteId; }) : null;
         var existingStatusNeedsFollowUp = window.RevOpsStore.quotationNeedsFollowUp(existingQuoteForValidation ? existingQuoteForValidation.status : 'Pending Approval');
@@ -1970,7 +1956,7 @@ var currentEditingQuoteId = null;
         document.getElementById('pdf-delivery-leadtime').innerText = q.deliveryLeadTime || '3-4 Weeks from advance PO';
         document.getElementById('pdf-bank-details').innerHTML =
           'Account Name: ' + escapeHtml(company.tradeName || company.name) + '<br>' +
-          'Bank & Branch: ' + escapeHtml(q.bankDetails || 'HDFC Bank, Current A/c No: 50200049283719, IFSC: HDFC0000123') + '<br>' +
+          'Bank & Branch: ' + escapeHtml(window.RevOpsStore.resolveBankLineForCompany(q.companyId, q.bankDetails) || ('Please contact ' + lh.email + ' for our bank details')) + '<br>' +
           'Payment Mode: RTGS / NEFT / IMPS';
         document.getElementById('pdf-std-validity').innerText = q.validityDays || 30;
 

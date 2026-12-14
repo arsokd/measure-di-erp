@@ -102,28 +102,10 @@ var currentTab = 'All';
         }
       }
 
+      // Bank accounts of the invoice's own company only (owner 2026-12-14).
       function populateBankDropdown() {
-        var bankSelect = document.getElementById('inp-inv-bank');
-        if (!bankSelect) return;
-
-        var banks = window.RevOpsStore.getCollection('bankDetailsMaster') || [];
-        if (banks.length === 0) {
-          // Default fallbacks
-          banks = [
-            { id: 'bank-1', bankName: 'HDFC Bank', accountNumber: '50200049283719', ifscCode: 'HDFC0000123', branchName: 'Guindy, Chennai', isDefault: true },
-            { id: 'bank-2', bankName: 'State Bank of India', accountNumber: '39281726351', ifscCode: 'SBIN0001824', branchName: 'Industrial Estate, Chennai', isDefault: false },
-            { id: 'bank-3', bankName: 'ICICI Bank', accountNumber: '001105029384', ifscCode: 'ICIC0000011', branchName: 'Nandanam, Chennai', isDefault: false }
-          ];
-        }
-
-        bankSelect.innerHTML = "";
-        banks.forEach(function(b) {
-          var opt = document.createElement('option');
-          opt.value = b.bankName + ' - Current A/c: ' + b.accountNumber + ' (IFSC: ' + b.ifscCode + ', ' + (b.branchName || '') + ')';
-          opt.innerText = b.bankName + ' - ' + b.accountNumber + ' (' + (b.branchName || 'Primary') + ')';
-          if (b.isDefault) opt.selected = true;
-          bankSelect.appendChild(opt);
-        });
+        var co = document.getElementById('inp-inv-company');
+        window.RevOpsStore.populateCompanyBankSelect('inp-inv-bank', co ? co.value : '');
       }
 
       function populateQuoteAndOrderSources() {
@@ -592,6 +574,7 @@ var currentTab = 'All';
 
       function handleInvoiceCompanyChange() {
         regenerateInvoiceNumberIfNew();
+        populateBankDropdown();
         autoDetectInterstateFromGstin();
       }
 
@@ -640,6 +623,7 @@ var currentTab = 'All';
         populateInvoiceVerticalDropdown();
         populateInvoiceCompanyDropdown();
         window.RevOpsStore.applyCompanySelectLock('inp-inv-company', null);
+        populateBankDropdown();
         document.getElementById('inp-inv-number').value = window.RevOpsStore.generateNextInvoiceNumber(false, document.getElementById('inp-inv-company').value);
         document.getElementById('inp-inv-customer').value = "";
         document.getElementById('inp-inv-gstin').value = "";
@@ -764,7 +748,7 @@ var currentTab = 'All';
         document.getElementById('inp-inv-email').value = q.customerEmail || '';
         document.getElementById('inp-inv-contact').value = (q.customerContactPerson || '') + (q.customerPhone ? ' / ' + q.customerPhone : '');
         document.getElementById('inp-inv-vertical').value = normalizeVerticalClassification(q.vertical) || 'Projects';
-        document.getElementById('inp-inv-company').value = q.companyId || window.RevOpsStore.getDefaultCompanyId();
+        document.getElementById('inp-inv-company').value = q.companyId || window.RevOpsStore.getDefaultCompanyId(); populateBankDropdown();
         window.RevOpsStore.applyCompanySelectLock('inp-inv-company', { reason: 'follows Quotation ' + (q.quoteNumber || q.id) + '.' });
         regenerateInvoiceNumberIfNew();
         autoDetectInterstateFromGstin();
@@ -841,7 +825,7 @@ var currentTab = 'All';
         document.getElementById('inp-inv-email').value = ord.customerEmail || (ord.contactEmail || '');
         document.getElementById('inp-inv-contact').value = (ord.contactPerson || '') + (ord.contactPhone ? ' / ' + ord.contactPhone : '');
         document.getElementById('inp-inv-vertical').value = normalizeVerticalClassification(ord.vertical) || 'Projects';
-        document.getElementById('inp-inv-company').value = ord.companyId || window.RevOpsStore.getDefaultCompanyId();
+        document.getElementById('inp-inv-company').value = ord.companyId || window.RevOpsStore.getDefaultCompanyId(); populateBankDropdown();
         window.RevOpsStore.applyCompanySelectLock('inp-inv-company', { reason: 'follows Order ' + (ord.poNumber || ord.orderId || ord.id) + ' (booked).' });
         regenerateInvoiceNumberIfNew();
         autoDetectInterstateFromGstin();
@@ -1028,7 +1012,7 @@ var currentTab = 'All';
           retentionRequired: document.getElementById('inp-inv-retreq').value,
           retentionAmount: Number(document.getElementById('inp-inv-retamt').value) || 0,
           retentionPeriod: document.getElementById('inp-inv-retperiod').value.trim(),
-          bankDetails: document.getElementById('inp-inv-bank').value,
+          bankDetails: window.RevOpsStore.resolveBankLineForCompany(resolveInvoiceCompanyForSave(selectedOrderId), document.getElementById('inp-inv-bank').value),
           terms: document.getElementById('inp-inv-terms').value.trim(),
           attachments: currentInvoiceAttachments,
           isInterstate: isInterstate,
@@ -1106,7 +1090,7 @@ var currentTab = 'All';
         populateInvoiceVerticalDropdown();
         document.getElementById('inp-inv-vertical').value = normalizeVerticalClassification(inv.vertical) || 'Projects';
         populateInvoiceCompanyDropdown();
-        document.getElementById('inp-inv-company').value = inv.companyId || window.RevOpsStore.getDefaultCompanyId();
+        document.getElementById('inp-inv-company').value = inv.companyId || window.RevOpsStore.getDefaultCompanyId(); populateBankDropdown();
         window.RevOpsStore.applyCompanySelectLock('inp-inv-company', window.RevOpsStore.getSalesCompanyLock('invoices', inv));
         document.getElementById('inp-inv-customer').value = inv.customerName;
         document.getElementById('inp-inv-gstin').value = inv.customerGstin || '';
@@ -1613,7 +1597,7 @@ Email: ${invLh.email} | Phone: ${invLh.phone}`;
               <span class="font-bold text-slate-800 uppercase block text-[11px]">Bank Remittance Instructions:</span>
               <p class="text-slate-600 leading-relaxed font-mono text-[11px]">
                 <strong>Account Name:</strong> ${escapeHtml(company.tradeName || company.name)}<br>
-                <strong>Bank & Branch:</strong> ${escapeHtml(inv.bankDetails || 'HDFC Bank, Current A/c No: 50200049283719, IFSC: HDFC0000123')}<br>
+                <strong>Bank & Branch:</strong> ${escapeHtml(window.RevOpsStore.resolveBankLineForCompany(inv.companyId, inv.bankDetails) || ('Please contact ' + lh.email + ' for our bank details'))}<br>
                 <strong>Payment Mode:</strong> RTGS / NEFT / IMPS<br>
                 <strong>Terms:</strong> ${escapeHtml(inv.terms || 'Payment within 30 days')}
               </p>

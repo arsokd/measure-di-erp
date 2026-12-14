@@ -529,6 +529,40 @@ async function testQuotationLetterheadPerCompany(browser) {
   assertTrue(pay.subj.indexOf('[Aditya Technologies]') === 0, 'Receipt email subject - got ' + pay.subj, failures);
   assertTrue(/Aditya Technologies\nNo\.20, 1, 12th Avenue.*\nEmail: murugan@adityaweighing\.com \| Phone: \+91 89398 21707$/.test(pay.body) && pay.body.indexOf('SIDCO') === -1, 'Receipt email signature - got ' + pay.body.slice(-250), failures);
 
+  // Each company's own bank account (owner 2026-12-14): invoice print swaps
+  // another company's account for this company's default; reminder email
+  // names the client's company's account; no account -> "contact" line.
+  const bank = await page.evaluate(async function () {
+    var S = window.RevOpsStore;
+    var banks = [
+      { id: 'lh_bk_m', bankName: 'MDI Bank', accountNumber: '1111', ifscCode: 'MDIB0001', branch: 'Ashok Nagar' },
+      { id: 'lh_bk_a', bankName: 'ADI Bank', accountNumber: '2222', ifscCode: 'ADIB0001', branch: 'Ashok Nagar', companyId: 'company_aditya', isDefault: true }
+    ];
+    S.saveCollection('bankDetailsMaster', banks);
+    var captured = null;
+    var realMailer = window.BrevoMailer, realConfirm = window.confirm, realAlert = window.alert;
+    window.BrevoMailer = { sendEmail: async function (o) { captured = o; return {}; } };
+    window.confirm = function () { return true; }; window.alert = function () {};
+    await sendClientPaymentReminder('Cust A', 'a@example.com', 100);
+    window.BrevoMailer = realMailer; window.confirm = realConfirm; window.alert = realAlert;
+    refreshPayBankOptions('lh_iA');
+    var r = {
+      adiLine: S.resolveBankLineForCompany('company_aditya', S.formatBankLine(banks[0])),
+      mdiLine: S.resolveBankLineForCompany('company_measuredi', ''),
+      reminder: captured ? captured.textContent : '',
+      reminderCo: captured ? captured.companyId : '',
+      payOpts: Array.prototype.map.call(document.getElementById('inp-pay-bank').options, function (o) { return o.value; }).join(' | ')
+    };
+    S.saveCollection('bankDetailsMaster', [banks[0]]);
+    r.adiNone = S.resolveBankLineForCompany('company_aditya', S.formatBankLine(banks[0]));
+    S.saveCollection('bankDetailsMaster', []);
+    return r;
+  });
+  assertTrue(bank.adiLine.indexOf('ADI Bank') === 0 && bank.mdiLine.indexOf('MDI Bank') === 0, 'Bank: each company gets its own account - got ' + bank.adiLine + ' / ' + bank.mdiLine, failures);
+  assertTrue(bank.adiNone === '', 'Bank: company with no account never borrows another company\'s - got ' + bank.adiNone, failures);
+  assertTrue(bank.reminder.indexOf('ADI Bank - Current A/c: 2222') !== -1 && bank.reminder.indexOf('1111') === -1 && bank.reminderCo === 'company_aditya', 'Bank: reminder uses the client\'s company account - got ' + bank.reminder, failures);
+  assertTrue(bank.payOpts.indexOf('2222') !== -1 && bank.payOpts.indexOf('1111') === -1, 'Bank: payment form lists only the invoice company\'s accounts - got ' + bank.payOpts, failures);
+
   assertTrue(pageErrors.length === 0, 'Letterhead: no page errors - got ' + pageErrors.join(' | '), failures);
   await page.close();
   return failures;
