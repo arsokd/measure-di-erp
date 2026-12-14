@@ -226,6 +226,67 @@ Object.assign(window.RevOpsStore, {
     if (!!items[idx]._syncFailed === !!failed) return;
     items[idx]._syncFailed = failed;
     this.saveCollection(colName, items);
+    this.refreshPendingUploadBadge();
+  },
+
+  // _syncFailed is this device's own "waiting to upload" note - it must
+  // never travel to Firestore (it used to: a retried record arrived on
+  // every other device still marked as failed).
+  _firestorePayload: function(rec) {
+    var copy = Object.assign({}, rec);
+    delete copy._syncFailed;
+    return copy;
+  },
+
+  OFFLINE_SAVE_MESSAGE: "No internet - saved on this device. It will upload by itself when you're back online.",
+
+  isOffline: function() {
+    return typeof navigator !== 'undefined' && navigator.onLine === false;
+  },
+
+  // Every record on this device still waiting to reach the server.
+  countPendingUploads: function() {
+    if (typeof localStorage === 'undefined') return 0;
+    var self = this, n = 0;
+    Object.keys(localStorage).forEach(function(key) {
+      if (self._AUTH_AND_PREF_KEYS && self._AUTH_AND_PREF_KEYS.indexOf(key) !== -1) return;
+      var items = self._memCache && self._memCache[key];
+      if (!items) {
+        var raw = localStorage.getItem(key);
+        if (!raw || raw.charAt(0) !== '[' || raw.indexOf('"_syncFailed":true') === -1) return;
+        try { items = JSON.parse(raw); } catch (e) { return; }
+      }
+      if (!Array.isArray(items)) return;
+      items.forEach(function(it) { if (it && it._syncFailed === true) n++; });
+    });
+    return n;
+  },
+
+  // Small pill at the top of every page: "Offline" and/or "N waiting to
+  // upload". Tapping it retries now. Hidden when online with nothing
+  // waiting.
+  refreshPendingUploadBadge: function() {
+    if (typeof document === 'undefined') return;
+    var self = this;
+    clearTimeout(this._badgeTimer);
+    this._badgeTimer = setTimeout(function() {
+      if (!document.body) return;
+      var pending = self.countPendingUploads();
+      var offline = self.isOffline();
+      var el = document.getElementById('pending-upload-badge');
+      if (!offline && pending === 0) { if (el) el.remove(); return; }
+      if (!el) {
+        el = document.createElement('button');
+        el.id = 'pending-upload-badge';
+        el.type = 'button';
+        el.onclick = function() { if (!self.isOffline()) self.retryFailedSyncs(true); };
+        document.body.appendChild(el);
+      }
+      el.className = 'fixed top-2 left-1/2 -translate-x-1/2 z-[60] px-3 py-1 rounded-full shadow-lg text-[11px] font-bold border cursor-pointer ' +
+        (offline ? 'bg-slate-800 text-white border-slate-600' : 'bg-amber-400 text-slate-900 border-amber-500');
+      el.title = offline ? 'Your work is saved on this device and uploads automatically when the internet is back.' : 'Tap to upload now';
+      el.innerText = (offline ? '📴 Offline' : '⏳ Uploading') + (pending ? ' · ' + pending + ' waiting to upload' : ' · entries are saved on this device');
+    }, 250);
   },
 
   // Sweeping, unscoped push of every local record in every listed
@@ -488,7 +549,9 @@ Object.assign(window.RevOpsStore, {
   retryFailedSyncs: function() {
     if (!this.isFirebaseAvailable()) return;
     if (typeof localStorage === 'undefined') return;
+    if (this.isOffline()) { this.refreshPendingUploadBadge(); return; }
     var self = this;
+    this._retryInFlight = this._retryInFlight || {};
     Object.keys(localStorage).forEach(function(colName) {
       var items;
       try {
@@ -501,10 +564,15 @@ Object.assign(window.RevOpsStore, {
         if (!item || typeof item !== 'object' || !item._syncFailed) return;
         var docId = item.id || item.docId;
         if (!docId) return;
-        window.db.collection(colName).doc(docId).set(item, { merge: true }).then(function() {
+        var flightKey = colName + '/' + docId;
+        if (self._retryInFlight[flightKey]) return;
+        self._retryInFlight[flightKey] = true;
+        self._withFirestoreTimeout(window.db.collection(colName).doc(docId).set(self._firestorePayload(item), { merge: true })).then(function() {
+          delete self._retryInFlight[flightKey];
           self._setSyncFailedFlag(colName, docId, false);
           self.showSyncRecoveredBanner();
         }).catch(function(err) {
+          delete self._retryInFlight[flightKey];
           console.warn("Retry sync still failing for " + colName + "/" + docId + ":", err);
         });
       });
@@ -1008,10 +1076,29 @@ Object.assign(window.RevOpsStore, {
     this.syncToGoogleSheet(colName, index >= 0 ? 'update' : 'create', sanitized);
     this.notifyApproversIfNeeded(colName, oldRecordForNotify, savedRecord);
 
+    // No internet (owner 2026-12-14, Subhashini's request): keep the save
+    // on this device, mark it "waiting to upload" right away instead of
+    // making the person wait for a 15s timeout, and still hand it to the
+    // Firestore SDK (which sends it by itself once the connection is back
+    // if this page is still open). retryFailedSyncs uploads it otherwise.
+    if (this.isOffline()) {
+      var selfOff = this;
+      this._setSyncFailedFlag(colName, sanitized.id, true);
+      this.showSyncWarningBanner(this.OFFLINE_SAVE_MESSAGE);
+      if (this.isFirebaseAvailable()) {
+        try {
+          window.db.collection(colName).doc(sanitized.id).set(this._firestorePayload(sanitized), { merge: true })
+            .then(function() { selfOff._setSyncFailedFlag(colName, sanitized.id, false); })
+            .catch(function() {});
+        } catch (eOff) {}
+      }
+      return Promise.resolve({ record: sanitized, synced: false, offline: true });
+    }
+
     if (this.isFirebaseAvailable()) {
       try {
         var self = this;
-        return this._withFirestoreTimeout(window.db.collection(colName).doc(sanitized.id).set(sanitized, { merge: true }))
+        return this._withFirestoreTimeout(window.db.collection(colName).doc(sanitized.id).set(this._firestorePayload(sanitized), { merge: true }))
           .then(function() {
             self._setSyncFailedFlag(colName, sanitized.id, false);
             return { record: sanitized, synced: true };
@@ -2345,6 +2432,7 @@ Object.assign(window.RevOpsStore, {
         snapshot.docChanges().forEach(function(change) {
           var data = change.doc.data();
           data.id = change.doc.id;
+          delete data._syncFailed; // a device-only note (old uploads may carry it)
           var idx = localItems.findIndex(function(it) {
             return it.id === data.id || it.docId === data.id;
           });
@@ -4166,7 +4254,7 @@ Object.assign(window.RevOpsStore, {
     constitution: 'Private Limited Company',
     gstin: '33AAOCM5612M1Z6',
     cin: 'U72900TN2020PTC135890',
-    address: '38/1, 12th Avenue, Ashok Nagar, Chennai, Tamil Nadu, 600083',
+    address: '1st floor 12th Avenue, Corporate office, 20/1, Vaigai Colony, Mettuppalayam, Ashok Nagar, Chennai, Tamil Nadu 600083',
     logoPath: '/img/logo-measuredi.jpg',
     numberCode: 'MDI',
     signatoryName: 'M. Ravichandran',
@@ -4329,7 +4417,7 @@ Object.assign(window.RevOpsStore, {
     proprietorName: 'Ravichandran Ramanathan',
     constitution: 'Proprietorship',
     gstin: '33ABEPR5421P1ZD',
-    address: '6, Suresh Nagar, Chennai, Tamil Nadu, 600087',
+    address: 'No.20, 1, 12th Avenue, Vaigai Colony, Ashok Nagar, Chennai, Tamil Nadu 600083',
     logoPath: '/img/logo-aditya.jpg',
     numberCode: 'ADI',
     signatoryName: 'M. Ravichandran',
@@ -5903,7 +5991,18 @@ if (typeof window !== 'undefined') {
   }, 30000);
   window.addEventListener('online', function() {
     window.RevOpsStore.retryFailedSyncs();
+    window.RevOpsStore.refreshPendingUploadBadge();
   });
+  window.addEventListener('offline', function() {
+    window.RevOpsStore.refreshPendingUploadBadge();
+  });
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function() { window.RevOpsStore.refreshPendingUploadBadge(); });
+    } else {
+      window.RevOpsStore.refreshPendingUploadBadge();
+    }
+  }
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', function() {
       if (document.visibilityState === 'visible') {
