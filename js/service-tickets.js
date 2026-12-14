@@ -1660,13 +1660,13 @@ var currentViewMode = 'table';
         var bodyArea = document.getElementById('email-client-body');
         var mailtoBtn = document.getElementById('btn-email-mailto');
 
-        var company = window.RevOpsStore.getCompanyById(ticket.companyId);
+        var company = window.RevOpsStore.getCompanyLetterhead(ticket.companyId);
         var subject = `[${company.name} Service] Service Ticket Registered: ${ticket.ticketNumber} - ${ticket.equipmentModel} (${ticket.equipmentSerial})`;
         var toEmail = ticket.clientEmail || 'service@client.com';
 
         var body = `Dear ${ticket.customerName} Team,
 
-Greetings from ${company.tradeName || company.name} Customer Support.
+Greetings from ${company.name} Customer Support.
 
 Your service request has been officially registered in our system with the following details:
 
@@ -1687,11 +1687,13 @@ SERVICE TICKET REFERENCE
 
 Our service team has been dispatched/assigned and will coordinate with your site plant engineers to resolve this issue in adherence to our agreed Service Level Agreement (SLA).
 
-For any urgent assistance or site gate pass coordination, please reach our 24x7 Helpdesk at service@measuredi.com.
+For any urgent assistance or site gate pass coordination, please reach us at ${company.email} / ${company.phone}.
 
 Best Regards,
-${company.tradeName || company.name}
-Service & Quality Assurance Division`;
+${company.name}
+Service & Quality Assurance Division
+${company.address}
+Email: ${company.email} | Phone: ${company.phone}`;
 
         if (toInput) toInput.value = toEmail;
         if (subjInput) subjInput.value = subject;

@@ -496,6 +496,7 @@
         // company the settled invoice was actually raised under - inherited
         // from that invoice, same as every other document in the chain.
         var company = window.RevOpsStore.getCompanyById(linkedInv && linkedInv.companyId);
+        var lh = window.RevOpsStore.getCompanyLetterhead(linkedInv && linkedInv.companyId);
 
         var wrapper = document.getElementById('printable-receipt-wrapper');
         var netAmt = Number(p.amount) || 0;
@@ -507,12 +508,14 @@
           <div class="flex justify-between items-start border-b-2 border-slate-900 pb-4">
             <div>
               <div class="flex items-center space-x-2">
-                <span class="text-2xl font-black text-indigo-950 tracking-tight">${escapeHtml(company.tradeName || company.name)}</span>
+                ${lh.logoPath ? `<img src="${escapeHtml(lh.logoPath)}" alt="${escapeHtml(lh.name)} logo" class="h-14 w-auto max-w-[160px] object-contain" onerror="this.remove()" />` : ''}
+                <span class="text-2xl font-black text-indigo-950 tracking-tight">${escapeHtml(lh.name)}</span>
                 <span class="px-2 py-0.5 rounded bg-emerald-700 text-white text-[10px] font-black uppercase">PAYMENT RECEIPT</span>
               </div>
               <p class="text-xs text-slate-600 mt-1">
-                ${escapeHtml(company.address)}<br>
-                <strong>GSTIN:</strong> ${escapeHtml(company.gstin)}${company.cin ? ` | <strong>CIN:</strong> ${escapeHtml(company.cin)}` : ''}
+                ${escapeHtml(lh.address)}<br>
+                <strong>GSTIN:</strong> ${escapeHtml(lh.gstin || company.gstin)}${company.cin ? ` | <strong>CIN:</strong> ${escapeHtml(company.cin)}` : ''}<br>
+                <strong>Email:</strong> ${escapeHtml(lh.email)} | <strong>Phone:</strong> ${escapeHtml(lh.phone)}
               </p>
             </div>
             <div class="text-right">
@@ -603,7 +606,7 @@
               <div class="w-32 h-10 border-b border-slate-400 mx-auto flex items-center justify-center text-[9px] text-slate-400 italic">
                 [Authorized Accounts Seal]
               </div>
-              <span class="font-bold text-slate-900 block mt-1">${escapeHtml(company.tradeName || company.name)}</span>
+              <span class="font-bold text-slate-900 block mt-1">${escapeHtml(lh.name)}</span>
               <span class="text-[10px] text-slate-500">Finance & Accounts Department</span>
             </div>
           </div>
@@ -636,7 +639,8 @@
         var receiptNum = p.receiptNumber || ('REC-2026-' + p.id.slice(-3));
         document.getElementById('send-rec-attachment-name').innerText = `${receiptNum}.pdf`;
 
-        var subject = `[Measure DI Technologies] Payment Settlement Receipt Ref: ${receiptNum} for Invoice ${p.invoiceNumber || ''}`;
+        var recLh = window.RevOpsStore.getCompanyLetterhead(linkedInv && linkedInv.companyId);
+        var subject = `[${recLh.name}] Payment Settlement Receipt Ref: ${receiptNum} for Invoice ${p.invoiceNumber || ''}`;
         document.getElementById('inp-rec-subject').value = subject;
 
         var netAmt = Number(p.amount) || 0;
@@ -691,7 +695,7 @@
 
         var body = `Dear ${p.customerName} Accounts & Procurement Team,
 
-Greetings from Measure DI Technologies Private Limited.
+Greetings from ${recLh.name}.
 
 We gratefully acknowledge receipt of your remittance of ${formatINR(netAmt)}${tdsAmt > 0 ? ' (plus TDS deduction of ' + formatINR(tdsAmt) + ')' : ''} towards Invoice Ref: ${p.invoiceNumber || '--'}.
 
@@ -722,13 +726,13 @@ ${balanceStatement}
 
 Our official stamped & digitally authorized Payment Settlement Receipt voucher (${receiptNum}.pdf) is attached herewith for your records and accounts reconciliation.
 
-Thank you for your valued partnership with Measure DI Technologies.
+Thank you for your valued partnership with ${recLh.name}.
 
 Warm regards,
 Finance & Accounts Operations
-Measure DI Technologies Private Limited
-Plot No. 42, SIDCO Industrial Estate, Guindy, Chennai - 600032
-Mobile: +91 98406 29928 | Email: measuredichennai@gmail.com`;
+${recLh.name}
+${recLh.address}
+Email: ${recLh.email} | Phone: ${recLh.phone}`;
 
         document.getElementById('inp-rec-body').value = body;
 
@@ -783,7 +787,8 @@ Mobile: +91 98406 29928 | Email: measuredichennai@gmail.com`;
             toName: p.customerName,
             cc: ccEmail,
             subject: subject,
-            textContent: body
+            textContent: body,
+            companyId: linkedInv ? linkedInv.companyId : ''
           });
 
           var history = p.receiptDispatchHistory || [];
@@ -825,8 +830,19 @@ Mobile: +91 98406 29928 | Email: measuredichennai@gmail.com`;
 
       async function sendClientPaymentReminder(clientName, clientEmail, balanceDue) {
         var toEmail = clientEmail || 'accounts@client.com';
-        var subject = `[Payment Reminder] Measure DI Technologies - Outstanding Balance Ref: ${clientName}`;
-        var body = `Dear ${clientName} Accounts Team,\n\nThis is a friendly reminder that an outstanding commercial balance of ${formatINR(balanceDue)} is currently pending settlement with Measure DI Technologies Pvt Ltd.\n\nKindly review your pending invoices and arrange remittance at your earliest convenience.\n\nRemittance Bank:\nHDFC Bank - A/c No: 50200049283719 (IFSC: HDFC0000123, Guindy Chennai)\n\nThank you,\nFinance & Accounts Team\nMeasure DI Technologies Pvt Ltd`;
+        // Letterhead: the company this client's invoices were raised under
+        // (if they span both companies, the Company filter picks; else
+        // Measure DI, the app's default).
+        var remCompanyIds = {};
+        (window.RevOpsStore.getCollection('invoices') || []).forEach(function(iv) {
+          if (iv.customerName === clientName) remCompanyIds[iv.companyId || 'company_measuredi'] = true;
+        });
+        var remIds = Object.keys(remCompanyIds);
+        var remCompanyId = remIds.length === 1 ? remIds[0]
+          : (window.RevOpsStore.getSelectedCompany && window.RevOpsStore.getSelectedCompany() !== 'all' ? window.RevOpsStore.getSelectedCompany() : '');
+        var remLh = window.RevOpsStore.getCompanyLetterhead(remCompanyId);
+        var subject = `[Payment Reminder] ${remLh.name} - Outstanding Balance Ref: ${clientName}`;
+        var body = `Dear ${clientName} Accounts Team,\n\nThis is a friendly reminder that an outstanding commercial balance of ${formatINR(balanceDue)} is currently pending settlement with ${remLh.name}.\n\nKindly review your pending invoices and arrange remittance at your earliest convenience.\n\nRemittance Bank:\nHDFC Bank - A/c No: 50200049283719 (IFSC: HDFC0000123, Guindy Chennai)\n\nThank you,\nFinance & Accounts Team\n${remLh.name}\n${remLh.address}\nEmail: ${remLh.email} | Phone: ${remLh.phone}`;
         
         var confirmSend = confirm(`Send automatic payment reminder to ${clientName} (${toEmail}) for outstanding balance of ${formatINR(balanceDue)}?`);
         if (!confirmSend) return;
@@ -838,7 +854,8 @@ Mobile: +91 98406 29928 | Email: measuredichennai@gmail.com`;
               toName: clientName,
               cc: 'measuredichennai@gmail.com',
               subject: subject,
-              textContent: body
+              textContent: body,
+              companyId: remCompanyId
             });
             alert(`✅ Payment reminder dispatched successfully to ${toEmail} via Brevo!`);
           } else {

@@ -2053,7 +2053,7 @@ var currentEditingQuoteId = null;
 
         // Subject
         var subjectInput = document.getElementById('inp-send-subject');
-        subjectInput.value = '[Measure DI Technologies] Official Commercial Quotation Ref: ' + q.quoteNumber + ' (Ver ' + (q.revision || 1) + ') for ' + q.customerName;
+        subjectInput.value = '[' + window.RevOpsStore.getCompanyLetterhead(q.companyId).name + '] Official Commercial Quotation Ref: ' + q.quoteNumber + ' (Ver ' + (q.revision || 1) + ') for ' + q.customerName;
 
         // Attachment label
         document.getElementById('send-attachment-filename').innerText = 'Quotation_' + q.quoteNumber + '_Ver' + (q.revision || 1) + '.pdf';
