@@ -238,6 +238,13 @@ hasn't: the Dashboard's yellow "not yet marked Parts or Service" note is
 still there - Fill marks those old orders). Demo Firestore can't be read
 from here (rules 403), so ask the owner rather than editing the
 generator. Fill needs the demo project on Blaze first (free read quota).
+To SHOW the owner a demo-only page (not on this branch): `git worktree add
+--detach <scratchpad>/demo-wt origin/demo`, `python3 -m http.server` in it,
+then Playwright with `/firebasejs/` routed to an empty script and
+`userRole=super_admin`, `employeeId`, `userEmail` set in localStorage
+(addInitScript); screenshot at deviceScaleFactor 2 and send with
+SendUserFile. Offline mode shows yellow "Saved locally / waiting to
+upload" banners - tell the owner they're preview-only.
 
 ## Bulk upload templates (learned 2026-12-11)
 

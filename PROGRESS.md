@@ -13,6 +13,15 @@ hashes.
 
 ## Done
 
+### Short chat (2026-12-14, evening) — preview of the demo-data page
+Owner asked to see `demo-data.html` in the preview. Served a copy of the
+`demo` branch here (offline, pretend admin) and sent a screenshot: page
+loads fine, Fill / Remove buttons show, no page errors. Nothing was
+clicked, no database touched, no code changed. The two yellow banners in
+the screenshot ("Saved locally..." / "Uploading · 50 waiting") come only
+from the offline preview, not the real site. Open items unchanged (see
+the entry below).
+
 ### Offline working + Service Tickets reminder LIVE (2026-12-14, later)
 Owner said "publish to live"; `main` `8a37030`, deploy green, checked with curl.
 - **Offline entry** (Subhashini's point 1): `public/sw.js` keeps pages
