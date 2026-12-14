@@ -471,6 +471,29 @@ async function testRemindersAndMissedPunchDwm(browser) {
   return failures;
 }
 
+// Quotation letterhead (2026-12-14): name / address / email / phone / logo
+// follow the quotation's company (no more hard-coded Measure DI contact).
+async function testQuotationLetterheadPerCompany(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(function () {
+    function render(cid) {
+      renderPrintableQuoteArea({ id: 'lh_q', quoteNumber: 'QT-LH', revision: 1, companyId: cid, customerName: 'C', items: [{ description: 'x', qty: 1, unitPrice: 1 }], grossSubtotal: 1, netSubtotal: 1, taxAmount: 0, grandTotal: 1 });
+      return document.getElementById('pdf-co-name').innerText + ' || ' + document.getElementById('pdf-co-address-block').innerText.replace(/\s+/g, ' ') + ' || ' + document.getElementById('pdf-co-logo').getAttribute('src');
+    }
+    return { mdi: render('company_measuredi'), adi: render('company_aditya'), none: render(undefined) };
+  });
+  assertTrue(/^Measure DI Technologies \|\|.*Vaigai Colony, Mettuppalayam.*murugan@measuredi\.com.*\+91 89398 21707.*logo-measuredi/.test(r.mdi), 'Letterhead Measure DI - got ' + r.mdi, failures);
+  assertTrue(/^Aditya Technologies \|\|.*12th Ave, Vaigai Colony.*murugan@adityaweighing\.com.*\+91 89398 21707.*logo-aditya/.test(r.adi), 'Letterhead Aditya - got ' + r.adi, failures);
+  assertTrue(r.none.indexOf('Measure DI Technologies') === 0, 'Letterhead: no company = Measure DI - got ' + r.none, failures);
+  assertTrue(r.mdi.indexOf('Guindy') === -1 && r.adi.indexOf('sales@measuredi.com') === -1, 'Letterhead: old hard-coded contact gone', failures);
+  assertTrue(pageErrors.length === 0, 'Letterhead: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
 // Bulk templates (2026-12-11): AMC templates carry Company (+ salesperson
 // on AMC Orders) and a new Service Tickets template feeds the ticket
 // scorecards.
@@ -8253,6 +8276,7 @@ async function testSaleClosedDealChainGating(browser) {
 
 const TESTS = [
   ['Reminders 3x a day + phone bar; missed punch with DWM, manager approval', testRemindersAndMissedPunchDwm],
+  ['Quotation letterhead follows the company (name, address, email, phone, logo)', testQuotationLetterheadPerCompany],
   ['SLA day-based seeding, migration, severity dropdown & date math', testSlaDayBasedSeedingAndMigration],
   ['Ticket email subject line', testQuotationVerticalAndTicketSubject],
   ['Service Lead customer dropdown scope & contact cascade', testServiceLeadCustomerCascade],
