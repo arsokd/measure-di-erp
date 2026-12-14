@@ -277,6 +277,43 @@ brands correctly. Kept on purpose: internal CC `measuredichennai@
 gmail.com`, legal trade name in "Account Name" / "For <COMPANY>"
 signature lines, GSTIN/CIN.
 
+Bank accounts too: `bankDetailsMaster` records carry `companyId` (none =
+Measure DI) + `isDefault`. Use `getCompanyBankAccounts/getCompanyBankLine/
+resolveBankLineForCompany/populateCompanyBankSelect` (`js/store.js`) -
+never show one company's account on the other's document, never
+hard-code an account number.
+
+## Offline working (since 2026-12-14)
+
+- `public/sw.js` is NETWORK-FIRST on purpose (the app changes daily):
+  fresh from the server whenever online, kept copy only when offline or
+  >7s slow. Never switch it to cache-first. Bump `CACHE` name only if the
+  cache must be wiped. `/sw.js` has a no-cache header (firebase.json,
+  netlify.toml). It skips non-GET, `/api/`, `/.netlify/`, `/__/` and any
+  host not in `CDN_HOSTS` (Firestore/Auth have their own offline logic).
+- `pwa-register.js` does NOT register it for test browsers
+  (`navigator.webdriver`) - a service worker bypasses Playwright's
+  Firebase stub. A test can force it with `localStorage.forceServiceWorker
+  = '1'`; locally `/sw.js` only exists in `dist/` (`npm run build`).
+- `saveRecord` offline: saved on the device at once + `_syncFailed`, the
+  SDK still queues it, `retryFailedSyncs` uploads on reconnect, badge
+  `#pending-upload-badge` ("Offline · N waiting to upload").
+- `_syncFailed` is a DEVICE-ONLY note: always send `_firestorePayload(rec)`
+  (strips it) to Firestore; snapshots delete it from remote data. It used
+  to be uploaded on retry, leaving records "stuck" on other devices.
+- In the regression suite (no database) the app's sample records are all
+  `_syncFailed` - count only your own records in offline tests.
+
+## Reminder popups (since 2026-12-14)
+
+Follow-ups Due, Commitments Due and Assigned Service Tickets share one
+rhythm in `auth-guard.js`: shown at `REMINDER_SLOTS` (10:00, 14:00,
+17:30); "Remind me later" = `snoozeReminder(kind)` until the next slot;
+phones (<768px) get a slim bar (`buildReminderBar`) stacked 7.5rem /
+11rem / 14.5rem above the bottom menu (tickets render last so they stack
+on top). A new reminder type should reuse these helpers, not invent its
+own dismiss logic.
+
 ## Checking the live Firebase site with curl
 
 `firebase.json` rewrites every unknown path to `/index.html`, so a missing

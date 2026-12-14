@@ -31,7 +31,15 @@ Owner said "publish to live"; `main` `8a37030`, deploy green, checked with curl.
   defaults updated. Optional for owner: update the old addresses in
   Master Data → Companies (documents no longer use them).
 - **Waiting on owner**: Aditya bank account + Default ticks in Master
-  Data; a real-phone offline test (airplane mode) by Subhashini.
+  Data; a real-phone offline test (airplane mode) by Subhashini; demo
+  "Fill demo data" retry + demo budget alert (from earlier).
+- **All of Subhashini's 3 requests are now done and live.** Nothing is
+  mid-flight; `demo` and `main` carry the same code (demo has its own
+  firebase-init + demo-data files only). Next session: start from the
+  owner's feedback on the offline test / any new request.
+- Session note: the `claude/wizardly-clarke-uc0ea5` branch's PROGRESS/
+  CLAUDE copies lag `main` - always edit docs on a fresh `origin/main`
+  checkout (a worktree), never copy the branch's whole file over main.
 
 ### Subhashini's requests + company letterhead + own bank accounts LIVE (2026-12-14)
 Owner said "Yes" to publish; live on Firebase (`main` `d1c2474`, deploy
