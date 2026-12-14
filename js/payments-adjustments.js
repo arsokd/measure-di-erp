@@ -968,6 +968,7 @@ var currentPaymentView = 'transactions';
         // Company (legal entity) shown must match whichever company the
         // adjusted invoice was actually raised under.
         var company = window.RevOpsStore.getCompanyById(linkedInv && linkedInv.companyId);
+        var lh = window.RevOpsStore.getCompanyLetterhead(linkedInv && linkedInv.companyId);
 
         var isApproved = adj.status === 'Approved';
         var latestSignoffDate = [adj.primaryApproverSignoff, adj.financeHeadSignoff, adj.directorSignoff]
@@ -979,12 +980,14 @@ var currentPaymentView = 'transactions';
             <div>
               <div class="flex items-center space-x-2">
 
-                <span class="text-2xl font-black text-purple-950 tracking-tight">${escapeHtml(company.tradeName || company.name)}</span>
+                ${lh.logoPath ? `<img src="${escapeHtml(lh.logoPath)}" alt="${escapeHtml(lh.name)} logo" class="h-14 w-auto max-w-[160px] object-contain" onerror="this.remove()" />` : ''}
+                <span class="text-2xl font-black text-purple-950 tracking-tight">${escapeHtml(lh.name)}</span>
                 <span class="px-2 py-0.5 rounded bg-purple-900 text-white text-[10px] font-black uppercase">Three-Way Authorization</span>
               </div>
               <p class="text-xs text-slate-600 mt-1">
-                ${escapeHtml(company.address)}<br>
-                <strong>GSTIN:</strong> ${escapeHtml(company.gstin)}${company.cin ? ` | <strong>CIN:</strong> ${escapeHtml(company.cin)}` : ''}
+                ${escapeHtml(lh.address)}<br>
+                <strong>GSTIN:</strong> ${escapeHtml(lh.gstin || company.gstin)}${company.cin ? ` | <strong>CIN:</strong> ${escapeHtml(company.cin)}` : ''}<br>
+                <strong>Email:</strong> ${escapeHtml(lh.email)} | <strong>Phone:</strong> ${escapeHtml(lh.phone)}
               </p>
             </div>
             <div class="text-right">
