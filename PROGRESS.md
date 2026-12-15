@@ -13,7 +13,30 @@ hashes.
 
 ## Done
 
-### Director's 6 new requests (owner, 2026-12-16) - AGREED SCOPE, not built yet
+### Director's requests BUILT - on DEMO, waiting for owner's OK (2026-12-16)
+- Commit `1d47a66` (claude branch, CI green) = `97b18de` on `demo`. NOT on
+  `main` yet - push only after the owner checks the demo and says OK.
+- **Tour Report** (`js/tour-report.js`): claim form has Trip Type
+  (Outstation/Local); Outstation claim = status "Tour Report Pending" (not
+  routed to manager) until the report is written; then normal flow
+  (≤₹15k auto-Approved, else Pending Manager Approval - existing rule).
+  Report lives ON the expense record (`exp.tourReport`). "📝 Tour Reports"
+  list on Expenses; Lead form shows "Past visits to this customer".
+- **Knowledge Centre** (`knowledge-centre.html`, People & HR menu): tabs
+  Product Catalogue / Induction Kit (Mark as read, admin progress table) /
+  FAQ (Product, Objection Handling, Negotiation). EN/TA/HI, admin-only
+  edit, price guard (₹/Rs/INR/"/-"). New collections `knowledgeCentre`,
+  `knowledgeAcks` (firestore.rules + sync list).
+- **Morning Huddle reminder** (`checkHuddleReminder` in auth-guard.js):
+  default 09:15, shown 45 min before → 15 min after, Mon-Sat, "OK, got it"
+  hides for the day; settings record `knowledgeCentre/kc_settings_huddle`
+  (time, Meet link, on/off) edited on the Knowledge Centre page.
+- **Owner must deploy firestore.rules** (Cloud Shell, `git pull` first):
+  demo project now, production project before/with the `main` push -
+  without it the new collections are refused (deny-by-default).
+- Then owner: add the Google Meet link + first content.
+
+### Director's 6 new requests (owner, 2026-12-16) - agreed scope (now built, see above)
 Murugan's real-login quotation email test = **SUCCESS** (owner; route
 Gmail vs Brevo not yet confirmed). Mr. Ravichandran asked for:
 1) Product guide + catalogue for new joiners (+ YouTube video links),
