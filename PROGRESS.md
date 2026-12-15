@@ -13,6 +13,32 @@ hashes.
 
 ## Done
 
+### Storage block, quotation letterhead, newest-first, email reasons (2026-12-15)
+- **Attachments failed "Quota exceeded"**: NOT space (9.8 MB used). Google's
+  auto-charge on Mastercard ••9001 failed 7 Dec (RBI e-mandate rule) → billing
+  account "past due" → Storage refused uploads (SDK shows HTTP 402 as
+  "quota-exceeded"). Owner made a ₹500 manual payment (credit ₹420), banner
+  gone, uploads work again. **Owner to-do**: set up e-mandate or top up
+  ~₹500 every ~3 months (credit runs out ~March 2027); add a ₹500 budget
+  alert; optionally "Add tax info" (GSTIN) on the billing account.
+- **LIVE (`main` `68c4123`, deploy + CI green, checked with curl)**:
+  (1) Quotations list always newest first (createdDate is DD/MM/YYYY -
+  old sort used new Date() → random order); pending approvals no longer
+  pinned on top (still in the banner). (2) Letterhead recognises Measure DI
+  / Aditya by GSTIN or number code, not only id - live quotation showed no
+  logo and blank "Email: | Phone:" because its company record's id isn't
+  `company_measuredi` (probably re-created in Master Data). (3) When Gmail
+  AND Brevo both fail, the popup shows both reasons. Test
+  `testQuoteSortAndLetterheadByGstin`; User Guide EN/TA/HI note.
+- **Email still to fix (owner)**: Brevo blocks the Cloud Functions' IP
+  ("unrecognised IP 2600:1900:…") → turn OFF Brevo Security → Authorised
+  IPs blocking. Gmail route only works with a REAL @measuredi.com login
+  (not Switch Session User). Next test: Murugan logs in himself, sends
+  QT-2026-026 to the owner; screenshot the message if it fails.
+- **Waiting on owner**: screenshot of Master Data → Companies - a
+  duplicate Measure DI row would also hide its records under the
+  "Measure DI" company filter (then clean up via Change Company tool).
+
 ### Short chat (2026-12-14, evening) — preview of the demo-data page
 Owner asked to see `demo-data.html` in the preview. Served a copy of the
 `demo` branch here (offline, pretend admin) and sent a screenshot: page
