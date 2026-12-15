@@ -1307,6 +1307,8 @@ var currentTab = 'travel-app';
         document.getElementById('trv-client-contact').value = "";
         document.getElementById('trv-client-phone').value = "";
         document.getElementById('trv-client-location').value = "";
+        var tripTypeEl = document.getElementById('trv-trip-type');
+        if (tripTypeEl) tripTypeEl.value = "";
 
         showClaimPage(1);
         document.getElementById('modal-travel').classList.remove('hidden');
@@ -1341,7 +1343,7 @@ var currentTab = 'travel-app';
         var exp = expenses.find(function(e) { return e.id === expId; });
         if (!exp) return;
         if (exp.category !== 'Travelling') return;
-        if (exp.status !== 'Pending Manager Approval') {
+        if (exp.status !== 'Pending Manager Approval' && exp.status !== 'Tour Report Pending') {
           alert("Only a travel claim that hasn't been approved yet can be edited.");
           return;
         }
@@ -1370,6 +1372,8 @@ var currentTab = 'travel-app';
         document.getElementById('trv-places').value = places;
         document.getElementById('trv-purpose').value = purpose;
         document.getElementById('trv-client-name').value = exp.clientName || '';
+        var editTripTypeEl = document.getElementById('trv-trip-type');
+        if (editTripTypeEl) editTripTypeEl.value = exp.tripType || '';
 
         var preLinkSelect = document.getElementById('trv-preapp-link');
         if (preLinkSelect && exp.preAppRefId) {
@@ -1396,7 +1400,7 @@ var currentTab = 'travel-app';
         var expenses = window.RevOpsStore.getCollection('expenses') || [];
         var exp = expenses.find(function(e) { return e.id === expId; });
         if (!exp) return;
-        if (exp.status !== 'Pending Manager Approval') {
+        if (exp.status !== 'Pending Manager Approval' && exp.status !== 'Tour Report Pending') {
           alert("Only a travel claim that hasn't been approved yet can be deleted.");
           return;
         }
@@ -1440,6 +1444,8 @@ var currentTab = 'travel-app';
         if (app.isExtension) {
           document.getElementById('trv-is-extended').value = 'yes';
         }
+        var tripTypeEl = document.getElementById('trv-trip-type');
+        if (tripTypeEl && !tripTypeEl.value) tripTypeEl.value = 'Outstation';
       }
 
       function showClaimPage(pg) {
@@ -1710,9 +1716,11 @@ var currentTab = 'travel-app';
         var clientName = (document.getElementById('trv-client-name').value || '').trim();
         var preAppLink = document.getElementById('trv-preapp-link').value;
         var isExtended = document.getElementById('trv-is-extended').value === 'yes';
+        var tripTypeSel = document.getElementById('trv-trip-type');
+        var tripType = tripTypeSel ? tripTypeSel.value : '';
 
-        if (!empId || !startDate || !endDate || !places || !purpose || !clientName) {
-          alert("Please fill in all mandatory fields on Page 1 (Claimant Employee, Start/End Dates, Places Visited, Purpose, and Client Name).");
+        if (!empId || !startDate || !endDate || !places || !purpose || !clientName || (tripTypeSel && !tripType)) {
+          alert("Please fill in all mandatory fields on Page 1 (Claimant Employee, Start/End Dates, Places Visited, Purpose, Client Name and Trip Type).");
           showClaimPage(1);
           return;
         }
@@ -1762,8 +1770,24 @@ var currentTab = 'travel-app';
           policyExceeded: isPolicyExceeded,
           preAppRefId: preAppLink,
           clientName: clientName,
+          tripType: tripType,
+          tripPlaces: places,
+          tripStartDate: startDate,
+          tripEndDate: endDate,
           items: claimItemsStore
         };
+
+        // Tour Report rule (Director, 2026-12-16): an OUTSTATION claim is held
+        // at 'Tour Report Pending' - not sent to the Reporting Manager and not
+        // auto-approved - until its Tour Report is written (js/tour-report.js).
+        var existingClaim = editingTravelClaimExpenseId
+          ? (window.RevOpsStore.getCollection('expenses') || []).find(function(e) { return e.id === editingTravelClaimExpenseId; })
+          : null;
+        if (window.TourReport) {
+          var probe = Object.assign({}, existingClaim || {}, claimFields);
+          claimFields.status = window.TourReport.statusFor(probe, claimStatus);
+        }
+        var heldForTourReport = claimFields.status === 'Tour Report Pending';
 
         var wasEditing = !!editingTravelClaimExpenseId;
         var voucherNoForMessage;
@@ -1789,13 +1813,18 @@ var currentTab = 'travel-app';
           // in the editing branch above.
           window.RevOpsStore.addItem('expenses', claimFields);
         }
+        var savedClaimId = wasEditing ? editingTravelClaimExpenseId : claimFields.id;
 
         closeTravelClaimModal();
         renderExpensesTable();
         renderBudgets();
 
         var verb = wasEditing ? 'updated' : 'created';
-        if (isPolicyExceeded) {
+        if (heldForTourReport) {
+          if (confirm("✅ Travel Claim " + voucherNoForMessage + " " + verb + ".\n\n📝 This is an OUTSTATION trip, so a Tour Report is required.\nThe claim will go to your Reporting Manager only after the Tour Report is submitted.\n\nWrite the Tour Report now?")) {
+            window.TourReport.openEditor(savedClaimId);
+          }
+        } else if (isPolicyExceeded) {
           alert("✅ Travel Expense Claim Voucher " + voucherNoForMessage + " " + verb + "!\n\nNote: Amount or extended travel exceeds threshold and has been submitted for Reporting Manager Approval.");
         } else {
           alert("✅ Travel Expense Claim Voucher " + voucherNoForMessage + " for " + formatINR(grandTotal) + " successfully " + (wasEditing ? 'updated' : 'processed') + " and approved!");
@@ -1918,6 +1947,7 @@ var currentTab = 'travel-app';
 
           var statusBadge = 'bg-emerald-100 text-emerald-800 border-emerald-300';
           if (exp.status === 'Pending Manager Approval') statusBadge = 'bg-amber-100 text-amber-800 border-amber-300';
+          if (exp.status === 'Tour Report Pending') statusBadge = 'bg-sky-100 text-sky-800 border-sky-300';
 
           // Travel claims route strictly to the claimant's actual
           // Reporting Manager (or the Director) - see canApproveExpenseClaim.
@@ -1936,12 +1966,21 @@ var currentTab = 'travel-app';
           // in place instead of forcing a duplicate resubmission - or
           // withdrawn entirely. Once approved, neither is offered; that's
           // an accounting record at that point.
-          var travelClaimPendingUndecided = (exp.category === 'Travelling' && exp.status === 'Pending Manager Approval');
+          var travelClaimPendingUndecided = (exp.category === 'Travelling' && (exp.status === 'Pending Manager Approval' || exp.status === 'Tour Report Pending'));
           var editDeleteBtns = (travelClaimPendingUndecided
             ? `<button onclick="editTravelClaim('${exp.id}')" class="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px] rounded transition-colors cursor-pointer border border-indigo-200">Edit</button>`
             : '') + (travelClaimPendingUndecided && window.isLeadershipOrAdmin && window.isLeadershipOrAdmin()
             ? `<button onclick="deleteTravelClaim('${exp.id}')" class="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px] rounded transition-colors cursor-pointer border border-rose-200">Delete</button>`
             : '');
+
+          var tourReportBtn = '';
+          if (window.TourReport && (window.TourReport.isOutstation(exp) || window.TourReport.hasReport(exp))) {
+            tourReportBtn = window.TourReport.hasReport(exp)
+              ? `<button onclick="TourReport.openEditor('${exp.id}')" class="px-2 py-1 bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold text-[10px] rounded transition-colors cursor-pointer border border-sky-300">Tour Report</button>`
+              : (window.TourReport.canWrite(exp)
+                ? `<button onclick="TourReport.openEditor('${exp.id}')" class="px-2 py-1 bg-sky-600 hover:bg-sky-700 text-white font-bold text-[10px] rounded transition-colors cursor-pointer">Write Tour Report</button>`
+                : `<span class="text-[10px] text-sky-700 font-bold">Tour Report due</span>`);
+          }
 
           var tr = document.createElement('tr');
           tr.id = 'expense-row-' + exp.id;
@@ -1972,6 +2011,7 @@ var currentTab = 'travel-app';
               <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${statusBadge}">${exp.status || 'Approved'}</span>
             </td>
             <td class="py-3 px-4 text-center space-x-1">
+              ${tourReportBtn}
               ${approveBtn}
               ${editDeleteBtns}
               <button onclick="previewVoucher('${exp.id}')" class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] rounded-lg transition-colors cursor-pointer border border-indigo-200">

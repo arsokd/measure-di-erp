@@ -3202,7 +3202,10 @@ Object.assign(window.RevOpsStore, {
       'amcQuotations', 'amcOrders', 'amcInvoices', 'serviceLeads', 'trainingLog', 'roadmapReviewChecklist', 'growthPaceSettings',
       // Added 2026-12-27: PAN / bank / salary moved out of 'employees'
       // (readable by everyone) - Admins get all, others only their own.
-      'employeePrivate'];
+      'employeePrivate',
+      // Added 2026-12-16: Knowledge Centre content + huddle settings, and who
+      // has read which induction item (firestore.rules has both).
+      'knowledgeCentre', 'knowledgeAcks'];
     var self = this;
     collections.forEach(function(colName) {
       try {
