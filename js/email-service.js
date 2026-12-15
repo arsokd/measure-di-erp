@@ -189,7 +189,19 @@
       return await sendEmailViaGmail(options);
     } catch (gmailErr) {
       console.warn('[Mailer] Gmail send failed, falling back to Brevo:', gmailErr.message);
-      const result = await sendEmail(options);
+      let result;
+      try {
+        result = await sendEmail(options);
+      } catch (brevoErr) {
+        // Both routes failed: say why for EACH (owner 2026-12-15 - only the
+        // Brevo reason used to show, the Gmail reason was hidden in F12).
+        const both = new Error(
+          '1) Gmail (your own mailbox): ' + (gmailErr && gmailErr.message || gmailErr) +
+          '\n\n2) Backup sender (Brevo): ' + (brevoErr && brevoErr.message || brevoErr));
+        both.gmailError = gmailErr;
+        both.brevoError = brevoErr;
+        throw both;
+      }
       return Object.assign({}, result, { channel: 'brevo', fallbackReason: gmailErr.message });
     }
   }

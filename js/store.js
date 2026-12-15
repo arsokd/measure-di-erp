@@ -4285,10 +4285,44 @@ Object.assign(window.RevOpsStore, {
       logoPath: '/img/logo-aditya.jpg'
     }
   },
+  // Which built-in letterhead a company record belongs to. Normally its id
+  // (company_measuredi / company_aditya), but a company record re-created
+  // in Master Data gets a new id (company_<timestamp>) - the quotation
+  // then showed no logo and a blank "Email: | Phone:" (owner, 2026-12-15).
+  // So also recognise the company by its GSTIN or number code.
+  _letterheadKeyForCompany: function(company, companyId) {
+    var id = (company && company.id) || companyId || 'company_measuredi';
+    if (this.QUOTATION_LETTERHEADS[id]) return id;
+    var c = company || {};
+    var gstin = String(c.gstin || '').toUpperCase().trim();
+    if (gstin === '33AAOCM5612M1Z6') return 'company_measuredi';
+    if (gstin === '33ABEPR5421P1ZD') return 'company_aditya';
+    var code = String(c.numberCode || '').toUpperCase().trim();
+    if (code === 'MDI') return 'company_measuredi';
+    if (code === 'ADI') return 'company_aditya';
+    return null;
+  },
+
+  // Sort helper for quotation lists: newest createdDate first (DD/MM/YYYY
+  // or ISO), then higher quotation number, then higher revision.
+  compareQuotationsNewestFirst: function(a, b) {
+    var store = window.RevOpsStore;
+    var da = store._parseAnyDate(a && a.createdDate);
+    var db = store._parseAnyDate(b && b.createdDate);
+    var ta = da ? da.getTime() : 0;
+    var tb = db ? db.getTime() : 0;
+    if (ta !== tb) return tb - ta;
+    var na = parseInt(String((a && a.quoteNumber) || '').replace(/^.*-/, ''), 10) || 0;
+    var nb = parseInt(String((b && b.quoteNumber) || '').replace(/^.*-/, ''), 10) || 0;
+    if (na !== nb) return nb - na;
+    return ((b && b.revision) || 0) - ((a && a.revision) || 0);
+  },
+
   getQuotationLetterhead: function(companyId) {
     var company = this.getCompanyById(companyId) || {};
+    var lhKey = this._letterheadKeyForCompany(company, companyId);
     var id = company.id || companyId || 'company_measuredi';
-    var base = this.QUOTATION_LETTERHEADS[id] || {
+    var base = (lhKey && this.QUOTATION_LETTERHEADS[lhKey]) || {
       name: company.tradeName || company.name || '',
       email: '',
       phone: '',

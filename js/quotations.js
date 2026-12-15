@@ -522,14 +522,12 @@ var currentEditingQuoteId = null;
           emptyState.classList.add('hidden');
         }
 
-        // Pending Approval quotations always sort to the top, regardless of
-        // date, so approvers see what needs action first without hunting.
-        filtered.sort(function(a, b) {
-          var aPending = a.status === 'Pending Approval' ? 0 : 1;
-          var bPending = b.status === 'Pending Approval' ? 0 : 1;
-          if (aPending !== bPending) return aPending - bPending;
-          return new Date(b.createdDate || '2026-01-01') - new Date(a.createdDate || '2026-01-01');
-        });
+        // Newest first, oldest at the bottom - always (owner 2026-12-15).
+        // createdDate is DD/MM/YYYY, which new Date() cannot read (the old
+        // sort compared Invalid Dates, so the order looked random). Same
+        // day: higher quotation number first, then higher revision.
+        // Pending approvals still have their own banner above the table.
+        filtered.sort(window.RevOpsStore.compareQuotationsNewestFirst);
 
         var todayISO = getLocalTodayISO();
         filtered.forEach(function(q) {

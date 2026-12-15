@@ -390,6 +390,34 @@ async function testRoadmapWeeklyAnchor(browser) {
   return failures;
 }
 
+// 2026-12-15: Quotations list newest first (createdDate is DD/MM/YYYY,
+// which new Date() can't read - the old sort looked random); and a
+// company record re-created in Master Data (new id, same GSTIN) still gets
+// the proper letterhead (logo, email, phone) instead of a blank one.
+async function testQuoteSortAndLetterheadByGstin(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    var cos = (S.getCollection('companyMaster') || []).map(function (c) { return Object.assign({}, c); });
+    cos.push({ id: 'company_1765000000000', name: 'Measure DI', tradeName: 'MEASUREDI TECHNOLOGIES PRIVATE LIMITED', gstin: '33AAOCM5612M1Z6', numberCode: 'MDI', address: 'NO. 20/1, Vaigai Colony', logoPath: '' });
+    S.saveCollection('companyMaster', cos);
+    var lh = S.getQuotationLetterhead('company_1765000000000');
+    var mk = function (n, d, rev) { return { quoteNumber: 'QT-2026-' + n, revision: rev || 1, createdDate: d }; };
+    var sorted = [mk('003', '02/11/2026'), mk('026', '14/12/2026'), mk('001', '05/04/2026'), mk('025', '14/12/2026'), mk('010', '2026-12-01'), mk('026', '14/12/2026', 2)]
+      .sort(S.compareQuotationsNewestFirst).map(function (q) { return q.quoteNumber.slice(-3) + 'R' + q.revision; }).join(',');
+    return { email: lh.email, phone: lh.phone, logo: lh.logoPath, sorted: sorted };
+  });
+  assertTrue(r.email === 'murugan@measuredi.com' && r.phone === '+91 89398 21707', 'Letterhead: re-created Measure DI record still shows email/phone - got ' + r.email + ' / ' + r.phone, failures);
+  assertTrue(r.logo === '/img/logo-measuredi.jpg', 'Letterhead: re-created Measure DI record still shows the logo - got ' + r.logo, failures);
+  assertTrue(r.sorted === '026R2,026R1,025R1,010R1,003R1,001R1', 'Quotations sort newest first - got ' + r.sorted, failures);
+  assertTrue(pageErrors.length === 0, 'Quotations: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
 // Reminders (2026-12-14): Follow-ups / Commitments Due boxes have "Remind
 // me later" (hidden until the next of 10:00 / 14:00 / 17:30) and show as a
 // slim bar on a phone. Missed punch: next-morning banner, and a correction
@@ -8502,6 +8530,7 @@ const TESTS = [
   ['New scorecards: AMC counted as revenue, Parts/Service/AMC split, leads + win rate, follow-ups won vs lost, service tickets + days to resolve, on Executive + Roadmap dashboards', testLeadServiceAmcScorecards],
   ['AMC Quotes/Orders/Invoices/Contracts + Service Leads sync to the database; one-time rescue of browser-only records (no overwrite, no samples)', testLocalOnlyAmcRescue],
   ['Roadmap Weekly view: current month shows the latest week (not a future one); weekly productivity score not blank', testRoadmapWeeklyAnchor],
+  ['Quotations newest first + letterhead for a re-created company record', testQuoteSortAndLetterheadByGstin],
   ['Bulk templates: AMC Company + salesperson columns, new Service Tickets template feeding the ticket scorecards', testBulkTemplatesAmcCompanyAndTickets]
 ];
 
