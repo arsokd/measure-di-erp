@@ -418,6 +418,125 @@ async function testQuoteSortAndLetterheadByGstin(browser) {
   return failures;
 }
 
+// Tour Report (2026-12-16): an OUTSTATION travel claim waits as "Tour
+// Report Pending" (not sent to the manager) until its tour report is
+// written; local trips are unaffected; past visits are found by customer.
+async function testTourReportOutstationGate(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/expenses.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(function () {
+    var TR = window.TourReport, S = window.RevOpsStore;
+    var out = { loaded: !!TR };
+    if (!TR) return out;
+    var outBig = { category: 'Travelling', tripType: 'Outstation', policyExceeded: true };
+    var local = { category: 'Travelling', tripType: 'Local' };
+    out.pendingOut = TR.statusFor(outBig, 'Pending Manager Approval');
+    out.local = TR.statusFor(local, 'Approved');
+    out.releasedBig = TR.releasedStatus(outBig);
+    out.releasedSmall = TR.releasedStatus({ category: 'Travelling', tripType: 'Outstation' });
+    var withReport = Object.assign({}, outBig, { tourReport: { submittedAt: '2026-12-16T10:00:00Z', visits: [] } });
+    out.afterReport = TR.statusFor(withReport, 'Pending Manager Approval');
+    S.saveRecord('expenses', { id: 'exp_tr_test1', category: 'Travelling', tripType: 'Outstation', employeeId: 'EMP001', payee: 'Tester', status: 'Approved',
+      tourReport: { submittedAt: '2026-12-10T10:00:00Z', visits: [
+        { date: '2026-12-09', customerName: 'Sri Balaji Steels Pvt Ltd', purpose: 'Demo', discussion: 'Wants 60T' },
+        { date: '2026-12-08', customerName: 'Other Co', purpose: 'Service', discussion: 'ok' }] } });
+    out.visits = TR.getVisitsForCustomer('sri balaji steels').length;
+    out.html = TR.renderVisitHistoryHtml('Sri Balaji Steels Pvt Ltd').indexOf('Past visits') >= 0;
+    out.tripSelect = !!document.querySelector('#trv-trip-type') || (typeof window.openTravelClaimModal === 'function');
+    out.listBtn = !!Array.prototype.find.call(document.querySelectorAll('button'), function (b) { return /Tour Reports/.test(b.textContent); });
+    return out;
+  });
+  assertTrue(r.loaded, 'Tour Report: TourReport script loads on Expenses', failures);
+  assertTrue(r.pendingOut === 'Tour Report Pending', 'Tour Report: outstation claim without report is held - got ' + r.pendingOut, failures);
+  assertTrue(r.local === 'Approved', 'Tour Report: local trip is not held - got ' + r.local, failures);
+  assertTrue(r.afterReport === 'Pending Manager Approval', 'Tour Report: with report the claim goes on normally - got ' + r.afterReport, failures);
+  assertTrue(r.releasedBig === 'Pending Manager Approval' && r.releasedSmall === 'Approved', 'Tour Report: release status - got ' + r.releasedBig + ' / ' + r.releasedSmall, failures);
+  assertTrue(r.visits === 1 && r.html, 'Tour Report: past visits found by customer name - got ' + r.visits, failures);
+  assertTrue(r.listBtn, 'Tour Report: "Tour Reports" button on Expenses', failures);
+  assertTrue(pageErrors.length === 0, 'Tour Report: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
+// Knowledge Centre + Morning Huddle reminder (2026-12-16).
+async function testKnowledgeCentreAndHuddle(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/knowledge-centre.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(function () {
+    var out = { loaded: !!window.KC };
+    if (!window.KC) return out;
+    out.priceBlocked = KC._looksLikePrice('Price Rs. 5,00,000') && KC._looksLikePrice('₹ 500') && KC._looksLikePrice('500/-');
+    out.capacityOk = !KC._looksLikePrice('60 tonne capacity, 3 years warranty');
+    out.yt = KC._youtubeId('https://www.youtube.com/watch?v=abcDEF12345') + '|' + KC._youtubeId('https://youtu.be/abcDEF12345');
+    return out;
+  });
+  assertTrue(r.loaded, 'Knowledge Centre: page script loads', failures);
+  if (r.loaded) {
+    assertTrue(r.priceBlocked && r.capacityOk, 'Knowledge Centre: price guard blocks amounts but not capacities', failures);
+    assertTrue(r.yt === 'abcDEF12345|abcDEF12345', 'Knowledge Centre: YouTube link ids - got ' + r.yt, failures);
+    // Add a product (with a Tamil title), check the language switch.
+    await page.click('#kc-add-btn');
+    await page.fill('#kc-f-title-en', 'Test Weighbridge');
+    await page.fill('#kc-f-title-ta', 'சோதனை எடைப்பாலம்');
+    await page.fill('#kc-f-body-en', 'Costs Rs. 4,00,000');
+    await page.click('#kc-save-btn');
+    const blocked = await page.isVisible('#kc-modal');
+    assertTrue(blocked, 'Knowledge Centre: a price in the text stops the save', failures);
+    await page.fill('#kc-f-body-en', 'Pit-less steel weighbridge.');
+    await page.fill('#kc-f-videos', 'https://youtu.be/abcDEF12345');
+    await page.click('#kc-save-btn');
+    await page.waitForTimeout(300);
+    assertTrue(await page.locator('.kc-card').count() === 1, 'Knowledge Centre: product card shown after save', failures);
+    assertTrue(await page.locator('.kc-video').count() === 1, 'Knowledge Centre: video link shown', failures);
+    await page.click('[data-lang="ta"]');
+    const ta = await page.locator('.kc-card h3').first().innerText();
+    assertTrue(ta === 'சோதனை எடைப்பாலம்', 'Knowledge Centre: Tamil title shown - got ' + ta, failures);
+    await page.click('[data-lang="en"]');
+    // Induction item + mark as read.
+    await page.click('[data-tab="induction"]');
+    await page.click('#kc-add-btn');
+    await page.fill('#kc-f-title-en', 'Company profile');
+    await page.fill('#kc-f-body-en', 'Read this first.');
+    await page.click('#kc-save-btn');
+    await page.waitForTimeout(300);
+    await page.click('.kc-mark-read');
+    await page.waitForTimeout(300);
+    const prog = await page.locator('#kc-induction-progress').innerText();
+    assertTrue(/1 \/ 1/.test(prog), 'Knowledge Centre: induction progress counts the tick - got ' + prog, failures);
+    // Huddle: window logic + the reminder box itself.
+    const h = await page.evaluate(function () {
+      return {
+        before: isHuddleWindow({ time: '09:15' }, new Date('2026-12-16T08:20:00')),
+        inside: isHuddleWindow({ time: '09:15' }, new Date('2026-12-16T09:00:00')),
+        after: isHuddleWindow({ time: '09:15' }, new Date('2026-12-16T09:40:00')),
+        sunday: isHuddleWindow({ time: '09:15' }, new Date('2026-12-20T09:00:00')),
+        defTime: getHuddleSettings().time
+      };
+    });
+    assertTrue(!h.before && h.inside && !h.after && !h.sunday, 'Huddle: reminder window 45 min before to 15 min after, not Sunday - got ' + JSON.stringify(h), failures);
+    assertTrue(h.defTime === '09:15', 'Huddle: default time 9:15 - got ' + h.defTime, failures);
+  }
+  const p2 = (await newPage(browser)).page;
+  await p2.addInitScript(function () { localStorage.setItem('forceHuddleReminder', '1'); });
+  await p2.clock.install({ time: new Date('2026-12-16T09:00:00') });
+  await p2.goto(BASE_URL + '/knowledge-centre.html', { waitUntil: 'load', timeout: 30000 });
+  await p2.waitForTimeout(1200);
+  await p2.clock.runFor(1000);
+  assertTrue(await p2.locator('#huddle-reminder').count() === 1, 'Huddle: reminder shows at 9:00', failures);
+  if (await p2.locator('#huddle-reminder').count()) {
+    await p2.click('#huddle-reminder button');
+    assertTrue(await p2.locator('#huddle-reminder').count() === 0, 'Huddle: "OK, got it" hides it', failures);
+  }
+  assertTrue(pageErrors.length === 0, 'Knowledge Centre: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  await p2.close();
+  return failures;
+}
+
 // Reminders (2026-12-14): Follow-ups / Commitments Due boxes have "Remind
 // me later" (hidden until the next of 10:00 / 14:00 / 17:30) and show as a
 // slim bar on a phone. Missed punch: next-morning banner, and a correction
@@ -8531,6 +8650,8 @@ const TESTS = [
   ['AMC Quotes/Orders/Invoices/Contracts + Service Leads sync to the database; one-time rescue of browser-only records (no overwrite, no samples)', testLocalOnlyAmcRescue],
   ['Roadmap Weekly view: current month shows the latest week (not a future one); weekly productivity score not blank', testRoadmapWeeklyAnchor],
   ['Quotations newest first + letterhead for a re-created company record', testQuoteSortAndLetterheadByGstin],
+  ['Tour Report: outstation claims held until the report is written, past visits by customer', testTourReportOutstationGate],
+  ['Knowledge Centre (catalogue, induction, FAQ, no prices, languages) + Morning Huddle reminder', testKnowledgeCentreAndHuddle],
   ['Bulk templates: AMC Company + salesperson columns, new Service Tickets template feeding the ticket scorecards', testBulkTemplatesAmcCompanyAndTickets]
 ];
 

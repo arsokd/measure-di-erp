@@ -2623,7 +2623,10 @@ Object.assign(window.RevOpsStore, {
       // Added 2026-12-11: these were saved/read only in each browser (AMC
       // module, Service Leads) or saved to Firestore but never pulled down
       // on other devices (Training Log, Roadmap review ticks, Growth Pace).
-      'amcQuotations', 'amcOrders', 'amcInvoices', 'serviceLeads', 'trainingLog', 'roadmapReviewChecklist', 'growthPaceSettings'];
+      'amcQuotations', 'amcOrders', 'amcInvoices', 'serviceLeads', 'trainingLog', 'roadmapReviewChecklist', 'growthPaceSettings',
+      // Added 2026-12-16: Knowledge Centre content + huddle settings, and who
+      // has read which induction item (firestore.rules has both).
+      'knowledgeCentre', 'knowledgeAcks'];
     var self = this;
     collections.forEach(function(colName) {
       try {

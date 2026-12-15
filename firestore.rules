@@ -185,6 +185,12 @@ service cloud.firestore {
     match /budgets/{docId}             { allow read: if signedIn(); allow write: if isLeadershipOrAdmin(); }
     match /trainingLog/{docId}         { allow read: if signedIn(); allow write: if signedIn() && myRole() in ['super_admin', 'admin', 'manager']; }
     match /travelPolicyMaster/{docId}  { allow read: if signedIn(); allow write: if isLeadershipOrAdmin(); }
+    // Knowledge Centre (2026-12-16): everyone reads; content (product
+    // catalogue, induction kit, FAQ, huddle reminder settings) is edited by
+    // Admin/Super Admin only. knowledgeAcks = "I have read this induction
+    // item" ticks - each person creates/updates only their own.
+    match /knowledgeCentre/{docId}     { allow read: if signedIn(); allow write: if isMasterDataAdmin(); }
+    match /knowledgeAcks/{docId}       { allow read: if signedIn(); allow create: if canCreateOwnRecord(); allow update: if isOwnerOrAdmin(); allow delete: if isLeadershipOrAdmin(); }
     match /travelApprovals/{docId}     { allow read: if signedIn(); allow create: if canCreateOwnRecord(); allow update: if isOwnerOrAdmin(); allow delete: if isLeadershipOrAdmin(); }
     // Everyone reads (leads/orders/quotations/tickets/etc all need these
     // for their dropdowns); only a Master Data Admin (or Director) may
