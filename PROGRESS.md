@@ -13,6 +13,23 @@ hashes.
 
 ## Done
 
+### Director's 6 new requests (owner, 2026-12-16) - AGREED SCOPE, not built yet
+Murugan's real-login quotation email test = **SUCCESS** (owner; route
+Gmail vs Brevo not yet confirmed). Mr. Ravichandran asked for:
+1) Product guide + catalogue for new joiners (+ YouTube video links),
+4) Induction kit, 6) FAQ (product / objection handling / negotiation) →
+plan: one "Knowledge Centre" (tabs), content from Measure DI team only,
+**NO prices anywhere**, EN/TA/HI like the User Guide.
+2) Product knowledge + complaint redressal - owner unclear on my question
+(is it the existing Service Tickets page improved, or something new?).
+3) **Tour Report mandatory for every OUTSTATION trip**; without it the
+travel expense claim can't go to the reporting manager. Also a memory aid:
+show past tour reports for that customer before the next visit.
+5) **Daily huddle** = 10-min call / Google Meet with field team; owner:
+"let the huddle happen before punch-in and punch-out and DWM entry" -
+exact rule (block vs remind, morning + evening?) being confirmed.
+Suggested order: 3 → Knowledge Centre → 5 → 2.
+
 ### Where things stand at end of 2026-12-15 (read this first)
 - Live = `main` app code `68c4123` (later commits docs only); `demo` has the
   same app code (`7eb4a81`). CI green. Cloud Functions unchanged.
