@@ -311,6 +311,33 @@ hard-code an account number.
 - In the regression suite (no database) the app's sample records are all
   `_syncFailed` - count only your own records in offline tests.
 
+## Tour Report, Knowledge Centre, Morning Huddle (since 2026-12-16)
+
+- **Tour Report** lives ON the expense record (`exp.tourReport`), logic in
+  `js/tour-report.js` (`window.TourReport`). Travelling claims carry
+  `tripType` Outstation/Local; Outstation without a report gets status
+  'Tour Report Pending' (`TourReport.statusFor`) and is NOT routed to the
+  manager; saving the report releases it (`releasedStatus`). Any new code
+  that sets a travel claim's status must go through `statusFor`, and lists
+  that filter by status must know 'Tour Report Pending'.
+- **Knowledge Centre** (`knowledge-centre.html`, `js/knowledge-centre.js`,
+  `window.KC`): collections `knowledgeCentre` (content + the settings
+  record `kc_settings_huddle`) and `knowledgeAcks` (induction "read"
+  ticks). Owner rules: content by Measure DI team only (Admin/Super Admin
+  edit), NO PRICES (save refused by `KC._looksLikePrice`), EN/TA/HI with
+  English required and fallback to English. "Complaint redressal" = FAQ
+  content on objection handling/negotiation, not Service Tickets.
+- **Morning Huddle** = reminder only (`checkHuddleReminder` in
+  auth-guard.js): never block punch-in/out or DWM. Time/Meet link/on-off
+  from `kc_settings_huddle` (default 09:15, window -45/+15 min, Mon-Sat).
+  Skipped in test browsers unless `localStorage.forceHuddleReminder='1'`.
+- **A new Firestore collection = a rules change the owner must deploy by
+  hand in Cloud Shell, for BOTH projects** (`--project measure-di-erp-demo`
+  and `--project measure-di-erp-e79e9`; rules are deny-by-default and not
+  auto-deployed). Always tell them, demo first, production with the
+  `main` push. Prefer storing on an existing record when it fits (as the
+  Tour Report does) to avoid a rules change.
+
 ## Reminder popups (since 2026-12-14)
 
 Follow-ups Due, Commitments Due and Assigned Service Tickets share one

@@ -31,10 +31,16 @@ hashes.
   default 09:15, shown 45 min before → 15 min after, Mon-Sat, "OK, got it"
   hides for the day; settings record `knowledgeCentre/kc_settings_huddle`
   (time, Meet link, on/off) edited on the Knowledge Centre page.
-- **Owner must deploy firestore.rules** (Cloud Shell, `git pull` first):
-  demo project now, production project before/with the `main` push -
-  without it the new collections are refused (deny-by-default).
-- Then owner: add the Google Meet link + first content.
+- **firestore.rules**: owner deployed to the DEMO project (2026-12-16,
+  "Done in Demo also"). PRODUCTION project still NOT deployed - do it
+  (`firebase deploy --only firestore:rules --project measure-di-erp-e79e9`
+  in Cloud Shell after `git pull`) right before/with the `main` push, or
+  the new collections are refused (deny-by-default).
+- **NEXT STEP**: owner checks the 3 features on the demo site → says "OK,
+  publish" → prod rules deploy → push `1d47a66` to `main` (fast-forward/
+  cherry-pick onto origin/main) → check Firebase deploy run + curl for
+  "Knowledge Centre</span>" on measure-di-k30-erp.web.app.
+- Then owner: add the Google Meet link + first content (live app).
 
 ### Director's 6 new requests (owner, 2026-12-16) - agreed scope (now built, see above)
 Murugan's real-login quotation email test = **SUCCESS** (owner; route
