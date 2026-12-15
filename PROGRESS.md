@@ -30,11 +30,15 @@ hashes.
   `company_measuredi` (probably re-created in Master Data). (3) When Gmail
   AND Brevo both fail, the popup shows both reasons. Test
   `testQuoteSortAndLetterheadByGstin`; User Guide EN/TA/HI note.
-- **Email still to fix (owner)**: Brevo blocks the Cloud Functions' IP
-  ("unrecognised IP 2600:1900:…") → turn OFF Brevo Security → Authorised
-  IPs blocking. Gmail route only works with a REAL @measuredi.com login
-  (not Switch Session User). Next test: Murugan logs in himself, sends
-  QT-2026-026 to the owner; screenshot the message if it fails.
+- **Brevo IP blocking: DONE (owner, 2026-12-15)** - Brevo → Settings →
+  Security → Authorized IPs → "API keys: Deactivated" (SMTP keys were
+  already off). It had blocked the Cloud Functions' Google IP
+  ("unrecognised IP 2600:1900:…"). Gmail route only works with a REAL
+  @measuredi.com login (not Switch Session User).
+- **WAITING ON**: Murugan's real-login test - send QT-2026-026 to the
+  owner's own email. "Sender: murugan@measuredi.com" = Gmail works;
+  "Sender: Measure DI Systems" = Brevo works, Gmail route still broken
+  (popup/console gives the reason); error popup now lists both reasons.
 - **Waiting on owner**: screenshot of Master Data → Companies - a
   duplicate Measure DI row would also hide its records under the
   "Measure DI" company filter (then clean up via Change Company tool).
