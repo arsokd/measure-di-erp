@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#982B68" />
+    <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="K-30 ERP" />
+    <script src="pwa-register.js" defer></script>
+    <title>K-30_ERP - Knowledge Centre</title>
+    <link rel="stylesheet" href="/src/index.css">
+    <script src="js/error-monitor.js"></script>
+    <script src="js/report-problem.js" defer></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="js/firebase-init.js"></script>
+    <script src="js/store.js"></script>
+    <script src="js/seed-data.js"></script>
+    <script src="auth-guard.js"></script>
+  </head>
+  <body class="bg-slate-900 min-h-screen text-slate-100 font-sans antialiased">
+    <div id="navbar-container"></div>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-slate-850 p-6 rounded-2xl border border-slate-800 shadow-xl">
+        <div>
+          <h1 class="text-2xl font-black text-white flex items-center gap-2"><span>📚</span><span>Knowledge Centre</span></h1>
+          <p class="text-xs text-slate-400 mt-1">Product catalogue &amp; videos, induction kit for new joiners, and FAQ on products, objection handling and negotiation. Content is prepared by the Measure DI team. No prices are shown here.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex rounded-xl overflow-hidden border border-slate-700" id="kc-lang-switch">
+            <button type="button" data-lang="en" onclick="KC.setLang('en')" class="px-3 py-2 text-xs font-bold cursor-pointer">English</button>
+            <button type="button" data-lang="ta" onclick="KC.setLang('ta')" class="px-3 py-2 text-xs font-bold cursor-pointer">தமிழ்</button>
+            <button type="button" data-lang="hi" onclick="KC.setLang('hi')" class="px-3 py-2 text-xs font-bold cursor-pointer">हिन्दी</button>
+          </div>
+          <button type="button" id="kc-add-btn" onclick="KC.openEditor()" class="hidden px-4 py-2 bg-[#982B68] hover:bg-[#7d2256] text-white rounded-xl text-xs font-bold cursor-pointer">+ Add Content</button>
+        </div>
+      </div>
+
+      <!-- Morning huddle card (everyone sees; admins can edit) -->
+      <div id="kc-huddle-card"></div>
+
+      <div class="flex flex-wrap gap-2" id="kc-tabs">
+        <button type="button" data-tab="product" onclick="KC.setTab('product')" class="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">📦 Product Catalogue</button>
+        <button type="button" data-tab="induction" onclick="KC.setTab('induction')" class="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">🧭 Induction Kit</button>
+        <button type="button" data-tab="faq" onclick="KC.setTab('faq')" class="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">💬 FAQ &amp; Selling Skills</button>
+        <input type="text" id="kc-search" oninput="KC.render()" placeholder="Search..." class="ml-auto bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white w-full sm:w-64" />
+      </div>
+
+      <div id="kc-faq-filter" class="hidden flex flex-wrap gap-2"></div>
+      <div id="kc-induction-progress"></div>
+      <div id="kc-content" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      <div id="kc-admin-progress"></div>
+    </main>
+
+    <div id="kc-modal" class="hidden fixed inset-0 z-[60] bg-black/70 flex items-start justify-center overflow-y-auto p-4">
+      <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-3xl my-6 p-6 space-y-4" id="kc-modal-body"></div>
+    </div>
+
+    <script src="js/knowledge-centre.js"></script>
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        if (checkAuth(['super_admin', 'admin', 'manager', 'staff'])) KC.init();
+      });
+    </script>
+  </body>
+</html>

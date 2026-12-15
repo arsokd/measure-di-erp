@@ -1077,6 +1077,15 @@ var currentLeadContacts = [];
         });
       }
 
+      // Memory aid (Director, 2026-12-16): past Tour Report visits to this
+      // customer, so whoever visits next can brush up first.
+      function renderLeadVisitHistory() {
+        var box = document.getElementById('lead-visit-history');
+        if (!box || !window.TourReport) return;
+        var name = (document.getElementById('inp-lead-customer').value || '').trim();
+        box.innerHTML = name.length >= 3 ? window.TourReport.renderVisitHistoryHtml(name) : '';
+      }
+
       function openLeadModal(leadData) {
         currentLeadContacts = [];
         currentLeadProducts = [];
@@ -1085,6 +1094,8 @@ var currentLeadContacts = [];
         var form = document.getElementById('lead-form');
         form.reset();
         populateLeadMasterDropdowns();
+        var visitBox = document.getElementById('lead-visit-history');
+        if (visitBox) visitBox.innerHTML = '';
 
         // Lead Owner is always automatic — the current logged-in user's
         // name on a new lead, or whoever already owns it on an edit.
@@ -1106,6 +1117,7 @@ var currentLeadContacts = [];
           document.getElementById('lead-modal-title').innerHTML = `<i class="fa-solid fa-pen-to-square text-[#E283BD]"></i> <span>Edit Commercial Lead (${leadData.leadNumber || leadData.id})</span>`;
           document.getElementById('lead-doc-id').value = leadData.id;
           document.getElementById('inp-lead-customer').value = leadData.customerName || '';
+          renderLeadVisitHistory();
           document.getElementById('inp-lead-source').value = leadData.leadSource || 'Direct Customer Approach';
           // Prefer the old Project Sector value when present - it's the
           // exact same concept this merged field now represents, whereas

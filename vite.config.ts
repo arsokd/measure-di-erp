@@ -104,6 +104,7 @@ export default defineConfig(({ mode }) => {
           dwm: path.resolve(__dirname, 'dwm.html'),
           attendance: path.resolve(__dirname, 'attendance.html'),
           myTeam: path.resolve(__dirname, 'my-team.html'),
+          knowledgeCentre: path.resolve(__dirname, 'knowledge-centre.html'),
           reviews: path.resolve(__dirname, 'reviews.html'),
           reports: path.resolve(__dirname, 'reports.html'),
           userGuide: path.resolve(__dirname, 'user-guide.html'),

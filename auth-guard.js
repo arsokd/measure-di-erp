@@ -498,6 +498,8 @@ function startReminderTicker() {
     checkCommitmentsDuePopup();
     checkAssignedServiceTicketsPopup();
   }, 60000);
+  // The morning huddle window is minute-based, not slot-based.
+  setInterval(checkHuddleReminder, 60000);
 }
 
 // Follow-ups Due popup: re-checks and re-renders on every page load for
@@ -644,6 +646,84 @@ window.hideMissedPunchDay = hideMissedPunchDay;
 // ask: "every commitment is recorded and reviewed" with a daily reminder
 // to its owner. Positioned at the opposite corner from Follow-ups Due so
 // the two can both be on screen without overlapping.
+// Morning Huddle reminder (Director's request, 2026-12-16).
+// A REMINDER ONLY: a 10-minute call / Google Meet with the field team
+// every morning (default 9:15 AM). Shown from 45 minutes before until 15
+// minutes after the huddle time, once a day per person ("OK" hides it
+// for the day). It never blocks punch-in, punch-out or DWM. Time, Meet
+// link and on/off live in knowledgeCentre/kc_settings_huddle, edited by
+// Admin / Super Admin on the Knowledge Centre page.
+function getHuddleSettings() {
+  var rec = null;
+  try {
+    var all = (window.RevOpsStore && window.RevOpsStore.getCollection('knowledgeCentre')) || [];
+    for (var i = 0; i < all.length; i++) if (all[i] && all[i].id === 'kc_settings_huddle') { rec = all[i]; break; }
+  } catch (e) {}
+  rec = rec || {};
+  return { enabled: rec.enabled !== false, time: rec.time || '09:15', meetLink: rec.meetLink || '' };
+}
+window.getHuddleSettings = getHuddleSettings;
+
+function huddleTodayKey(now) {
+  now = now || new Date();
+  return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+}
+
+function isHuddleWindow(settings, now) {
+  now = now || new Date();
+  var day = now.getDay();
+  if (day === 0) return false; // Sunday
+  var p = String(settings.time || '09:15').split(':');
+  var start = Number(p[0]) * 60 + Number(p[1] || 0);
+  var mins = now.getHours() * 60 + now.getMinutes();
+  return mins >= start - 45 && mins <= start + 15;
+}
+window.isHuddleWindow = isHuddleWindow;
+
+function dismissHuddleReminder() {
+  try {
+    localStorage.setItem('huddleReminderDone', JSON.stringify({ day: huddleTodayKey(), emp: localStorage.getItem('employeeId') }));
+  } catch (e) {}
+  var el = document.getElementById('huddle-reminder');
+  if (el) el.remove();
+}
+window.dismissHuddleReminder = dismissHuddleReminder;
+
+function checkHuddleReminder() {
+  var existing = document.getElementById('huddle-reminder');
+  // Test browsers skip it (it would cover other popups) unless forced.
+  if (navigator.webdriver && localStorage.getItem('forceHuddleReminder') !== '1') return;
+  if (!localStorage.getItem('employeeId')) return;
+  var s = getHuddleSettings();
+  var done = false;
+  try {
+    var v = JSON.parse(localStorage.getItem('huddleReminderDone') || 'null');
+    done = !!(v && v.day === huddleTodayKey() && v.emp === localStorage.getItem('employeeId'));
+  } catch (e) {}
+  if (!s.enabled || done || !isHuddleWindow(s)) { if (existing) existing.remove(); return; }
+  if (existing) return;
+  var p = String(s.time).split(':');
+  var hh = Number(p[0]);
+  var label = ((hh % 12) || 12) + ':' + (p[1] || '00') + (hh < 12 ? ' AM' : ' PM');
+  var box = document.createElement('div');
+  box.id = 'huddle-reminder';
+  box.className = 'fixed top-20 left-1/2 -translate-x-1/2 z-[55] w-[calc(100%-1.5rem)] max-w-md bg-sky-900 border border-sky-500 text-white rounded-2xl shadow-2xl p-4';
+  box.innerHTML =
+    '<div class="flex items-start gap-3">' +
+      '<div class="text-2xl">☀️</div>' +
+      '<div class="flex-1 min-w-0">' +
+        '<div class="text-sm font-black">Morning Huddle at ' + escapeHtml(label) + '</div>' +
+        '<div class="text-xs text-sky-100 mt-0.5">10 minutes with the field team - plan what is to be done today. Please join on time.</div>' +
+        '<div class="flex flex-wrap gap-2 mt-3">' +
+          (s.meetLink ? '<a href="' + escapeHtml(s.meetLink) + '" target="_blank" rel="noopener" onclick="dismissHuddleReminder()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 rounded-lg text-xs font-bold">🎥 Join Google Meet</a>' : '<span class="text-[11px] text-sky-200">Joining details will come by phone / WhatsApp.</span>') +
+          '<button type="button" onclick="dismissHuddleReminder()" class="px-3 py-1.5 bg-black/30 hover:bg-black/50 rounded-lg text-xs font-bold cursor-pointer">OK, got it</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(box);
+}
+window.checkHuddleReminder = checkHuddleReminder;
+
 function checkCommitmentsDuePopup() {
   try {
     var empId = localStorage.getItem('employeeId');
@@ -1218,7 +1298,8 @@ function renderRevOpsNavbar(userName, userRole, hasDirectReports) {
   var hrItems = [
     { title: "Employee Directory", path: "employees.html", desc: "Roster, roles & departments", icon: "👥", show: isAdmin },
     { title: "Attendance & Leaves", path: "attendance.html", desc: "Punch logs & leave approvals", icon: "⏰", show: true },
-    { title: "My Team", path: "my-team.html", desc: "Direct reportees & org chart", icon: "🏢", show: showTeamAndReviews }
+    { title: "My Team", path: "my-team.html", desc: "Direct reportees & org chart", icon: "🏢", show: showTeamAndReviews },
+    { title: "Knowledge Centre", path: "knowledge-centre.html", desc: "Product catalogue & videos, induction kit, FAQ - objections & negotiation", icon: "📚", show: true }
   ];
 
   var perfItems = [
@@ -1337,6 +1418,7 @@ function renderRevOpsNavbar(userName, userRole, hasDirectReports) {
     checkCommitmentsDuePopup();
     checkAssignedServiceTicketsPopup(); // after the other two: its phone bar stacks above theirs
     checkMissedPunchBanner();
+    checkHuddleReminder();
     startReminderTicker();
   }, 400);
 }
@@ -2413,7 +2495,7 @@ function getRevOpsNavigationHtml(userName, userRole, employeeId, userEmail, role
         ${renderTopDropdown("Sales", "📈", salesItems, ['leads.html', 'quotations.html', 'orders.html', 'invoices.html', 'payments.html', 'audit-logs.html', 'support-tickets.html'])}
         ${renderTopDropdown("Service & Quality", "🛠️", serviceItems, ['service-tickets.html', 'amc-contracts.html', 'service-leads.html', 'amc-quotes.html', 'amc-orders.html', 'amc-invoices.html', 'parts-sales.html', 'warranty-management.html', 'service-spares-opportunity.html'])}
         ${renderTopDropdown("Finance", "💰", financeItems, ['expenses.html', 'payroll.html'])}
-        ${renderTopDropdown("People & HR", "👥", hrItems, ['employees.html', 'attendance.html', 'my-team.html'])}
+        ${renderTopDropdown("People & HR", "👥", hrItems, ['employees.html', 'attendance.html', 'my-team.html', 'knowledge-centre.html'])}
         ${renderTopDropdown("Performance", "🎯", perfItems, ['k30-rollup.html', 'commitments.html', 'training-log.html', 'my-scorecard.html', 'dwm.html', 'kra-targets.html', 'reviews.html', 'aop-targets.html', 'productivity-dashboard.html', 'roadmap-dashboard.html', 'user-guide.html'])}
         ${isAdmin ? `<a href="reports.html" class="${currentPath === 'reports.html' ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#982B68] text-white shadow-xs' : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition-all'}">📈 Reports</a>` : ''}
       </nav>
