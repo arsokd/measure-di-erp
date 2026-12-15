@@ -13,6 +13,16 @@ hashes.
 
 ## Done
 
+### Where things stand at end of 2026-12-15 (read this first)
+- Live = `main` app code `68c4123` (later commits docs only); `demo` has the
+  same app code (`7eb4a81`). CI green. Cloud Functions unchanged.
+- **Next session: start with Murugan's email test result** (see below).
+  Then: Master Data → Companies screenshot (duplicate Measure DI row?);
+  owner's billing to-dos (₹500 budget alert; e-mandate or re-pay ~Mar 2027).
+- Older open items unchanged: Aditya bank account + Default ticks, phone
+  offline test, AOP FY26-27 split, Employees → Aditya staff, Parts/Service
+  marking, demo Fill (January).
+
 ### Storage block, quotation letterhead, newest-first, email reasons (2026-12-15)
 - **Attachments failed "Quota exceeded"**: NOT space (9.8 MB used). Google's
   auto-charge on Mastercard ••9001 failed 7 Dec (RBI e-mandate rule) → billing

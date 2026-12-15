@@ -321,6 +321,33 @@ phones (<768px) get a slim bar (`buildReminderBar`) stacked 7.5rem /
 on top). A new reminder type should reuse these helpers, not invent its
 own dismiss logic.
 
+## Billing, Brevo and dates - lessons from 2026-12-15
+
+- **Storage "quota-exceeded" on a near-empty bucket = BILLING, not space.**
+  The Storage SDK turns HTTP 402 into `storage/quota-exceeded`. Cause was
+  Google's monthly auto-charge failing on the owner's Indian card (no RBI
+  e-mandate) → billing account "past due" → Storage blocked, though
+  Firebase still showed "Blaze". Check console.cloud.google.com/billing
+  (account "Firebase Payment") → Overview banner + Transactions ("Monthly
+  charge failed"). Fix = "Make a payment" (manual, OTP); service resumed
+  within hours. Functions (Gmail send, password reset) depend on the same
+  billing - suspect it if several server features fail at once.
+- **Brevo "unrecognised IP address" = Brevo's Authorized IPs blocking.**
+  Cloud Functions' Google IPs change, so never just authorise one IP:
+  Brevo → Settings → Security → Authorized IPs → "API keys" must stay
+  **Deactivated** (turned off by owner 2026-12-15; SMTP keys also off).
+- **Record dates are often DD/MM/YYYY** (e.g. quotations `createdDate`):
+  never `new Date(str)` on them (Invalid Date → random sort order). Use
+  `RevOpsStore._parseAnyDate()`; quotation lists sort with
+  `RevOpsStore.compareQuotationsNewestFirst` (owner: always newest first).
+- **Letterhead lookup** goes through `_letterheadKeyForCompany`: id, else
+  GSTIN, else number code (MDI/ADI) - a company record re-created in
+  Master Data gets a new id (`company_<timestamp>`), which used to blank
+  the logo/email/phone. Such a duplicate also breaks company filters.
+- **This chat branch's docs can lag `main`**: `git fetch origin main` and
+  edit PROGRESS/CLAUDE on top of `origin/main`, never copy an older
+  branch copy over it.
+
 ## Checking the live Firebase site with curl
 
 `firebase.json` rewrites every unknown path to `/index.html`, so a missing
