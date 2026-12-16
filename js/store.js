@@ -4349,11 +4349,22 @@ Object.assign(window.RevOpsStore, {
   // account"). bankDetailsMaster records carry companyId (set in Master
   // Data -> Company Bank Account); a record without one is Measure DI's,
   // as everywhere else. Default account first.
-  getCompanyBankAccounts: function(companyId) {
+  // Matching is by WHICH company it really is (id, else GSTIN, else number
+  // code - same rule as the letterhead), not the raw id: a Measure DI record
+  // re-created in Master Data gets a new id (company_<timestamp>), and an
+  // account saved against one id used to vanish from documents of the
+  // other (owner 2026-12-16: quotation bank dropdown "No results found").
+  _companyMatchKey: function(companyId) {
     var cid = companyId || this.getDefaultCompanyId();
-    var def = this.getDefaultCompanyId();
+    if (this.QUOTATION_LETTERHEADS && this.QUOTATION_LETTERHEADS[cid]) return cid;
+    var rec = (this.getCollection('companyMaster') || []).find(function(c) { return c.id === cid; });
+    return (rec && this._letterheadKeyForCompany(rec, cid)) || cid;
+  },
+  getCompanyBankAccounts: function(companyId) {
+    var self = this;
+    var key = this._companyMatchKey(companyId);
     return (this.getCollection('bankDetailsMaster') || []).filter(function(b) {
-      return (b.companyId || def) === cid;
+      return self._companyMatchKey(b.companyId) === key;
     }).sort(function(x, y) { return (y.isDefault ? 1 : 0) - (x.isDefault ? 1 : 0); });
   },
   formatBankLine: function(b) {
