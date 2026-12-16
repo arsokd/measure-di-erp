@@ -23,6 +23,19 @@ hashes.
   screenshot (duplicate Measure DI?); (4) huddle time + Meet link.
 - Older open items unchanged (see 2026-12-15 summary below).
 
+### Bank dropdown STILL "No results found" - 2nd fix LIVE (2026-12-17)
+Team called the owner: still failing after the 12-16 fix. Reproduced: a
+re-created Measure DI record with NO GSTIN/code wasn't recognised, so a
+bank account saved on it stayed hidden. `_letterheadKeyForCompany` now
+also matches by NAME (name/tradeName/quoteName contains "measuredi" or
+"aditya", not both). `populateCompanyBankSelect` now shows a red note
+under the box (`<selectId>-none-note`) when a company has no account,
+since the searchable dropdown only said "No results found". Test added.
+Live = `main` `48912fa` (cherry-pick alone; deploy + CI green, curl
+checked). Demo `ba9bb48`, claude branch `17169b3`.
+- **Waiting on owner**: team confirms it works. If NOT, get screenshots of
+  Master Data → Companies + Company Bank Account (can't read live data).
+
 ### Quotation bank dropdown "No results found" - FIXED, LIVE (2026-12-16)
 Owner screenshot: new quotation's Bank Account box empty though Master Data
 has HDFC. Cause (reproduced offline): bank accounts were matched to the
