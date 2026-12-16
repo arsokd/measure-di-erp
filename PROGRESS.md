@@ -13,6 +13,22 @@ hashes.
 
 ## Done
 
+### Quotation bank dropdown "No results found" - FIXED, LIVE (2026-12-16)
+Owner screenshot: new quotation's Bank Account box empty though Master Data
+has HDFC. Cause (reproduced offline): bank accounts were matched to the
+company by raw id, and live probably has Measure DI twice (a re-created
+record gets id `company_<timestamp>`) - an account saved on one record was
+invisible to quotations under the other. `getCompanyBankAccounts` now
+matches via `_companyMatchKey` (id, else GSTIN, else MDI/ADI code - same
+rule as the letterhead). Test added inside
+`testQuotationLetterheadPerCompany`. Owner OK'd → published ALONE (cherry-
+pick) to `main` `91287c8`, deploy + CI green, checked with curl. Also on
+demo (`4ce6e58`) and the claude branch (`2e2a5aa`).
+- **Asked owner**: which company the failing quotation had. If Aditya, the
+  fix doesn't apply - Aditya simply has no bank account in Master Data yet.
+- Duplicate Measure DI record may still upset the company FILTERS - the
+  Master Data → Companies screenshot is still wanted.
+
 ### Director's requests BUILT - on DEMO, waiting for owner's OK (2026-12-16)
 - Commit `1d47a66` (claude branch, CI green) = `97b18de` on `demo`. NOT on
   `main` yet - push only after the owner checks the demo and says OK.
