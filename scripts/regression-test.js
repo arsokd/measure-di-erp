@@ -766,9 +766,20 @@ async function testQuotationLetterheadPerCompany(browser) {
     };
     S.saveCollection('bankDetailsMaster', [banks[0]]);
     r.adiNone = S.resolveBankLineForCompany('company_aditya', S.formatBankLine(banks[0]));
+    // Measure DI re-created in Master Data (new id, same GSTIN): an account
+    // saved on either record shows for both (owner 2026-12-16).
+    var realCos = (S.getCollection('companyMaster') || []).map(function (c) { return Object.assign({}, c); });
+    S.saveCollection('companyMaster', realCos.concat([{ id: 'company_lh_dup', name: 'Measure DI Technologies', gstin: '33AAOCM5612M1Z6', numberCode: 'MDI', isActive: true }]));
+    S.saveCollection('bankDetailsMaster', [Object.assign({}, banks[0], { companyId: 'company_lh_dup' })]);
+    r.dupToOld = S.getCompanyBankLine('company_measuredi');
+    S.saveCollection('bankDetailsMaster', [Object.assign({}, banks[0], { companyId: 'company_measuredi' })]);
+    r.oldToDup = S.getCompanyBankLine('company_lh_dup');
+    r.dupAdi = S.getCompanyBankLine('company_aditya');
+    S.saveCollection('companyMaster', realCos);
     S.saveCollection('bankDetailsMaster', []);
     return r;
   });
+  assertTrue(bank.dupToOld.indexOf('MDI Bank') === 0 && bank.oldToDup.indexOf('MDI Bank') === 0 && bank.dupAdi === '', 'Bank: re-created Measure DI record shares its accounts - got ' + bank.dupToOld + ' / ' + bank.oldToDup + ' / ' + bank.dupAdi, failures);
   assertTrue(bank.adiLine.indexOf('ADI Bank') === 0 && bank.mdiLine.indexOf('MDI Bank') === 0, 'Bank: each company gets its own account - got ' + bank.adiLine + ' / ' + bank.mdiLine, failures);
   assertTrue(bank.adiNone === '', 'Bank: company with no account never borrows another company\'s - got ' + bank.adiNone, failures);
   assertTrue(bank.reminder.indexOf('ADI Bank - Current A/c: 2222') !== -1 && bank.reminder.indexOf('1111') === -1 && bank.reminderCo === 'company_aditya', 'Bank: reminder uses the client\'s company account - got ' + bank.reminder, failures);
