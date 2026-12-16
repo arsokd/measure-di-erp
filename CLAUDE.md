@@ -371,6 +371,15 @@ own dismiss logic.
   GSTIN, else number code (MDI/ADI) - a company record re-created in
   Master Data gets a new id (`company_<timestamp>`), which used to blank
   the logo/email/phone. Such a duplicate also breaks company filters.
+  Bank accounts match the same way (`_companyMatchKey`, since 2026-12-16 -
+  an account on one Measure DI record was invisible to the other). Any NEW
+  "is this record this company's?" check should use `_companyMatchKey`,
+  never compare raw `companyId` strings.
+- **Publishing one fix while `demo` holds unapproved features**: cherry-pick
+  just that commit onto a fresh `origin/main` worktree and push (done
+  2026-12-16 for the bank fix); never push the whole claude branch. Use a
+  NEW worktree folder name each time - a deleted scratchpad worktree stays
+  "registered" (`git worktree prune` first, or pick another path).
 - **This chat branch's docs can lag `main`**: `git fetch origin main` and
   edit PROGRESS/CLAUDE on top of `origin/main`, never copy an older
   branch copy over it.

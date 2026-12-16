@@ -13,6 +13,16 @@ hashes.
 
 ## Done
 
+### Where things stand at end of 2026-12-16 (read this first)
+- Live = `main` app code `91287c8` (bank-dropdown fix only; later commits
+  docs). `demo` = Director's 3 features + bank fix (`4ce6e58`). CI green.
+- **Waiting on owner**: (1) check Tour Report / Knowledge Centre / Huddle
+  on demo → OK → prod firestore.rules deploy → push `1d47a66` to `main`
+  (see the entry below); (2) does the live quotation now show HDFC? If
+  not, which Company the quotation had; (3) Master Data → Companies
+  screenshot (duplicate Measure DI?); (4) huddle time + Meet link.
+- Older open items unchanged (see 2026-12-15 summary below).
+
 ### Quotation bank dropdown "No results found" - FIXED, LIVE (2026-12-16)
 Owner screenshot: new quotation's Bank Account box empty though Master Data
 has HDFC. Cause (reproduced offline): bank accounts were matched to the
