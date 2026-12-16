@@ -4303,6 +4303,16 @@ Object.assign(window.RevOpsStore, {
     var code = String(c.numberCode || '').toUpperCase().trim();
     if (code === 'MDI') return 'company_measuredi';
     if (code === 'ADI') return 'company_aditya';
+    // Last resort: the company's NAME (owner 2026-12-17: bank dropdown still
+    // "No results found" - a re-created Measure DI record had no GSTIN or
+    // number code, so it was not recognised as Measure DI at all).
+    var names = [c.name, c.tradeName, c.quoteName].map(function(n) {
+      return String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    }).join('|');
+    var isMdi = names.indexOf('measuredi') !== -1;
+    var isAdi = names.indexOf('aditya') !== -1;
+    if (isMdi && !isAdi) return 'company_measuredi';
+    if (isAdi && !isMdi) return 'company_aditya';
     return null;
   },
 
@@ -4401,6 +4411,22 @@ Object.assign(window.RevOpsStore, {
       ];
     }
     sel.innerHTML = '';
+    // Plain note under the box: the searchable dropdown hides an empty-value
+    // option and just says "No results found", which told the team nothing.
+    var noteId = selectId + '-none-note';
+    var note = document.getElementById(noteId);
+    if (!note && !banks.length) {
+      note = document.createElement('p');
+      note.id = noteId;
+      note.className = 'mt-1 text-[11px] font-semibold text-rose-600';
+      var anchorEl = (sel.tomselect && sel.tomselect.wrapper) ? sel.tomselect.wrapper : sel;
+      if (anchorEl.parentNode) anchorEl.parentNode.insertBefore(note, anchorEl.nextSibling);
+    }
+    if (note) {
+      var coName = (this.getCompanyById(companyId || this.getDefaultCompanyId()) || {}).name || 'this company';
+      note.textContent = banks.length ? '' : ('No bank account found for ' + coName + '. Add it in Master Data > Company Bank Account (pick this company there).');
+      note.classList.toggle('hidden', !!banks.length);
+    }
     if (!banks.length) {
       var none = document.createElement('option');
       none.value = '';
