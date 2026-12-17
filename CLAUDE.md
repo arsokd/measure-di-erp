@@ -374,7 +374,15 @@ own dismiss logic.
   Bank accounts match the same way (`_companyMatchKey`, since 2026-12-16 -
   an account on one Measure DI record was invisible to the other). Any NEW
   "is this record this company's?" check should use `_companyMatchKey`,
-  never compare raw `companyId` strings.
+  never compare raw `companyId` strings. Since 2026-12-17 the NAME is the
+  last fallback (contains "measuredi" or "aditya", not both): a duplicate
+  with no GSTIN/code still broke the bank dropdown the day after the
+  GSTIN fix. When a "fixed" bug comes back, reproduce the data variants
+  (duplicate WITH and WITHOUT GSTIN/code) in a scratch Playwright run.
+- **Searchable dropdowns (tom-select) hide an option whose value is ''**
+  and just say "No results found" - so a "nothing here" message placed
+  as an empty option is invisible. Put such messages in a note under the
+  box (see `populateCompanyBankSelect`'s `<selectId>-none-note`).
 - **Publishing one fix while `demo` holds unapproved features**: cherry-pick
   just that commit onto a fresh `origin/main` worktree and push (done
   2026-12-16 for the bank fix); never push the whole claude branch. Use a
