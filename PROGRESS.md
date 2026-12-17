@@ -35,7 +35,22 @@ plan (1 safety net, 2 security review, 3 load test on DEMO only, 4 fixes,
   tab seeds 5 fake records on live + saves locally only. S3: sheet-sync
   function has no login check; Telegram webhook no secret header; npm
   audit (1 critical/2 high, mostly server-side libs). Secrets scan clean.
-- **S1 FIX BUILT - on DEMO, not live** (claude `35820b7`+`56e3d79`, demo
+- **S1 FIX LIVE (2026-12-17)**: code on `main` `128c016` (deploy + CI
+  green); owner ran check-user-records on LIVE (26 logins, 0 missing) and
+  deployed the rules to `measure-di-erp-e79e9` ("Deploy complete!").
+  Dashboard loads with data afterwards. Roles seen: super_admin = ars.okd,
+  ravi, measuredichennai + anitha, dipanwita, subha; murugan = admin -
+  **asked owner** whether that's intended (CLAUDE.md says only Developer,
+  Director, Murugan are Super Admin).
+- **NEW S2 found during the live check (OLD bug, not today's change)**:
+  "Uncaught SyntaxError: missing ) after argument list" popup. Cause: 53
+  inline buttons in 13 files build `onclick="fn('${escapeHtml(name)}')"`;
+  the browser turns `&#39;` back into `'` before running it, so any
+  customer/person name with an apostrophe breaks that button (reproduced).
+  Fix plan: helper that writes the value as a JSON string
+  (`escapeHtml(JSON.stringify(v))`) at every such site; asked owner what
+  they clicked.
+- (history) S1 fix was first put on DEMO (claude `35820b7`+`56e3d79`, demo
   `d5138ef`+, CI green): firestore.rules - only Admin creates users/{uid}
   or changes role/employeeId/approval flags (`protectedUserFieldsUnchanged`);
   `signedIn()` now also needs a users/{uid} record (Create Login keeps
