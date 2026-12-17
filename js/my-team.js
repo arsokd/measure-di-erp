@@ -171,11 +171,11 @@ document.addEventListener('DOMContentLoaded', function() {
           // 4. Login status (UID)
           var loginBtnHtml = "";
           if (!member.uid) {
-            loginBtnHtml = `<button onclick="openCreateLoginModal('${escapeHtml(member.id)}', '${escapeHtml(member.fullName)}', '${escapeHtml(member.email)}')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors cursor-pointer">
+            loginBtnHtml = `<button onclick="openCreateLoginModal(${jsArg(member.id)}, ${jsArg(member.fullName)}, ${jsArg(member.email)})" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors cursor-pointer">
               + Create Login
             </button>`;
           } else {
-            loginBtnHtml = `<button onclick="handleResetPassword('${escapeHtml(member.email)}')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors cursor-pointer">
+            loginBtnHtml = `<button onclick="handleResetPassword(${jsArg(member.email)})" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors cursor-pointer">
               Reset Password
             </button>`;
           }
@@ -268,8 +268,8 @@ document.addEventListener('DOMContentLoaded', function() {
             <td class="py-3 px-4 text-slate-700">${escapeHtml(reqOut)}</td>
             <td class="py-3 px-4 text-slate-600 max-w-xs">${escapeHtml(att.correctionReason || '')}${correctionDwmSummaryHtml(att)}</td>
             <td class="py-3 px-4 text-center whitespace-nowrap">
-              <button onclick="approveCorrection('${escapeHtml(att.id)}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[10px] rounded-lg transition-colors cursor-pointer mr-1.5">Approve</button>
-              <button onclick="rejectCorrection('${escapeHtml(att.id)}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-[10px] rounded-lg border border-rose-200 transition-colors cursor-pointer">Reject</button>
+              <button onclick="approveCorrection(${jsArg(att.id)})" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[10px] rounded-lg transition-colors cursor-pointer mr-1.5">Approve</button>
+              <button onclick="rejectCorrection(${jsArg(att.id)})" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-[10px] rounded-lg border border-rose-200 transition-colors cursor-pointer">Reject</button>
             </td>
           `;
           tbody.appendChild(tr);
@@ -362,9 +362,9 @@ document.addEventListener('DOMContentLoaded', function() {
             <td class="py-3 px-4 text-center font-black text-indigo-600">${escapeHtml(att.autoScore) || 0}%</td>
             <td class="py-3 px-4 text-center text-slate-600">${escapeHtml(accomplished)}</td>
             <td class="py-3 px-4 text-center whitespace-nowrap">
-              <button onclick="ratifyScore('${escapeHtml(att.id)}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[10px] rounded-lg transition-colors cursor-pointer mr-1">Ratify</button>
-              <button onclick="modifyScore('${escapeHtml(att.id)}', ${Number(att.autoScore) || 0})" class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold text-[10px] rounded-lg border border-amber-200 transition-colors cursor-pointer mr-1">Modify</button>
-              <button onclick="rejectScore('${escapeHtml(att.id)}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-[10px] rounded-lg border border-rose-200 transition-colors cursor-pointer">Reject</button>
+              <button onclick="ratifyScore(${jsArg(att.id)})" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[10px] rounded-lg transition-colors cursor-pointer mr-1">Ratify</button>
+              <button onclick="modifyScore(${jsArg(att.id)}, ${Number(att.autoScore) || 0})" class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold text-[10px] rounded-lg border border-amber-200 transition-colors cursor-pointer mr-1">Modify</button>
+              <button onclick="rejectScore(${jsArg(att.id)})" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-[10px] rounded-lg border border-rose-200 transition-colors cursor-pointer">Reject</button>
             </td>
           `;
           tbody.appendChild(tr);

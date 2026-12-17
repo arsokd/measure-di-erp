@@ -956,7 +956,7 @@ var currentViewMode = 'table';
 
               <div class="flex items-center justify-between text-[11px] pt-1">
                 <span class="text-slate-400">RCA: <span class="text-slate-200 font-medium">${alarm.rootCause}</span></span>
-                <button onclick="filterByEquipmentSerial('${alarm.equipmentSerial}')" class="px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 rounded font-bold transition-colors cursor-pointer text-[10px]">
+                <button onclick="filterByEquipmentSerial(${jsArg(alarm.equipmentSerial)})" class="px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 rounded font-bold transition-colors cursor-pointer text-[10px]">
                   Inspect Tickets
                 </button>
               </div>
@@ -1082,7 +1082,7 @@ var currentViewMode = 'table';
           else if (t.severity === 'Medium') sevClass = 'bg-blue-950 text-blue-300 border border-blue-800 font-semibold';
 
           return `
-            <tr class="hover:bg-slate-50/80 transition-colors cursor-pointer" onclick="openResolveModal('${escapeHtml(t.id)}')">
+            <tr class="hover:bg-slate-50/80 transition-colors cursor-pointer" onclick="openResolveModal(${jsArg(t.id)})">
               <td class="py-3.5 px-4 font-mono font-bold text-[#982B68]">
                 ${escapeHtml(t.ticketNumber || t.id)}
                 <span class="block text-[10px] text-slate-400 font-sans font-normal">${escapeHtml(t.createdDate || '12/07/2026')}</span>
@@ -1122,7 +1122,7 @@ var currentViewMode = 'table';
               </td>
 
               <td class="py-3.5 px-4 text-right space-x-1" onclick="event.stopPropagation()">
-                <button onclick="openResolveModal('${escapeHtml(t.id)}')" class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded-lg transition-colors text-[11px] cursor-pointer">
+                <button onclick="openResolveModal(${jsArg(t.id)})" class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded-lg transition-colors text-[11px] cursor-pointer">
                   Update
                 </button>
               </td>

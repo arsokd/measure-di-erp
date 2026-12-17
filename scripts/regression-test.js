@@ -4779,6 +4779,63 @@ async function testNoSelfWriteOfUserRole() {
 }
 
 // ---------------------------------------------------------------------
+// Apostrophes in names (owner's live check 2026-12-17: "SyntaxError:
+// missing ) after argument list"). Buttons used onclick="fn('${escapeHtml(
+// name)}')" - the browser turns &#39; back into ' before running it, so
+// "D'Souza" broke the button. Now ${jsArg(name)} everywhere (js/store.js).
+// ---------------------------------------------------------------------
+async function testApostropheNamesInButtons(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(600);
+  const NAME = "D'Souza & Sons \"Steel\" <Unit 2>";
+  await page.evaluate(function (name) {
+    localStorage.setItem('employeeId', 'E-001');
+    window.RevOpsStore.saveCollection('leads', [
+      { id: 'lead_apos', leadNumber: "LD-O'K-1", customerName: name, status: 'Contacted', employeeId: 'E-001', employeeName: 'Mr. Murugan V', followUpDate: '2020-01-01', createdDate: '01/10/2026' }
+    ]);
+    renderLeadsTable();
+  }, NAME);
+  await page.waitForTimeout(200);
+  // 1. Follow-up button in the Leads table
+  const tableBtn = await page.$('#leads-tbody [onclick*="openLogFollowUpModal"]');
+  assertTrue(!!tableBtn, 'Apostrophe: Leads table shows a Follow-up button for the lead', failures);
+  if (tableBtn) {
+    await page.evaluate(function () { document.querySelector('#leads-tbody [onclick*="openLogFollowUpModal"]').click(); });
+    await page.waitForTimeout(200);
+    const modalText = await page.evaluate(function () { var m = document.getElementById('log-followup-modal'); return m ? m.innerText : ''; });
+    assertTrue(modalText.indexOf("D'Souza & Sons \"Steel\" <Unit 2>") !== -1, 'Apostrophe: the Follow-up modal opens and shows the exact name - got ' + modalText.slice(0, 200), failures);
+    await page.evaluate(function () { var m = document.getElementById('log-followup-modal'); if (m) m.remove(); });
+  }
+  // 2. Follow-up / Sale Lost buttons in the Follow-ups Due popup
+  await page.evaluate(function () { checkFollowUpDuePopup(); });
+  await page.waitForTimeout(200);
+  const popupOk = await page.evaluate(function () {
+    var btn = document.querySelector('#followup-due-global-popup [onclick^="openMarkLostModal"]');
+    if (!btn) return 'no button';
+    btn.click();
+    return 'clicked';
+  });
+  await page.waitForTimeout(200);
+  assertEqual(popupOk, 'clicked', 'Apostrophe: Follow-ups Due popup has a Sale Lost button for the lead', failures);
+  // 3. The helper itself
+  const helper = await page.evaluate(function () {
+    var d = document.createElement('div');
+    window.__got = null;
+    window.__take = function (v) { window.__got = v; };
+    d.innerHTML = '<button id="apos-btn" onclick="__take(' + jsArg("a'b\"c\\d</e>&f") + ')">x</button>';
+    document.body.appendChild(d);
+    document.getElementById('apos-btn').click();
+    return window.__got;
+  });
+  assertEqual(helper, "a'b\"c\\d</e>&f", 'Apostrophe: jsArg passes quotes, backslash, < > and & through unchanged', failures);
+  assertTrue(pageErrors.length === 0, 'Apostrophe: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
+// ---------------------------------------------------------------------
 // checkAuth role self-heal: an employee record whose role field holds
 // anything other than the 4 values the app understands (super_admin/
 // admin/manager/staff) - e.g. a designation like "Engineer" ending up
@@ -8523,6 +8580,7 @@ const TESTS = [
   ['DWM tick/time/% rework: Include checkboxes, editable time pre-fill, Punch-In lock, real % Done, plan-changed flag', testDwmTickTimePercentAndPlanChanged],
   ['checkAuth self-heals an invalid employee role ("Engineer") to "staff" instead of looping on Unauthorized access', testCheckAuthNormalizesInvalidRole],
   ['Security: browser never writes its own role/approval flags; rules refuse self-promotion', testNoSelfWriteOfUserRole],
+  ['Apostrophe in a customer name no longer breaks Follow-up / Sale Lost buttons (jsArg)', testApostropheNamesInButtons],
   ['checkAuth normalizes an invalid role even before the employees record is cached locally (the field "Unauthorized access" race condition)', testCheckAuthNormalizesInvalidRoleWithNoEmployeeRecordYet],
   ['A login-time session-token write failure is surfaced as a visible, one-shot warning banner on the next page instead of only a console.warn nobody sees', testSessionTokenWriteFailureIsSurfacedOnNextPage],
   ['DWM "Reset Plan" button: clears ticks + deletes extras before Punch In, disappears once nothing to reset', testDwmResetPlanButton],

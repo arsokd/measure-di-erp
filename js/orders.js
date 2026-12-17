@@ -954,7 +954,7 @@ var currentSplits = [];
           }).join('');
 
           var poFileHtml = o.poFileData ? `
-            <button onclick="showPOViewer('${escapeHtml(o.poFileData)}', '${escapeHtml(o.poFileName || 'PO Copy')}')" class="px-2 py-1 bg-indigo-950 hover:bg-indigo-900 text-indigo-300 border border-indigo-700/60 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer">
+            <button onclick="showPOViewer(${jsArg(o.poFileData)}, ${jsArg(o.poFileName || 'PO Copy')})" class="px-2 py-1 bg-indigo-950 hover:bg-indigo-900 text-indigo-300 border border-indigo-700/60 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer">
               <i class="fa-solid fa-camera text-indigo-400"></i>
               <span>View PO Copy</span>
             </button>

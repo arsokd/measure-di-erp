@@ -567,8 +567,8 @@ function checkFollowUpDuePopup() {
                 <div class="text-[10px] text-slate-400">${typeLabel} ${escapeHtml(item.ref)} &bull; ${item.followUpCount} logged so far</div>
               </div>
               <div class="flex items-center gap-1.5">
-                <button onclick="openLogFollowUpModal('${item.colName}', '${item.id}', '${escapeHtml(item.ref)}', '${escapeHtml(item.customerName)}')" class="flex-1 px-2 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-[10px] font-bold cursor-pointer" title="Note what happened and set the next follow-up date">Follow-up</button>
-                <button onclick="openMarkLostModal('${item.colName}', '${item.id}', '${escapeHtml(item.ref)}', '${escapeHtml(item.customerName)}', '${escapeHtml(item.status || '')}')" class="flex-1 px-2 py-1.5 bg-rose-800 hover:bg-rose-700 text-rose-100 rounded-lg text-[10px] font-bold cursor-pointer" title="Close this out as no sale">Sale Lost</button>
+                <button onclick="openLogFollowUpModal('${item.colName}', '${item.id}', ${jsArg(item.ref)}, ${jsArg(item.customerName)})" class="flex-1 px-2 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-[10px] font-bold cursor-pointer" title="Note what happened and set the next follow-up date">Follow-up</button>
+                <button onclick="openMarkLostModal('${item.colName}', '${item.id}', ${jsArg(item.ref)}, ${jsArg(item.customerName)}, ${jsArg(item.status || '')})" class="flex-1 px-2 py-1.5 bg-rose-800 hover:bg-rose-700 text-rose-100 rounded-lg text-[10px] font-bold cursor-pointer" title="Close this out as no sale">Sale Lost</button>
                 <button onclick="handleSaleClosedClick('${item.colName}', '${item.id}')" class="flex-1 px-2 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-emerald-50 rounded-lg text-[10px] font-bold text-center cursor-pointer" title="${escapeHtml(nextStep.title)}">${escapeHtml(nextStep.label)}</button>
               </div>
             </div>
