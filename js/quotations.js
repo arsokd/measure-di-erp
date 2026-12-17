@@ -609,7 +609,7 @@ var currentEditingQuoteId = null;
             <td class="px-4 py-3 text-right">
               <div class="flex items-center justify-end space-x-1.5">
                 ${window.RevOpsStore.quotationNeedsFollowUp(q.status) ? `
-                  <button onclick="window.openLogFollowUpModal('quotations', '${q.id}', '${escapeHtml(q.quoteNumber || q.id)}', '${escapeHtml(q.customerName || '')}')" class="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors" title="Log Follow-up">
+                  <button onclick="window.openLogFollowUpModal('quotations', '${q.id}', ${jsArg(q.quoteNumber || q.id)}, ${jsArg(q.customerName || '')})" class="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors" title="Log Follow-up">
                     📞
                   </button>
                 ` : ''}
@@ -1975,7 +1975,7 @@ var currentEditingQuoteId = null;
                   <p class="text-[9px] text-slate-400 font-medium">${formatFileSize(file.size)}</p>
                 </div>
               </div>
-              <button type="button" onclick="downloadFileFromData('${escapeHtml(file.url || file.dataUrl || '')}', '${escapeHtml(file.name)}')" class="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px] rounded border border-indigo-200 cursor-pointer shrink-0">
+              <button type="button" onclick="downloadFileFromData(${jsArg(file.url || file.dataUrl || '')}, ${jsArg(file.name)})" class="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px] rounded border border-indigo-200 cursor-pointer shrink-0">
                 ⬇️ Download
               </button>
             `;
@@ -2055,7 +2055,7 @@ var currentEditingQuoteId = null;
               </div>
             </div>
             <div class="flex items-center space-x-1.5 shrink-0">
-              <button type="button" onclick="viewPrintQuote('${escapeHtml(q.id)}')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[9px] font-bold border border-slate-300 cursor-pointer">View</button>
+              <button type="button" onclick="viewPrintQuote(${jsArg(q.id)})" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[9px] font-bold border border-slate-300 cursor-pointer">View</button>
               <span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded text-[9px] font-bold border border-emerald-200">Enclosed</span>
             </div>
           </div>
@@ -2076,7 +2076,7 @@ var currentEditingQuoteId = null;
                 </div>
               </div>
               <div class="flex items-center space-x-1.5 shrink-0">
-                ${viewHref ? `<button type="button" onclick="previewAttachmentOnScreen('${escapeHtml(viewHref)}', '${escapeHtml(att.name)}', '${escapeHtml(att.type || '')}')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[9px] font-bold border border-slate-300 cursor-pointer">View</button>` : ''}
+                ${viewHref ? `<button type="button" onclick="previewAttachmentOnScreen(${jsArg(viewHref)}, ${jsArg(att.name)}, ${jsArg(att.type || '')})" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[9px] font-bold border border-slate-300 cursor-pointer">View</button>` : ''}
                 <span class="px-2 py-0.5 bg-sky-100 text-sky-800 rounded text-[9px] font-bold border border-sky-200">Attached</span>
               </div>
             `;

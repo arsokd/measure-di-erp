@@ -75,20 +75,20 @@
                 ${isCleared ? '✓ Cleared' : '⏳ Pending Finance Verification'}
               </span>
               ${!isCleared && hasApprovalAuthority('isFinanceHead') ? `
-                <button onclick="verifyPaymentDirectly('${escapeHtml(p.id)}')" class="mt-1 block mx-auto px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[9px] font-bold shadow-xs cursor-pointer" title="Accounts Department Verification">
+                <button onclick="verifyPaymentDirectly(${jsArg(p.id)})" class="mt-1 block mx-auto px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[9px] font-bold shadow-xs cursor-pointer" title="Accounts Department Verification">
                   ✓ Verify in Bank
                 </button>
               ` : ''}
             </td>
             <td class="py-3 px-4 text-center">
-              <button onclick="openSendReceiptModal('${escapeHtml(p.id)}')" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg font-bold text-[10px] cursor-pointer" title="Email Settlement Receipt to Client">
+              <button onclick="openSendReceiptModal(${jsArg(p.id)})" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg font-bold text-[10px] cursor-pointer" title="Email Settlement Receipt to Client">
                 ✉️ Email Client
               </button>
             </td>
             <td class="py-3 px-4 text-center space-x-1.5 whitespace-nowrap">
-              <button onclick="viewPrintableReceipt('${escapeHtml(p.id)}')" class="p-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] font-bold cursor-pointer" title="View Official Receipt Voucher">🧾 View</button>
-              <button onclick="editPayment('${escapeHtml(p.id)}')" class="text-indigo-600 hover:text-indigo-800 font-bold hover:underline">Edit</button>
-              ${window.isLeadershipOrAdmin && window.isLeadershipOrAdmin() ? `<button onclick="deletePayment('${escapeHtml(p.id)}')" class="text-rose-600 hover:text-rose-800 font-bold hover:underline">Delete</button>` : ''}
+              <button onclick="viewPrintableReceipt(${jsArg(p.id)})" class="p-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] font-bold cursor-pointer" title="View Official Receipt Voucher">🧾 View</button>
+              <button onclick="editPayment(${jsArg(p.id)})" class="text-indigo-600 hover:text-indigo-800 font-bold hover:underline">Edit</button>
+              ${window.isLeadershipOrAdmin && window.isLeadershipOrAdmin() ? `<button onclick="deletePayment(${jsArg(p.id)})" class="text-rose-600 hover:text-rose-800 font-bold hover:underline">Delete</button>` : ''}
             </td>
           `;
           tbody.appendChild(tr);
@@ -191,7 +191,7 @@
             <td class="py-3 px-4 text-right font-mono text-orange-600 font-semibold">${c.bucket61_90 > 0 ? formatINR(c.bucket61_90) : '--'}</td>
             <td class="py-3 px-4 text-right font-mono text-rose-600 font-black">${c.bucket90Plus > 0 ? formatINR(c.bucket90Plus) : '--'}</td>
             <td class="py-3 px-4 text-center space-x-1.5 whitespace-nowrap">
-              ${c.balanceDue > 0 ? `<button onclick="sendClientPaymentReminder('${escapeHtml(c.customerName)}', '${escapeHtml(c.customerEmail || '')}', ${c.balanceDue})" class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[10px] font-bold cursor-pointer">🔔 Send Reminder</button>` : `<span class="text-[10px] text-emerald-700 font-bold">✓ Settled</span>`}
+              ${c.balanceDue > 0 ? `<button onclick="sendClientPaymentReminder(${jsArg(c.customerName)}, ${jsArg(c.customerEmail || '')}, ${c.balanceDue})" class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[10px] font-bold cursor-pointer">🔔 Send Reminder</button>` : `<span class="text-[10px] text-emerald-700 font-bold">✓ Settled</span>`}
             </td>
           `;
           tbody.appendChild(tr);

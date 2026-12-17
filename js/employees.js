@@ -46,7 +46,7 @@ document.addEventListener('DOMContentLoaded', function() {
             <div class="flex flex-col items-center space-y-1">
               <span class="px-2 py-0.5 bg-slate-100 text-slate-800 border border-slate-200 rounded font-mono font-bold text-[10px]" title="Mobile (contact only, not for login)">${mobileDisplay}</span>
               ${canResetPass ? `
-                <button onclick="openSetPasswordModalPrompt('${escapeHtml(emp.id)}')" class="px-2 py-0.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-bold text-[10px] rounded shadow-2xs transition-colors cursor-pointer flex items-center space-x-1">
+                <button onclick="openSetPasswordModalPrompt(${jsArg(emp.id)})" class="px-2 py-0.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-bold text-[10px] rounded shadow-2xs transition-colors cursor-pointer flex items-center space-x-1">
                   <span>🔑 Reset Password</span>
                 </button>
               ` : ''}
@@ -75,9 +75,9 @@ document.addEventListener('DOMContentLoaded', function() {
             <td class="py-3 px-4 text-center">${toggleHtml}</td>
             <td class="py-3 px-4 text-center">${loginMgmtHtml}</td>
             <td class="py-3 px-4 text-center space-x-2">
-              <button onclick="viewDigitalFile('${escapeHtml(emp.id)}')" class="text-emerald-600 hover:text-emerald-800 font-bold hover:underline">File</button>
-              <button onclick="editEmployee('${escapeHtml(emp.id)}')" class="text-indigo-600 hover:text-indigo-800 font-bold hover:underline">Edit</button>
-              <button onclick="deleteEmployee('${escapeHtml(emp.id)}')" class="text-rose-600 hover:text-rose-800 font-bold hover:underline">Delete</button>
+              <button onclick="viewDigitalFile(${jsArg(emp.id)})" class="text-emerald-600 hover:text-emerald-800 font-bold hover:underline">File</button>
+              <button onclick="editEmployee(${jsArg(emp.id)})" class="text-indigo-600 hover:text-indigo-800 font-bold hover:underline">Edit</button>
+              <button onclick="deleteEmployee(${jsArg(emp.id)})" class="text-rose-600 hover:text-rose-800 font-bold hover:underline">Delete</button>
             </td>
           `;
           tbody.appendChild(tr);
@@ -326,8 +326,8 @@ document.addEventListener('DOMContentLoaded', function() {
                   <div class="flex items-center gap-1 mt-0.5">${weightBadge}<span class="text-[10px] text-slate-500">Target: ${escapeHtml(String(annualVal))}</span></div>
                 </div>
                 <div class="flex items-center space-x-2 shrink-0">
-                  <button onclick="openQuickKraModal('${escapeHtml(k.id)}')" class="text-indigo-600 hover:text-indigo-800 font-bold hover:underline text-[11px]">Edit</button>
-                  <button onclick="deleteQuickKra('${escapeHtml(k.id)}')" class="text-rose-600 hover:text-rose-800 font-bold hover:underline text-[11px]">Delete</button>
+                  <button onclick="openQuickKraModal(${jsArg(k.id)})" class="text-indigo-600 hover:text-indigo-800 font-bold hover:underline text-[11px]">Edit</button>
+                  <button onclick="deleteQuickKra(${jsArg(k.id)})" class="text-rose-600 hover:text-rose-800 font-bold hover:underline text-[11px]">Delete</button>
                 </div>
               </div>
               <ul class="list-none space-y-0.5 text-slate-600 text-[11px] pt-1 border-t border-slate-200">${pointsHtml}</ul>

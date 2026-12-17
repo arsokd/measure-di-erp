@@ -1069,7 +1069,7 @@ var currentLeadContacts = [];
                 <button onclick="createQuoteFromLead('${l.id}')" class="p-1.5 bg-[#982B68]/30 hover:bg-[#982B68] text-[#E283BD] hover:text-white rounded-lg transition-colors border border-[#982B68]/50 cursor-pointer" title="Generate Quotation with Bi-directional Sync">
                   <i class="fa-solid fa-file-invoice text-xs"></i>
                 </button>
-                ${canEditLead(l) && window.RevOpsStore.leadNeedsFollowUp(l) ? `<button onclick="window.openLogFollowUpModal('leads', '${l.id}', '${escapeHtml(l.leadNumber || l.id)}', '${escapeHtml(l.customerName || '')}')" class="p-1.5 bg-amber-900/30 hover:bg-amber-700 text-amber-300 hover:text-white rounded-lg transition-colors border border-amber-700/50 cursor-pointer" title="Log Follow-up"><i class="fa-solid fa-phone-volume text-xs"></i></button>` : ''}
+                ${canEditLead(l) && window.RevOpsStore.leadNeedsFollowUp(l) ? `<button onclick="window.openLogFollowUpModal('leads', '${l.id}', ${jsArg(l.leadNumber || l.id)}, ${jsArg(l.customerName || '')})" class="p-1.5 bg-amber-900/30 hover:bg-amber-700 text-amber-300 hover:text-white rounded-lg transition-colors border border-amber-700/50 cursor-pointer" title="Log Follow-up"><i class="fa-solid fa-phone-volume text-xs"></i></button>` : ''}
               </div>
             </td>
           `;

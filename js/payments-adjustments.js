@@ -488,7 +488,7 @@ var currentPaymentView = 'transactions';
               ${item.isReleased ? `
                 <span class="text-[10px] text-emerald-700 font-black">✓ Released</span>
               ` : `
-                <button onclick="releasePgBgSecurityPrompt('${escapeHtml(item.id)}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold shadow-xs cursor-pointer">
+                <button onclick="releasePgBgSecurityPrompt(${jsArg(item.id)})" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold shadow-xs cursor-pointer">
                   🔓 Release / Collect
                 </button>
               `}
@@ -601,7 +601,7 @@ var currentPaymentView = 'transactions';
               var icon = so.decision === 'Approved' ? '✅' : '❌';
               directorInfo += `<div class="text-[10px] font-semibold ${so.decision === 'Approved' ? 'text-emerald-700' : 'text-rose-700'}">${icon} ${escapeHtml(role.label)}: ${escapeHtml(so.signedBy || '')}</div>`;
             } else if (adj.status === 'Pending Director Approval' && hasApprovalAuthority(role.flag)) {
-              directorInfo += `<button onclick="openDirectorApprovalModal('${escapeHtml(adj.id)}', '${role.key}')" class="mt-0.5 px-2 py-0.5 bg-purple-700 hover:bg-purple-800 text-white rounded text-[9px] font-black cursor-pointer">Sign as ${escapeHtml(role.label)}</button>`;
+              directorInfo += `<button onclick="openDirectorApprovalModal(${jsArg(adj.id)}, '${role.key}')" class="mt-0.5 px-2 py-0.5 bg-purple-700 hover:bg-purple-800 text-white rounded text-[9px] font-black cursor-pointer">Sign as ${escapeHtml(role.label)}</button>`;
             } else if (adj.status === 'Pending Director Approval') {
               directorInfo += `<div class="text-[9px] text-amber-600 font-semibold">Awaiting ${escapeHtml(role.label)}</div>`;
             }
@@ -643,8 +643,8 @@ var currentPaymentView = 'transactions';
               ${directorInfo}
             </td>
             <td class="py-3 px-4 text-center space-x-1.5 whitespace-nowrap">
-              <button onclick="viewPrintableAdjVoucher('${escapeHtml(adj.id)}')" class="p-1 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 rounded text-[11px] font-bold cursor-pointer" title="View Authorization Certificate">⚖️ Voucher</button>
-              ${(adj.status !== 'Approved' && window.isLeadershipOrAdmin && window.isLeadershipOrAdmin()) ? `<button onclick="deleteArAdjustment('${escapeHtml(adj.id)}')" class="text-rose-600 hover:text-rose-800 font-bold hover:underline">Delete</button>` : ''}
+              <button onclick="viewPrintableAdjVoucher(${jsArg(adj.id)})" class="p-1 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 rounded text-[11px] font-bold cursor-pointer" title="View Authorization Certificate">⚖️ Voucher</button>
+              ${(adj.status !== 'Approved' && window.isLeadershipOrAdmin && window.isLeadershipOrAdmin()) ? `<button onclick="deleteArAdjustment(${jsArg(adj.id)})" class="text-rose-600 hover:text-rose-800 font-bold hover:underline">Delete</button>` : ''}
             </td>
           `;
           tbody.appendChild(tr);

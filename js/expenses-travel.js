@@ -779,7 +779,7 @@ var currentTab = 'travel-app';
 
             <div class="pt-3 border-t border-slate-100 flex items-center justify-between mt-3">
               <span class="text-[10px] text-slate-400 font-mono">Updated: ${escapeHtml(p.updatedAt || 'Current')}</span>
-              <button type="button" onclick="openPolicyEditModal('${p.gradeCode}')" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs rounded-xl border border-indigo-200 transition-colors cursor-pointer">
+              <button type="button" onclick="openPolicyEditModal(${jsArg(p.gradeCode)})" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs rounded-xl border border-indigo-200 transition-colors cursor-pointer">
                 Edit Grade Policy
               </button>
             </div>

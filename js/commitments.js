@@ -236,8 +236,8 @@ function renderCommitmentsTable() {
       <td class="py-3 px-4 text-slate-400">${c.dateDone ? escapeHtml(_isoDateToDisplay(c.dateDone)) : '-'}</td>
       <td class="py-3 px-4 no-print">
         <div class="flex items-center gap-1.5">
-          <button onclick="editCommitment('${escapeHtml(c.id)}')" class="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white rounded-lg transition-colors cursor-pointer" title="Edit"><i class="fa-solid fa-pen"></i></button>
-          <button onclick="deleteCommitment('${escapeHtml(c.id)}')" class="p-1.5 bg-rose-950 hover:bg-rose-900 text-rose-300 hover:text-white rounded-lg transition-colors cursor-pointer" title="Delete"><i class="fa-solid fa-trash"></i></button>
+          <button onclick="editCommitment(${jsArg(c.id)})" class="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white rounded-lg transition-colors cursor-pointer" title="Edit"><i class="fa-solid fa-pen"></i></button>
+          <button onclick="deleteCommitment(${jsArg(c.id)})" class="p-1.5 bg-rose-950 hover:bg-rose-900 text-rose-300 hover:text-white rounded-lg transition-colors cursor-pointer" title="Delete"><i class="fa-solid fa-trash"></i></button>
         </div>
       </td>
     `;

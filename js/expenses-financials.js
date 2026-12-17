@@ -160,7 +160,7 @@
               <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase border ${marginBadge}">${marginPct}%</span>
             </td>
             <td class="py-3 px-4 text-center">
-              <button onclick="openAddRevenueModal('${p.projectCode}')" class="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[10px] rounded border border-emerald-300 transition-colors cursor-pointer">
+              <button onclick="openAddRevenueModal(${jsArg(p.projectCode)})" class="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[10px] rounded border border-emerald-300 transition-colors cursor-pointer">
                 + Revenue
               </button>
             </td>

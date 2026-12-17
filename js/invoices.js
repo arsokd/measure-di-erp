@@ -417,7 +417,7 @@ var currentTab = 'All';
           var approvalCell = `<span class="text-slate-400 text-[11px]">--</span>`;
           if (inv.status === 'Pending Senior Approval') {
             if (hasApprovalAuthority('isPrimaryApprover')) {
-              approvalCell = `<button onclick="openSeniorReviewModal('${escapeHtml(inv.id)}')" class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-md text-[10px] font-black shadow-xs cursor-pointer">Review & Sign</button>`;
+              approvalCell = `<button onclick="openSeniorReviewModal(${jsArg(inv.id)})" class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-md text-[10px] font-black shadow-xs cursor-pointer">Review & Sign</button>`;
             } else {
               approvalCell = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Awaiting Approver</span>`;
             }
@@ -426,7 +426,7 @@ var currentTab = 'All';
             if (inv.directorRatificationStatus === 'Ratified') {
               approvalCell += `<div class="text-[9px] text-purple-700 font-bold">✅ Final approved by ${escapeHtml(inv.directorRatifiedBy || 'Director')}</div>`;
             } else if (inv.directorRatificationStatus === 'Pending' && hasApprovalAuthority('isFinalApprover')) {
-              approvalCell += `<button onclick="ratifyInvoiceDirect('${escapeHtml(inv.id)}')" class="mt-1 px-2 py-0.5 bg-purple-100 hover:bg-purple-200 text-purple-800 rounded text-[9px] font-bold cursor-pointer">✅ Final Approve</button>`;
+              approvalCell += `<button onclick="ratifyInvoiceDirect(${jsArg(inv.id)})" class="mt-1 px-2 py-0.5 bg-purple-100 hover:bg-purple-200 text-purple-800 rounded text-[9px] font-bold cursor-pointer">✅ Final Approve</button>`;
             } else if (inv.directorRatificationStatus === 'Pending') {
               approvalCell += `<div class="text-[9px] text-amber-600 font-semibold">Pending Final Approval</div>`;
             }
@@ -439,7 +439,7 @@ var currentTab = 'All';
             if (inv.status === 'Converted to Tax Invoice') {
               proformaAction = `<span class="p-1 bg-purple-50 text-purple-800 border border-purple-200 rounded text-[10px] font-bold" title="Converted to ${inv.convertedTaxInvoiceNumber}">✓ ${escapeHtml(inv.convertedTaxInvoiceNumber || 'Tax Inv')}</span>`;
             } else {
-              proformaAction = `<button onclick="convertProformaPrompt('${escapeHtml(inv.id)}')" class="p-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-bold cursor-pointer" title="Convert Proforma to Official Tax Invoice">🔄 Convert</button>`;
+              proformaAction = `<button onclick="convertProformaPrompt(${jsArg(inv.id)})" class="p-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-bold cursor-pointer" title="Convert Proforma to Official Tax Invoice">🔄 Convert</button>`;
             }
           }
 
@@ -477,17 +477,17 @@ var currentTab = 'All';
             </td>
             <td class="py-3 px-4 text-center space-x-1.5 whitespace-nowrap">
               ${proformaAction}
-              <button onclick="viewPrintableInvoice('${escapeHtml(inv.id)}')" class="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold cursor-pointer" title="View / Print Tax Invoice PDF">👁️ View</button>
-              <button onclick="openSendInvoiceModal('${escapeHtml(inv.id)}')" class="p-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-bold cursor-pointer" title="Email Invoice to Client">✉️ Send</button>
+              <button onclick="viewPrintableInvoice(${jsArg(inv.id)})" class="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold cursor-pointer" title="View / Print Tax Invoice PDF">👁️ View</button>
+              <button onclick="openSendInvoiceModal(${jsArg(inv.id)})" class="p-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-bold cursor-pointer" title="Email Invoice to Client">✉️ Send</button>
               ${inv.gmailThreadId ? `
                 <button onclick="window.openCommunicationTimeline({ threadId: '${inv.gmailThreadId}', mailboxOwner: '${inv.gmailMailboxOwner || ''}', title: 'Invoice ${escapeHtml(inv.invoiceNumber)}' })" class="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold cursor-pointer" title="View Email Conversation with Client">💬 Thread</button>
               ` : ''}
               ${inv.balanceDue > 0 ? `
-                <button onclick="recordInvoicePaymentRedirect('${escapeHtml(inv.id)}')" class="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold cursor-pointer" title="Record Partial or Full Payment">💳 Pay</button>
-                <button onclick="requestInvoiceAdjustmentRedirect('${escapeHtml(inv.id)}')" class="p-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-bold cursor-pointer" title="Request Goodwill Discount or Bad Debt Write-Off">⚖️ Adjust</button>
+                <button onclick="recordInvoicePaymentRedirect(${jsArg(inv.id)})" class="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold cursor-pointer" title="Record Partial or Full Payment">💳 Pay</button>
+                <button onclick="requestInvoiceAdjustmentRedirect(${jsArg(inv.id)})" class="p-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-bold cursor-pointer" title="Request Goodwill Discount or Bad Debt Write-Off">⚖️ Adjust</button>
               ` : ''}
-              <button onclick="editInvoice('${escapeHtml(inv.id)}')" class="text-indigo-600 hover:text-indigo-800 font-bold hover:underline">Edit</button>
-              ${window.isLeadershipOrAdmin && window.isLeadershipOrAdmin() ? `<button onclick="deleteInvoice('${escapeHtml(inv.id)}')" class="text-rose-600 hover:text-rose-800 font-bold hover:underline">Delete</button>` : ''}
+              <button onclick="editInvoice(${jsArg(inv.id)})" class="text-indigo-600 hover:text-indigo-800 font-bold hover:underline">Edit</button>
+              ${window.isLeadershipOrAdmin && window.isLeadershipOrAdmin() ? `<button onclick="deleteInvoice(${jsArg(inv.id)})" class="text-rose-600 hover:text-rose-800 font-bold hover:underline">Delete</button>` : ''}
             </td>
           `;
           tbody.appendChild(tr);
