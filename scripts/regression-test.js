@@ -4769,11 +4769,8 @@ async function testEmployeesSeedGuardAgainstDuplication(browser) {
 // ---------------------------------------------------------------------
 async function testNoSelfWriteOfUserRole() {
   const failures = [];
-  const fs = require('fs');
-  const path = require('path');
-  const root = path.join(__dirname, '..');
-  const guard = fs.readFileSync(path.join(root, 'auth-guard.js'), 'utf8');
-  const rules = fs.readFileSync(path.join(root, 'firestore.rules'), 'utf8');
+  const guard = fs.readFileSync(path.join(REPO_ROOT, 'auth-guard.js'), 'utf8');
+  const rules = fs.readFileSync(path.join(REPO_ROOT, 'firestore.rules'), 'utf8');
   assertTrue(!/collection\('users'\)\.doc\(realUid\)\.set\(/.test(guard), 'auth-guard.js no longer writes its own users/{uid} record', failures);
   assertTrue(/protectedUserFieldsUnchanged\(\)/.test(rules) && /'role', 'employeeId', 'isPrimaryApprover', 'isDirector', 'isFinalApprover', 'isFinanceHead', 'canViewAllLeads'/.test(rules), 'firestore.rules protects role/employeeId/approval flags from self-change', failures);
   assertTrue(/match \/users\/\{userId\} \{[\s\S]*?allow create: if isLeadershipOrAdmin\(\);/.test(rules), 'firestore.rules lets only an Admin create a users record', failures);
