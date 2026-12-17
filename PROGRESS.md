@@ -98,10 +98,19 @@ plan (1 safety net, 2 security review, 3 load test on DEMO only, 4 fixes,
   -> OK -> main; rules changes also need a Cloud Shell rules deploy.
 
 ### Where things stand at end of 2026-12-17 (read this first)
-- Live = `main` app code `48912fa` (bank-dropdown 2nd fix, cherry-picked
-  alone; later commits docs). `demo` = Director's 3 features + both bank
-  fixes (`ba9bb48`). Claude branch `17169b3`. CI + deploy green.
-- **Waiting on owner**: (1) team confirms the live Bank box now shows HDFC
+- Live = `main` app code: bank 2nd fix + S1 Super-Admin fix (`128c016`,
+  live rules deployed) + apostrophe fix (`332a494`/`dec7286`); later
+  commits docs only. `demo` = those + Director's 3 features. CI + deploy
+  green. Live backups ON (daily + weekly); budget alerts checked.
+- **Next session, first**: (a) owner runs `gcloud firestore backups list
+  --project=measure-di-erp-e79e9` → expect `state: READY` → restore drill
+  (fde/10-safety-net.md C) → rollback drill on demo (D); (b) UPI prepay
+  ~₹1,000 (check Transactions first); (c) owner's answer on Super Admins
+  (anitha, dipanwita, subha; Murugan is admin); (d) remaining S2/S3
+  security fixes (fde/01-security-audit.md Round 2); (e) load test on
+  DEMO needs owner answers (team size/peak, go-live date, test logins,
+  demo on Blaze).
+- **Also waiting on owner**: (1) team confirms the live Bank box now shows HDFC
   (after closing/reopening the app). If not → screenshots of Master Data →
   Companies + Company Bank Account; (2) check Tour Report / Knowledge
   Centre / Huddle on demo → OK → prod firestore.rules deploy → cherry-pick

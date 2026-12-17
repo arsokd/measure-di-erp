@@ -359,6 +359,16 @@ own dismiss logic.
   charge failed"). Fix = "Make a payment" (manual, OTP); service resumed
   within hours. Functions (Gmail send, password reset) depend on the same
   billing - suspect it if several server features fail at once.
+- **Budgets, backups, spend caps (set up 2026-12-17)**: budgets already
+  exist under Billing → Budgets & caps (live ₹500/month incl. a forecast
+  alert, demo ₹100; emails go to the billing admin = measuredichennai
+  inbox). Live costs only ~₹50-100/month, so the agreed card fix is to
+  PREPAY by UPI (Transactions → Make a payment), not fight the e-mandate.
+  NEVER enable a "spend cap" - it pauses services = app down for the team.
+  Firestore backups on live: daily (7d) + weekly SUN (14w), created with
+  `gcloud firestore backups schedules create` - check before re-creating
+  (`schedules list`), duplicates double the storage. Runbook + status
+  table: `fde/10-safety-net.md`.
 - **Brevo "unrecognised IP address" = Brevo's Authorized IPs blocking.**
   Cloud Functions' Google IPs change, so never just authorise one IP:
   Brevo → Settings → Security → Authorized IPs → "API keys" must stay
