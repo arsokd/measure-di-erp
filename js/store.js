@@ -2,6 +2,22 @@
 
 window.RevOpsStore = window.RevOpsStore || {};
 
+// A value to pass to a function inside an inline on*="..." handler, e.g.
+//   `<button onclick="openX(${jsArg(customerName)})">`   (NO quotes around it)
+// Gives a complete JS string literal, HTML-escaped for the attribute. Never
+// write onclick="fn('${escapeHtml(name)}')": the browser turns &#39; back
+// into ' BEFORE running the handler, so a name like "D'Souza" broke the
+// button with "SyntaxError: missing ) after argument list" (69 places
+// fixed 2026-12-17).
+window.jsArg = function(v) {
+  return JSON.stringify(v === null || v === undefined ? '' : String(v))
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+};
+
 Object.assign(window.RevOpsStore, {
   isFirebaseAvailable: function() {
     return typeof window.db !== 'undefined' && window.db !== null && typeof window.db.collection === 'function';
