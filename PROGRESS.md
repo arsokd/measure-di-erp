@@ -42,6 +42,13 @@ plan (1 safety net, 2 security review, 3 load test on DEMO only, 4 fixes,
   ravi, measuredichennai + anitha, dipanwita, subha; murugan = admin -
   **asked owner** whether that's intended (CLAUDE.md says only Developer,
   Director, Murugan are Super Admin).
+- **Live database backups ON (2026-12-17)**: owner ran fde/10-safety-net.md
+  part A in Cloud Shell - daily backup (kept 7 days) + weekly every Sunday
+  (kept 14 weeks) on `measure-di-erp-e79e9`; `schedules list` shows both.
+  `backups list` = 0 items on day one (normal). **Next**: 2026-12-18 owner
+  runs `gcloud firestore backups list --project=measure-di-erp-e79e9`,
+  expects `state: READY`, then restore drill (part C), rollback drill (D),
+  billing e-mandate + budget alerts (E).
 - **Apostrophe fix LIVE (2026-12-17)**: owner OK'd; cherry-picked alone to
   `main` (`332a494` + `dec7286`), deploy + CI green, curl confirms
   `window.jsArg` live. Ask the team to tell us if the red "Something
