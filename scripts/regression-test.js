@@ -2349,7 +2349,7 @@ async function testDeleteIsSuperAdminOrAdminOnly(browser) {
     });
 
     const staffView = await page.evaluate(function () {
-      return { buttonExists: !!document.querySelector("button[onclick*=\"deleteQuote('QUO-DELPERM-01'\"]") };
+      return { buttonExists: !!document.querySelector("button[onclick*=\"deleteQuote('QUO-DELPERM-01'\"], button[onclick*='deleteQuote(\"QUO-DELPERM-01\"']") };
     });
     assertTrue(!staffView.buttonExists, 'Quotations: Delete button is hidden from a staff user, even for their own quotation', failures);
 
@@ -2370,7 +2370,7 @@ async function testDeleteIsSuperAdminOrAdminOnly(browser) {
       renderQuotations();
     });
     const adminView = await page.evaluate(function () {
-      return { buttonExists: !!document.querySelector("button[onclick*=\"deleteQuote('QUO-DELPERM-01'\"]") };
+      return { buttonExists: !!document.querySelector("button[onclick*=\"deleteQuote('QUO-DELPERM-01'\"], button[onclick*='deleteQuote(\"QUO-DELPERM-01\"']") };
     });
     assertTrue(adminView.buttonExists, 'Quotations: Delete button is shown to an admin user', failures);
 
@@ -2409,7 +2409,7 @@ async function testDeleteIsSuperAdminOrAdminOnly(browser) {
     });
 
     const staffView = await page.evaluate(function () {
-      return { buttonExists: !!document.querySelector("button[onclick*=\"deleteInvoice('INV-DELPERM-01'\"]") };
+      return { buttonExists: !!document.querySelector("button[onclick*=\"deleteInvoice('INV-DELPERM-01'\"], button[onclick*='deleteInvoice(\"INV-DELPERM-01\"']") };
     });
     assertTrue(!staffView.buttonExists, 'Invoices: Delete button is hidden from a staff user, even for their own invoice', failures);
 
@@ -2430,7 +2430,7 @@ async function testDeleteIsSuperAdminOrAdminOnly(browser) {
       renderInvoicesTable();
     });
     const adminView = await page.evaluate(function () {
-      return { buttonExists: !!document.querySelector("button[onclick*=\"deleteInvoice('INV-DELPERM-01'\"]") };
+      return { buttonExists: !!document.querySelector("button[onclick*=\"deleteInvoice('INV-DELPERM-01'\"], button[onclick*='deleteInvoice(\"INV-DELPERM-01\"']") };
     });
     assertTrue(adminView.buttonExists, 'Invoices: Delete button is shown to an admin user', failures);
 
@@ -3579,8 +3579,13 @@ async function testSendQuoteModalAttachmentViewButtons(browser) {
   assertTrue(checklistHtml.indexOf('spec-sheet.pdf') !== -1, 'The technical attachment row is present', failures);
   const viewButtonCount = (checklistHtml.match(/>View</g) || []).length;
   assertEqual(viewButtonCount, 3, 'The main quotation PDF row and both technical attachment rows each show a View button', failures);
-  assertTrue(checklistHtml.indexOf("previewAttachmentOnScreen('https://fake-storage.example.com/spec-sheet.pdf'") !== -1, 'The PDF attachment\'s View button opens the on-screen preview with its real Storage URL', failures);
-  assertTrue(checklistHtml.indexOf("viewPrintQuote('quo_view_btn_1')") !== -1, 'The main PDF\'s View button opens the live print-preview for this exact quote, not a generic/static one', failures);
+  // Read the decoded onclick text (buttons pass values via jsArg since
+  // 2026-12-17, i.e. as "double-quoted" string literals).
+  const checklistOnclicks = await page.evaluate(function () {
+    return Array.prototype.map.call(document.querySelectorAll('#send-attachments-checklist [onclick]'), function (el) { return el.getAttribute('onclick'); }).join('\n');
+  });
+  assertTrue(checklistOnclicks.indexOf('previewAttachmentOnScreen("https://fake-storage.example.com/spec-sheet.pdf"') !== -1, 'The PDF attachment\'s View button opens the on-screen preview with its real Storage URL - got ' + checklistOnclicks, failures);
+  assertTrue(checklistOnclicks.indexOf('viewPrintQuote("quo_view_btn_1")') !== -1, 'The main PDF\'s View button opens the live print-preview for this exact quote, not a generic/static one', failures);
 
   // Clicking the main PDF's View button must actually open the print
   // preview modal (not just reference the right function in markup).
