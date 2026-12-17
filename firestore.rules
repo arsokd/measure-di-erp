@@ -3,7 +3,17 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // ---- Helpers ----
-    function signedIn() { return request.auth != null; }
+    // "Signed in" = a Firebase login AND a users/{uid} record, which only an
+    // Admin can create (My Team -> Create Login, or the Employees page). A
+    // bare Firebase login is not enough: the app's Create Login has to keep
+    // Firebase's public sign-up switched on, so anyone who copies the web
+    // API key from the page source could make themselves a login - without
+    // this check that stranger could then read every lead, quotation and
+    // employee record (FDE Round 2, 2026-12-17).
+    function signedIn() {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
 
     function myUserData() {
       return exists(/databases/$(database)/documents/users/$(request.auth.uid))
@@ -88,9 +98,22 @@ service cloud.firestore {
       allow write: if isLeadershipOrAdmin();
     }
 
+    // users/{uid} decides WHO someone is to the database (role, employee ID,
+    // approval flags) - and the password-reset function trusts it too. Only
+    // an Admin may create it or change those fields. A person may still
+    // update their own record, but never the protected fields below (until
+    // 2026-12-17 anyone could set their own role to super_admin - FDE
+    // Round 2 finding 1). A login without a users record reads its own
+    // (missing) record at login, so that read stays open to the owner.
+    function protectedUserFieldsUnchanged() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(
+        ['role', 'employeeId', 'isPrimaryApprover', 'isDirector', 'isFinalApprover', 'isFinanceHead', 'canViewAllLeads']);
+    }
     match /users/{userId} {
-      allow read: if signedIn();
-      allow create, update: if signedIn() && (request.auth.uid == userId || isLeadershipOrAdmin());
+      allow read: if signedIn() || (request.auth != null && request.auth.uid == userId);
+      allow create: if isLeadershipOrAdmin();
+      allow update: if isLeadershipOrAdmin() ||
+        (signedIn() && request.auth.uid == userId && protectedUserFieldsUnchanged());
       allow delete: if isLeadershipOrAdmin();
     }
 
@@ -102,7 +125,7 @@ service cloud.firestore {
     // token and force them logged out, which defeats the whole point of a
     // *security* feature.
     match /activeSessions/{uid} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
+      allow read, write: if request.auth != null && request.auth.uid == uid;
     }
 
     // "App Usage" / last-active tracking for the Individual Review Pack
