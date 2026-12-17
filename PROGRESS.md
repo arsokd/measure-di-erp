@@ -13,6 +13,33 @@ hashes.
 
 ## Done
 
+### FDE Round 2 - production-readiness review (2026-12-17) - IN PROGRESS
+Owner: app goes "very very live" for the whole team in the coming days;
+asked for the FDE + load-test skills, approved Steps 1 and 2 of a 6-step
+plan (1 safety net, 2 security review, 3 load test on DEMO only, 4 fixes,
+5 owner's 15-min sign-off, 6 monthly health check).
+- **Step 1 done (my part)**: `fde/10-safety-net.md` = Cloud Shell runbook
+  for daily (7d) + weekly (14w) Firestore backups, restore drill into a
+  separate `restore-drill` database (`fde/tools/count-collections.mjs`
+  compares counts, read-only), rollback table, billing to-dos. Claude can't
+  run gcloud here (no Google login). Known-good live code = commit
+  `48912fa` (pushing git TAGS is refused from this session - 403). **Owner to do parts A-E** (none done yet).
+- **Step 2 done**: `fde/01-security-audit.md` "ROUND 2". Rules tested on a
+  local emulator (`fde/tools/rules.test.js`): 13 pass, 6 fail. **S1: any
+  staff can self-promote to super_admin** (users/{uid} self-write is
+  unrestricted AND auth-guard.js self-heal copies role/flags/employeeId
+  from localStorage into it; reset-password function trusts that doc ->
+  could reset the Director's password). S2: all employees' PAN/bank
+  readable by any login; approvals only enforced on screen (staff can set
+  own quotation "Approved"); `arAdjustments` not in the sync list; PG/BG
+  tab seeds 5 fake records on live + saves locally only. S3: sheet-sync
+  function has no login check; Telegram webhook no secret header; npm
+  audit (1 critical/2 high, mostly server-side libs). Secrets scan clean.
+- **NEXT**: owner decides fix order (recommend S1 first, today) and
+  answers the 4 load-test questions (team size/peak, go-live date, ~10
+  test logins on DEMO, demo on Blaze + up to ~Rs 500 OK). Fixes go demo
+  -> OK -> main; rules changes also need a Cloud Shell rules deploy.
+
 ### Where things stand at end of 2026-12-17 (read this first)
 - Live = `main` app code `48912fa` (bank-dropdown 2nd fix, cherry-picked
   alone; later commits docs). `demo` = Director's 3 features + both bank
