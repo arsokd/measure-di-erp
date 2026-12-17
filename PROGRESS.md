@@ -42,6 +42,12 @@ plan (1 safety net, 2 security review, 3 load test on DEMO only, 4 fixes,
   ravi, measuredichennai + anitha, dipanwita, subha; murugan = admin -
   **asked owner** whether that's intended (CLAUDE.md says only Developer,
   Director, Murugan are Super Admin).
+- **Apostrophe fix BUILT - on DEMO, waiting for owner's OK** (claude
+  `fab868e` + test update `549d13b`, demo `3b72089`+, CI green):
+  `window.jsArg` in js/store.js; 69 handlers in 15 files now pass names as
+  `${jsArg(x)}` (no quotes around it). New test "Apostrophe in a customer
+  name..." (D'Souza & Sons "Steel" <Unit 2>). Publish = cherry-pick both
+  commits onto origin/main. No rules/Cloud Shell step needed.
 - **NEW S2 found during the live check (OLD bug, not today's change)**:
   "Uncaught SyntaxError: missing ) after argument list" popup. Cause: 53
   inline buttons in 13 files build `onclick="fn('${escapeHtml(name)}')"`;

@@ -379,6 +379,19 @@ own dismiss logic.
   with no GSTIN/code still broke the bank dropdown the day after the
   GSTIN fix. When a "fixed" bug comes back, reproduce the data variants
   (duplicate WITH and WITHOUT GSTIN/code) in a scratch Playwright run.
+- **Values inside inline handlers: always `${jsArg(v)}`** (js/store.js,
+  since 2026-12-17), written WITHOUT quotes around it:
+  `onclick="openX(${jsArg(name)})"`. Never `onclick="fn('${escapeHtml(
+  name)}')"` - the browser decodes `&#39;` back to `'` before running the
+  handler, so "D'Souza" broke 69 buttons ("SyntaxError: missing ) after
+  argument list"). Tests that find buttons by onclick text must expect
+  double quotes (`fn("id")`) - read `getAttribute('onclick')`, not innerHTML.
+- **Security rules (since 2026-12-17)**: only an Admin creates users/{uid}
+  or changes its role/employeeId/approval flags; a login with no users
+  record is NOT `signedIn()`. Never reintroduce a browser-side write of
+  those fields. Emulator test: `fde/tools/rules.test.js` (every line PASS;
+  OPEN = known S2 still to fix). Before a rules deploy that could lock
+  people out, the owner runs `fde/tools/check-user-records.mjs`.
 - **Searchable dropdowns (tom-select) hide an option whose value is ''**
   and just say "No results found" - so a "nothing here" message placed
   as an empty option is invisible. Put such messages in a note under the
