@@ -1149,16 +1149,17 @@ function checkAuth(allowedRoles) {
     }
   }
 
-  // Self-heal users/{uid} — the doc server-side functions (e.g. the
-  // reset-password Netlify function) actually trust for authorization.
-  // It's normally only written once, by the "Create Login" flow on My
-  // Team — any account whose login predates that flow, or was created
-  // outside it, can be missing this doc (or holding a stale role)
-  // entirely, so a person can look like "Super Admin" everywhere in the
-  // UI yet be rejected server-side with "Forbidden." Firestore rules let
-  // a signed-in user write their own users/{uid} doc unconditionally
-  // (request.auth.uid == userId), so this is always safe to attempt —
-  // it can only ever correct this user's own record, never anyone else's.
+  // users/{uid} check - READ ONLY since 2026-12-17 (FDE Round 2, S1).
+  // This used to "self-heal" the doc by writing role / employeeId /
+  // approval flags from localStorage into it - but localStorage is
+  // editable by anyone with the browser's developer tools, and the rules
+  // let a user write their own doc, so any staff member could make
+  // themselves super_admin (and then reset the Director's password, since
+  // the reset-password function trusts this doc). The rules now refuse any
+  // self-change of those fields; only an Admin writes them (Employees page
+  // save, My Team -> Create Login). Here we only WARN when the doc and
+  // this browser disagree, so it shows up in the console / error log. It
+  // never writes, so "Switch Session User" can't touch it either.
   try {
     if (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser && window.db) {
       var realUid = firebase.auth().currentUser.uid;
@@ -1172,24 +1173,25 @@ function checkAuth(allowedRoles) {
         canViewAllLeads: localStorage.getItem('canViewAllLeads') === 'true'
       };
       window.db.collection('users').doc(realUid).get().then(function(snap) {
-        var existing = snap.exists ? snap.data() : {};
-        var needsWrite = !snap.exists;
-        if (!needsWrite) {
-          Object.keys(desiredUserDoc).forEach(function(k) {
-            if (existing[k] !== desiredUserDoc[k]) needsWrite = true;
-          });
+        if (!snap.exists) {
+          console.warn('This login has no users/' + realUid + ' record - an Admin must re-save this person on the Employees page (or Create Login) before the database lets them save anything.');
+          return;
         }
-        if (needsWrite) {
-          window.db.collection('users').doc(realUid).set(desiredUserDoc, { merge: true })
-            .then(function() { console.log('Self-healed users/' + realUid + ' authorization doc.'); })
-            .catch(function(errWrite) { console.warn('users/{uid} self-heal write failed:', errWrite); });
+        var existing = snap.data() || {};
+        var differs = Object.keys(desiredUserDoc).filter(function(k) {
+          // A flag missing on the server counts as "false".
+          var have = (existing[k] === undefined && desiredUserDoc[k] === false) ? false : existing[k];
+          return have !== desiredUserDoc[k];
+        });
+        if (differs.length) {
+          console.warn('Role/approval settings on this device differ from the server record (' + differs.join(', ') + '). The server record is what counts; an Admin can correct it by re-saving this person on the Employees page.');
         }
       }).catch(function(errRead) {
-        console.warn('users/{uid} self-heal read failed:', errRead);
+        console.warn('users/{uid} check failed:', errRead);
       });
     }
   } catch (eSelfHeal) {
-    console.warn('users/{uid} self-heal skipped:', eSelfHeal);
+    console.warn('users/{uid} check skipped:', eSelfHeal);
   }
 
   if (currentEmp && currentEmp.isActive === false) {
