@@ -35,7 +35,23 @@ plan (1 safety net, 2 security review, 3 load test on DEMO only, 4 fixes,
   tab seeds 5 fake records on live + saves locally only. S3: sheet-sync
   function has no login check; Telegram webhook no secret header; npm
   audit (1 critical/2 high, mostly server-side libs). Secrets scan clean.
-- **NEXT**: owner decides fix order (recommend S1 first, today) and
+- **S1 FIX BUILT - on DEMO, not live** (claude `35820b7`+`56e3d79`, demo
+  `d5138ef`+, CI green): firestore.rules - only Admin creates users/{uid}
+  or changes role/employeeId/approval flags (`protectedUserFieldsUnchanged`);
+  `signedIn()` now also needs a users/{uid} record (Create Login keeps
+  Firebase public sign-up ON, so a stranger could make a login and read
+  everything - closed). auth-guard.js users-doc "self-heal" is now
+  READ-ONLY (console warning only). Emulator test 26 pass + 2 known-open
+  S2. New read-only tool `fde/tools/check-user-records.mjs` lists logins
+  WITHOUT a users record (they'd lose access). **Owner steps**: (1) Cloud
+  Shell on the demo branch: run the check for `measure-di-erp-demo`, then
+  `firebase deploy --only firestore:rules --project measure-di-erp-demo`;
+  (2) try the demo (admin + a staff login, save a lead, change a role on
+  Employees); (3) OK -> push both commits to main -> owner runs the check
+  on LIVE, admin re-saves anyone MISSING, then live rules deploy. Not
+  in "Switch Session User" mode when doing it. Storage rules still allow
+  any bare login (later step: firestore.exists check).
+- **NEXT (after S1)**: owner decides fix order for the S2s and
   answers the 4 load-test questions (team size/peak, go-live date, ~10
   test logins on DEMO, demo on Blaze + up to ~Rs 500 OK). Fixes go demo
   -> OK -> main; rules changes also need a Cloud Shell rules deploy.
