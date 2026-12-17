@@ -22,8 +22,8 @@ plan (1 safety net, 2 security review, 3 load test on DEMO only, 4 fixes,
   for daily (7d) + weekly (14w) Firestore backups, restore drill into a
   separate `restore-drill` database (`fde/tools/count-collections.mjs`
   compares counts, read-only), rollback table, billing to-dos. Claude can't
-  run gcloud here (no Google login). Tag `golive-baseline-2026-12-17` =
-  known-good live code. **Owner to do parts A-E** (none done yet).
+  run gcloud here (no Google login). Known-good live code = commit
+  `48912fa` (pushing git TAGS is refused from this session - 403). **Owner to do parts A-E** (none done yet).
 - **Step 2 done**: `fde/01-security-audit.md` "ROUND 2". Rules tested on a
   local emulator (`fde/tools/rules.test.js`): 13 pass, 6 fail. **S1: any
   staff can self-promote to super_admin** (users/{uid} self-write is

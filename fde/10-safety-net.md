@@ -110,10 +110,10 @@ Three layers can be rolled back separately:
 |---|---|---|
 | Website (pages, buttons) | Firebase console → Hosting → release history → on the previous release: ⋮ → **Rollback**. OR ask Claude to `git revert` the bad commit and push `main` (auto-deploys in ~3 min). | 1 min / 5 min |
 | Security rules | Ask Claude for the previous `firestore.rules`; in Cloud Shell: `git pull` then `firebase deploy --only firestore:rules --project measure-di-erp-e79e9` | 5 min |
-| Cloud Functions (email, password reset) | Cloud Shell: `git checkout <previous tag>` then `firebase deploy --only functions --project measure-di-erp-e79e9`, then `git checkout main` | 10 min |
+| Cloud Functions (email, password reset) | Cloud Shell: `git checkout <known-good commit, e.g. 48912fa>` then `firebase deploy --only functions --project measure-di-erp-e79e9`, then `git checkout main` | 10 min |
 
-Release tags: `golive-baseline-2026-12-17` marks the live code as of this
-review — the known-good point to return to.
+Known-good point: commit `48912fa` = the live code as of this
+review (`git checkout 48912fa`). The owner can add a tag on GitHub (Releases).
 
 **Rollback drill (on the DEMO site, safe):** Netlify → site
 measuredi-k30-erp-demo → Deploys → click an older deploy → **Publish
