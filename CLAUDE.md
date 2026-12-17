@@ -311,6 +311,33 @@ hard-code an account number.
 - In the regression suite (no database) the app's sample records are all
   `_syncFailed` - count only your own records in offline tests.
 
+## Tour Report, Knowledge Centre, Morning Huddle (since 2026-12-16)
+
+- **Tour Report** lives ON the expense record (`exp.tourReport`), logic in
+  `js/tour-report.js` (`window.TourReport`). Travelling claims carry
+  `tripType` Outstation/Local; Outstation without a report gets status
+  'Tour Report Pending' (`TourReport.statusFor`) and is NOT routed to the
+  manager; saving the report releases it (`releasedStatus`). Any new code
+  that sets a travel claim's status must go through `statusFor`, and lists
+  that filter by status must know 'Tour Report Pending'.
+- **Knowledge Centre** (`knowledge-centre.html`, `js/knowledge-centre.js`,
+  `window.KC`): collections `knowledgeCentre` (content + the settings
+  record `kc_settings_huddle`) and `knowledgeAcks` (induction "read"
+  ticks). Owner rules: content by Measure DI team only (Admin/Super Admin
+  edit), NO PRICES (save refused by `KC._looksLikePrice`), EN/TA/HI with
+  English required and fallback to English. "Complaint redressal" = FAQ
+  content on objection handling/negotiation, not Service Tickets.
+- **Morning Huddle** = reminder only (`checkHuddleReminder` in
+  auth-guard.js): never block punch-in/out or DWM. Time/Meet link/on-off
+  from `kc_settings_huddle` (default 09:15, window -45/+15 min, Mon-Sat).
+  Skipped in test browsers unless `localStorage.forceHuddleReminder='1'`.
+- **A new Firestore collection = a rules change the owner must deploy by
+  hand in Cloud Shell, for BOTH projects** (`--project measure-di-erp-demo`
+  and `--project measure-di-erp-e79e9`; rules are deny-by-default and not
+  auto-deployed). Always tell them, demo first, production with the
+  `main` push. Prefer storing on an existing record when it fits (as the
+  Tour Report does) to avoid a rules change.
+
 ## Reminder popups (since 2026-12-14)
 
 Follow-ups Due, Commitments Due and Assigned Service Tickets share one
@@ -344,6 +371,23 @@ own dismiss logic.
   GSTIN, else number code (MDI/ADI) - a company record re-created in
   Master Data gets a new id (`company_<timestamp>`), which used to blank
   the logo/email/phone. Such a duplicate also breaks company filters.
+  Bank accounts match the same way (`_companyMatchKey`, since 2026-12-16 -
+  an account on one Measure DI record was invisible to the other). Any NEW
+  "is this record this company's?" check should use `_companyMatchKey`,
+  never compare raw `companyId` strings. Since 2026-12-17 the NAME is the
+  last fallback (contains "measuredi" or "aditya", not both): a duplicate
+  with no GSTIN/code still broke the bank dropdown the day after the
+  GSTIN fix. When a "fixed" bug comes back, reproduce the data variants
+  (duplicate WITH and WITHOUT GSTIN/code) in a scratch Playwright run.
+- **Searchable dropdowns (tom-select) hide an option whose value is ''**
+  and just say "No results found" - so a "nothing here" message placed
+  as an empty option is invisible. Put such messages in a note under the
+  box (see `populateCompanyBankSelect`'s `<selectId>-none-note`).
+- **Publishing one fix while `demo` holds unapproved features**: cherry-pick
+  just that commit onto a fresh `origin/main` worktree and push (done
+  2026-12-16 for the bank fix); never push the whole claude branch. Use a
+  NEW worktree folder name each time - a deleted scratchpad worktree stays
+  "registered" (`git worktree prune` first, or pick another path).
 - **This chat branch's docs can lag `main`**: `git fetch origin main` and
   edit PROGRESS/CLAUDE on top of `origin/main`, never copy an older
   branch copy over it.

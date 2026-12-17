@@ -13,7 +13,78 @@ hashes.
 
 ## Done
 
-### Director's 6 new requests (owner, 2026-12-16) - AGREED SCOPE, not built yet
+### Where things stand at end of 2026-12-17 (read this first)
+- Live = `main` app code `48912fa` (bank-dropdown 2nd fix, cherry-picked
+  alone; later commits docs). `demo` = Director's 3 features + both bank
+  fixes (`ba9bb48`). Claude branch `17169b3`. CI + deploy green.
+- **Waiting on owner**: (1) team confirms the live Bank box now shows HDFC
+  (after closing/reopening the app). If not → screenshots of Master Data →
+  Companies + Company Bank Account; (2) check Tour Report / Knowledge
+  Centre / Huddle on demo → OK → prod firestore.rules deploy → cherry-pick
+  `1d47a66` onto `main` (see the entry below); (3) huddle time + Meet
+  link; (4) Aditya's real bank account in Master Data (Aditya quotations
+  now show a red "No bank account found" note until it is added).
+- Older open items unchanged (see 2026-12-15 summary below).
+
+### Bank dropdown STILL "No results found" - 2nd fix LIVE (2026-12-17)
+Team called the owner: still failing after the 12-16 fix. Reproduced: a
+re-created Measure DI record with NO GSTIN/code wasn't recognised, so a
+bank account saved on it stayed hidden. `_letterheadKeyForCompany` now
+also matches by NAME (name/tradeName/quoteName contains "measuredi" or
+"aditya", not both). `populateCompanyBankSelect` now shows a red note
+under the box (`<selectId>-none-note`) when a company has no account,
+since the searchable dropdown only said "No results found". Test added.
+Live = `main` `48912fa` (cherry-pick alone; deploy + CI green, curl
+checked). Demo `ba9bb48`, claude branch `17169b3`.
+- **Waiting on owner**: team confirms it works. If NOT, get screenshots of
+  Master Data → Companies + Company Bank Account (can't read live data).
+
+### Quotation bank dropdown "No results found" - FIXED, LIVE (2026-12-16)
+Owner screenshot: new quotation's Bank Account box empty though Master Data
+has HDFC. Cause (reproduced offline): bank accounts were matched to the
+company by raw id, and live probably has Measure DI twice (a re-created
+record gets id `company_<timestamp>`) - an account saved on one record was
+invisible to quotations under the other. `getCompanyBankAccounts` now
+matches via `_companyMatchKey` (id, else GSTIN, else MDI/ADI code - same
+rule as the letterhead). Test added inside
+`testQuotationLetterheadPerCompany`. Owner OK'd → published ALONE (cherry-
+pick) to `main` `91287c8`, deploy + CI green, checked with curl. Also on
+demo (`4ce6e58`) and the claude branch (`2e2a5aa`).
+- **Asked owner**: which company the failing quotation had. If Aditya, the
+  fix doesn't apply - Aditya simply has no bank account in Master Data yet.
+- Duplicate Measure DI record may still upset the company FILTERS - the
+  Master Data → Companies screenshot is still wanted.
+
+### Director's requests BUILT - on DEMO, waiting for owner's OK (2026-12-16)
+- Commit `1d47a66` (claude branch, CI green) = `97b18de` on `demo`. NOT on
+  `main` yet - push only after the owner checks the demo and says OK.
+- **Tour Report** (`js/tour-report.js`): claim form has Trip Type
+  (Outstation/Local); Outstation claim = status "Tour Report Pending" (not
+  routed to manager) until the report is written; then normal flow
+  (≤₹15k auto-Approved, else Pending Manager Approval - existing rule).
+  Report lives ON the expense record (`exp.tourReport`). "📝 Tour Reports"
+  list on Expenses; Lead form shows "Past visits to this customer".
+- **Knowledge Centre** (`knowledge-centre.html`, People & HR menu): tabs
+  Product Catalogue / Induction Kit (Mark as read, admin progress table) /
+  FAQ (Product, Objection Handling, Negotiation). EN/TA/HI, admin-only
+  edit, price guard (₹/Rs/INR/"/-"). New collections `knowledgeCentre`,
+  `knowledgeAcks` (firestore.rules + sync list).
+- **Morning Huddle reminder** (`checkHuddleReminder` in auth-guard.js):
+  default 09:15, shown 45 min before → 15 min after, Mon-Sat, "OK, got it"
+  hides for the day; settings record `knowledgeCentre/kc_settings_huddle`
+  (time, Meet link, on/off) edited on the Knowledge Centre page.
+- **firestore.rules**: owner deployed to the DEMO project (2026-12-16,
+  "Done in Demo also"). PRODUCTION project still NOT deployed - do it
+  (`firebase deploy --only firestore:rules --project measure-di-erp-e79e9`
+  in Cloud Shell after `git pull`) right before/with the `main` push, or
+  the new collections are refused (deny-by-default).
+- **NEXT STEP**: owner checks the 3 features on the demo site → says "OK,
+  publish" → prod rules deploy → push `1d47a66` to `main` (fast-forward/
+  cherry-pick onto origin/main) → check Firebase deploy run + curl for
+  "Knowledge Centre</span>" on measure-di-k30-erp.web.app.
+- Then owner: add the Google Meet link + first content (live app).
+
+### Director's 6 new requests (owner, 2026-12-16) - agreed scope (now built, see above)
 Murugan's real-login quotation email test = **SUCCESS** (owner; route
 Gmail vs Brevo not yet confirmed). Mr. Ravichandran asked for:
 1) Product guide + catalogue for new joiners (+ YouTube video links),
