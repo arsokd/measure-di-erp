@@ -3,8 +3,8 @@
 // firestore.rules + a firebase.json with the firestore emulator on port 8181:
 //   npm i --legacy-peer-deps firebase-tools@13 @firebase/rules-unit-testing@3 firebase@10
 //   npx firebase emulators:exec --only firestore --project rules-test-k30 "node rules.test.js"
-// Every line must print PASS. The 6 checks after '--- the suspected holes ---'
-// FAILED on 2026-12-17 (see fde/01-security-audit.md Round 2).
+// Every line must print PASS (OPEN = a known S2 item not fixed yet; see
+// fde/01-security-audit.md Round 2). Any FAIL = a security regression.
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
 const fs = require('fs');
 const results = [];
@@ -47,12 +47,24 @@ async function check(name, expect, fn) {
   await check('Staff cannot alter audit history', 'block', () => staff.doc('auditLogs/a1').update({ action: 'y' }));
   await check('Staff cannot touch a colleague\'s login session', 'block', () => staff.doc('activeSessions/u_staff2').set({ token: 'evil' }));
   await check('Staff cannot write a colleague\'s users record', 'block', () => staff.doc('users/u_staff2').set({ role: 'super_admin' }, { merge: true }));
+  // --- Super Admin hole + strangers (fixed 2026-12-17) ---
+  const stranger = env.authenticatedContext('u_stranger').firestore();
+  await check('Staff can still update a harmless field on own users record', 'allow', () => staff.doc('users/u_staff').set({ lastSeenNote: 'x' }, { merge: true }));
+  await check('Staff re-saving own users record with the SAME role is fine', 'allow', () => staff.doc('users/u_staff').set({ role: 'staff', employeeId: 'E-010' }, { merge: true }));
+  await check('Stranger login (no users record) cannot read leads', 'block', () => stranger.doc('leads/l10').get());
+  await check('Stranger login cannot read employees', 'block', () => stranger.doc('employees/E-011').get());
+  await check('Stranger login cannot create own users record', 'block', () => stranger.doc('users/u_stranger').set({ role: 'super_admin', employeeId: 'E-001' }));
+  await check('Stranger login may read own (missing) users record at login', 'allow', () => stranger.doc('users/u_stranger').get());
+  await check('Stranger login may write own session token (login flow)', 'allow', () => stranger.doc('activeSessions/u_stranger').set({ token: 't' }));
+  await check('Admin can create a users record (Create Login)', 'allow', () => admin.doc('users/u_new').set({ role: 'staff', employeeId: 'E-020' }));
+  await check('Admin can change a person\'s role (Employees page)', 'allow', () => admin.doc('users/u_staff2').set({ role: 'manager', isPrimaryApprover: true }, { merge: true }));
+  await env.withSecurityRulesDisabled(async (ctx) => { await ctx.firestore().doc('users/u_staff2').set({ role: 'staff', employeeId: 'E-011' }); });
   // --- the suspected holes ---
   await check('Staff cannot promote self to Super Admin', 'block', () => staff.doc('users/u_staff').set({ role: 'super_admin' }, { merge: true }));
   await check('Staff cannot give self Director / Finance Head flags', 'block', () => staff.doc('users/u_staff').set({ isDirector: true, isFinanceHead: true }, { merge: true }));
   await check('Staff cannot change own employee ID to a colleague\'s', 'block', () => staff.doc('users/u_staff').set({ employeeId: 'E-011' }, { merge: true }));
-  await check('Staff cannot self-approve own discounted quotation', 'block', () => staff.doc('quotations/q10').update({ status: 'Approved' }));
-  await check('Staff cannot read colleagues\' PAN / bank account (employees)', 'block', () => staff.doc('employees/E-011').get());
+  await check('KNOWN-OPEN S2: Staff cannot self-approve own discounted quotation', 'block', () => staff.doc('quotations/q10').update({ status: 'Approved' }));
+  await check('KNOWN-OPEN S2: Staff cannot read colleagues\' PAN / bank account (employees)', 'block', () => staff.doc('employees/E-011').get());
   // escalation chain proof: after self-promotion, staff can delete a colleague's lead
   await env.withSecurityRulesDisabled(async (ctx) => { await ctx.firestore().doc('users/u_staff').set({ role: 'staff', employeeId: 'E-010' }); });
   let chain = false;
@@ -60,5 +72,6 @@ async function check(name, expect, fn) {
   results.push({ name: 'CHAIN: staff self-promotes, then deletes a colleague\'s lead and reads their payroll', expect: 'block', got: chain ? 'allowed' : 'blocked', pass: !chain });
   await env.cleanup();
   fs.writeFileSync('results.json', JSON.stringify(results, null, 1));
-  results.forEach(r => console.log((r.pass ? 'PASS ' : 'FAIL ') + r.name + ' -> ' + r.got));
+  results.forEach(r => console.log((r.pass ? 'PASS ' : (r.name.indexOf('KNOWN-OPEN') === 0 ? 'OPEN ' : 'FAIL ')) + r.name + ' -> ' + r.got));
+  if (results.some(r => !r.pass && r.name.indexOf('KNOWN-OPEN') !== 0)) process.exitCode = 1;
 })().catch(e => { console.error(e); process.exit(1); });

@@ -4760,6 +4760,28 @@ async function testEmployeesSeedGuardAgainstDuplication(browser) {
 }
 
 // ---------------------------------------------------------------------
+// FDE Round 2 S1 (2026-12-17): the browser must never write its own
+// users/{uid} record (role/approval flags came from editable localStorage
+// -> anyone could become super_admin), and the rules must keep refusing a
+// self-change of the protected fields. Full rule behaviour is tested on the
+// emulator by fde/tools/rules.test.js; this guards against the code or the
+// rule quietly coming back.
+// ---------------------------------------------------------------------
+async function testNoSelfWriteOfUserRole() {
+  const failures = [];
+  const fs = require('fs');
+  const path = require('path');
+  const root = path.join(__dirname, '..');
+  const guard = fs.readFileSync(path.join(root, 'auth-guard.js'), 'utf8');
+  const rules = fs.readFileSync(path.join(root, 'firestore.rules'), 'utf8');
+  assertTrue(!/collection\('users'\)\.doc\(realUid\)\.set\(/.test(guard), 'auth-guard.js no longer writes its own users/{uid} record', failures);
+  assertTrue(/protectedUserFieldsUnchanged\(\)/.test(rules) && /'role', 'employeeId', 'isPrimaryApprover', 'isDirector', 'isFinalApprover', 'isFinanceHead', 'canViewAllLeads'/.test(rules), 'firestore.rules protects role/employeeId/approval flags from self-change', failures);
+  assertTrue(/match \/users\/\{userId\} \{[\s\S]*?allow create: if isLeadershipOrAdmin\(\);/.test(rules), 'firestore.rules lets only an Admin create a users record', failures);
+  assertTrue(/function signedIn\(\) \{\s*return request\.auth != null &&\s*exists\(/.test(rules), 'firestore.rules: a bare Firebase login without a users record is not "signed in"', failures);
+  return failures;
+}
+
+// ---------------------------------------------------------------------
 // checkAuth role self-heal: an employee record whose role field holds
 // anything other than the 4 values the app understands (super_admin/
 // admin/manager/staff) - e.g. a designation like "Engineer" ending up
@@ -8503,6 +8525,7 @@ const TESTS = [
   ['Seed guard: stale local defaultEmployees fallback never duplicates the real Firestore roster', testEmployeesSeedGuardAgainstDuplication],
   ['DWM tick/time/% rework: Include checkboxes, editable time pre-fill, Punch-In lock, real % Done, plan-changed flag', testDwmTickTimePercentAndPlanChanged],
   ['checkAuth self-heals an invalid employee role ("Engineer") to "staff" instead of looping on Unauthorized access', testCheckAuthNormalizesInvalidRole],
+  ['Security: browser never writes its own role/approval flags; rules refuse self-promotion', testNoSelfWriteOfUserRole],
   ['checkAuth normalizes an invalid role even before the employees record is cached locally (the field "Unauthorized access" race condition)', testCheckAuthNormalizesInvalidRoleWithNoEmployeeRecordYet],
   ['A login-time session-token write failure is surfaced as a visible, one-shot warning banner on the next page instead of only a console.warn nobody sees', testSessionTokenWriteFailureIsSurfacedOnNextPage],
   ['DWM "Reset Plan" button: clears ticks + deletes extras before Punch In, disappears once nothing to reset', testDwmResetPlanButton],
