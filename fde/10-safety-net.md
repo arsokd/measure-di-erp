@@ -14,7 +14,7 @@ Status column: fill in date + result as each part is done.
 | B | First backup confirmed to exist (next day) | Pending - 0 items on 2026-12-17 (expected), check 2026-12-18 |
 | C | Restore drill (backup restored into a COPY, counts compared) | Not yet |
 | D | Rollback drill (go back to the previous version of the site) | Not yet |
-| E | Billing: e-mandate / prepay + budget alerts | Not yet |
+| E | Billing: e-mandate / prepay + budget alerts | PART 2026-12-17 - budgets existed (live ₹500, demo ₹100, alerts 50/90/100% actual, email to billing admins); owner added forecast alert on live. Prepay (~₹1,000 by UPI via Transactions → Make a payment) still to do - owner will pay later |
 
 ---
 

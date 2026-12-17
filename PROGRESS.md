@@ -49,6 +49,15 @@ plan (1 safety net, 2 security review, 3 load test on DEMO only, 4 fixes,
   runs `gcloud firestore backups list --project=measure-di-erp-e79e9`,
   expects `state: READY`, then restore drill (part C), rollback drill (D),
   billing e-mandate + budget alerts (E).
+- **Billing safety (2026-12-17, part E)**: budgets already existed - live
+  `measure-di-erp-e79e9` ₹500/month (₹47 spent by 17 Dec), demo ₹100;
+  alerts 50/90/100% actual, emailed to billing admins
+  (measuredichennai inbox). Owner added a forecasted alert on live. NO
+  spend caps (they would pause the app - never enable). Card = Mastercard
+  ••9001, no backup, UPI listed. Plan agreed: prepay ~₹1,000 by UPI
+  (Billing → Transactions → Make a payment) so no auto card charge is
+  needed - **owner will pay later**; first check Transactions for any
+  balance due / declined charge.
 - **Apostrophe fix LIVE (2026-12-17)**: owner OK'd; cherry-picked alone to
   `main` (`332a494` + `dec7286`), deploy + CI green, curl confirms
   `window.jsArg` live. Ask the team to tell us if the red "Something
