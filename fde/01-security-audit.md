@@ -1,4 +1,79 @@
 # Security & Code Audit — K-30 ERP (Measure DI)
+
+## ROUND 2 — 2026-12-17 (before full-team daily use)
+Mode: review only. Nothing on the live app or live data was changed. Rules
+were tested on a LOCAL emulator copy (`fde/tools/rules.test.js`).
+Severity: S1 critical / S2 major / S3 minor / S4 cosmetic.
+
+### Rules test result: 13 PASS, 6 FAIL
+PASS: logged-out visitor blocked; unknown collection blocked (even admin);
+staff can't create a record in someone else's name, edit/delete a
+colleague's lead, delete own lead, read a colleague's payroll, edit Master
+Data or Knowledge Centre content, alter audit history, touch a colleague's
+login session or user record; staff CAN create own lead and tick own
+induction item.
+
+### Findings
+1. **S1 — Any staff member can make themselves Super Admin.** The
+   `users/{uid}` rule lets a person write their OWN user record with no
+   limit on which fields, and the app itself (`auth-guard.js` "self-heal")
+   copies `userRole`, `employeeId` and the approval flags from the
+   browser's own storage into that record. Anyone who opens the browser's
+   developer tools on a laptop can set themselves to `super_admin`,
+   Director, Finance Head, or take another employee's ID. Proven on the
+   emulator: self-promote → delete a colleague's lead → read their payroll
+   all ALLOWED. Worse: the password-reset Cloud Function trusts that same
+   record, so a self-promoted user could reset the Director's password
+   (account takeover). Not exploited as far as we know (needs deliberate
+   tampering), but must be closed before wider use.
+   **Fix plan:** rules allow a self-write only when role / flags /
+   employeeId stay the same as the admin-written employee record (or are
+   unchanged); role changes only by Admin. Then retest + demo + OK + live
+   rules deploy (Cloud Shell).
+2. **S2 — Every signed-in user can read every employee's PAN and bank
+   account number** (`employees` read = any signed-in user; the screen
+   hides them, the database does not). DPDP concern. Fix: move PAN/bank/
+   salary fields into an admin-only collection (needs care: several pages
+   read employees).
+3. **S2 — Approvals are enforced only on screen.** A staff member can
+   change the status of their OWN quotation/order/invoice to "Approved"
+   directly in the database (e.g. skip the >15% discount approval). Proven
+   on the emulator. Fix: rules check that only approvers may set approval
+   statuses/fields.
+4. **S2 — Credit notes / write-offs (AR adjustments) don't reach other
+   devices.** `arAdjustments` is saved to the database but is missing from
+   the live-sync list, so another person's screen never pulls it: the
+   amount a customer owes can differ by device. Fix: add to
+   `initRealtimeSyncAll` (one line) + test.
+5. **S2 — PG/BG Receivables tab shows 5 made-up sample records on the
+   live app** (e.g. "Adani Finance") and "Release" is saved only on that
+   one device (`saveCollection`, local only). Breaks the "never seed fake
+   records when the database is on" rule. Fix: no samples when online;
+   save with `saveRecord` + sync.
+6. **S3 — `/api/sheet-sync` accepts posts from anyone** (no login check)
+   and forwards them to the Google Sheet webhook if one is configured.
+   Fix: require the login token like the other functions.
+7. **S3 — Telegram webhook** checks the sender's Telegram user ID but not
+   Telegram's secret header. Fix: set a secret token on setWebhook and
+   check it.
+8. **S3 — Known issues in add-on packages**: website build has 7
+   (1 critical `websocket-driver`, 2 high `ws` / `dompurify`, 4 moderate);
+   Cloud Functions 1 high (`websocket-driver`). Mostly server-side denial-
+   of-service bugs in helper libraries, not the pages users open. Fix:
+   `npm audit fix` (safe kind) + rebuild + full test run.
+9. **Design note (unchanged from Round 1):** all sales records are
+   readable by every signed-in employee; file attachments likewise. The
+   Leads list hides others' leads on screen (owner rule 2026-12-11) but
+   the database does not. Confirm this is acceptable.
+
+### Pass
+- **Secrets:** full git history scanned for private keys, API keys
+  (OpenAI/Brevo/Telegram/GitHub/AWS patterns), `.env`, service-account
+  JSON, `.pem` — none found.
+- **Rules vs code:** every collection the code reads/writes has its own
+  rule; deny-by-default catch-all works.
+- **Cloud Functions:** 6 of 8 verify the login token; password reset and
+  legacy-password cleanup also require Admin (but see finding 1).
 Date: 2026-11-22 | Mode: TEST ONLY (no live writes/edits/deletes performed)
 
 ## Secrets (Pass)
