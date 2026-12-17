@@ -42,7 +42,11 @@ plan (1 safety net, 2 security review, 3 load test on DEMO only, 4 fixes,
   ravi, measuredichennai + anitha, dipanwita, subha; murugan = admin -
   **asked owner** whether that's intended (CLAUDE.md says only Developer,
   Director, Murugan are Super Admin).
-- **Apostrophe fix BUILT - on DEMO, waiting for owner's OK** (claude
+- **Apostrophe fix LIVE (2026-12-17)**: owner OK'd; cherry-picked alone to
+  `main` (`332a494` + `dec7286`), deploy + CI green, curl confirms
+  `window.jsArg` live. Ask the team to tell us if the red "Something
+  didn't work" popup ever comes back.
+- (history) Apostrophe fix was built on DEMO first (claude
   `fab868e` + test update `549d13b`, demo `3b72089`+, CI green):
   `window.jsArg` in js/store.js; 69 handlers in 15 files now pass names as
   `${jsArg(x)}` (no quotes around it). New test "Apostrophe in a customer
