@@ -13,6 +13,20 @@ hashes.
 
 ## Done
 
+### Quotation email popup: Gmail API off + bad CC - both FIXED (2026-12-18)
+Popup on sending a quotation: (1) "Gmail API has not been used in project
+805261041805" (= measure-di-erp-e79e9; the API was never switched on) ->
+owner ENABLED it (screenshot confirmed, as measuredichennai@gmail.com).
+(2) Brevo "email is not valid in cc": default CC guessed the rep's email
+from their NAME (e.g. "Murugan K." -> invalid "murugank.@measuredi.com").
+Now the rep's real email from Employees is used, and
+`BrevoMailer.cleanEmailList` (js/email-service.js) cleans CC/BCC for both
+Gmail and Brevo routes (; / spaces OK, duplicates and invalid entries
+dropped). Test `testEmailCcCleanup`. LIVE: `main` `946793a` (cherry-pick
+alone, deploy green, curl checked); demo `8f066bc`; claude `b6bf734`.
+- **Waiting on owner**: a real @measuredi.com login sends one quotation
+  again - Sender should now show the person's own mailbox (= Gmail works).
+
 ### FDE Round 2 - production-readiness review (2026-12-17) - IN PROGRESS
 Owner: app goes "very very live" for the whole team in the coming days;
 asked for the FDE + load-test skills, approved Steps 1 and 2 of a 6-step
