@@ -24,8 +24,16 @@ Now the rep's real email from Employees is used, and
 Gmail and Brevo routes (; / spaces OK, duplicates and invalid entries
 dropped). Test `testEmailCcCleanup`. LIVE: `main` `946793a` (cherry-pick
 alone, deploy green, curl checked); demo `8f066bc`; claude `b6bf734`.
-- **Waiting on owner**: a real @measuredi.com login sends one quotation
-  again - Sender should now show the person's own mailbox (= Gmail works).
+- **Key finding**: Gmail sending has NEVER worked until now. The 15 Dec
+  "success" (owner's screenshot) was sent by Brevo - sender
+  `measuredichennai@11951435.brevosend.com`. The popup only appears when
+  BOTH routes fail, so the Gmail failure was hidden until a bad CC also
+  broke Brevo. Explained to owner.
+- **NEXT / waiting on owner**: Murugan (real login, app reopened) sends a
+  test quotation to the owner's personal email (owner asking him now).
+  Sender `murugan@measuredi.com` + in his Gmail Sent = Gmail works -> move
+  Gmail-native-sending to Done. Still `...brevosend.com` or a popup -> get
+  the popup screenshot (wait 5-10 min first: API enable propagation).
 
 ### FDE Round 2 - production-readiness review (2026-12-17) - IN PROGRESS
 Owner: app goes "very very live" for the whole team in the coming days;

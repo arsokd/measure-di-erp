@@ -373,6 +373,19 @@ own dismiss logic.
   Cloud Functions' Google IPs change, so never just authorise one IP:
   Brevo → Settings → Security → Authorized IPs → "API keys" must stay
   **Deactivated** (turned off by owner 2026-12-15; SMTP keys also off).
+- **Which route sent an email? Read the SENDER line, never trust "it
+  arrived"** (learned 2026-12-18). Gmail route = the person's own
+  `@measuredi.com` mailbox (and it's in their Sent folder); Brevo backup =
+  `...@<id>.brevosend.com` / "Measure DI Systems & Services". The app
+  falls back to Brevo SILENTLY - the error popup only appears when BOTH
+  fail - so a broken Gmail route can hide for weeks (it did: the Gmail API
+  was never enabled in `measure-di-erp-e79e9` until 2026-12-18). Ask the
+  owner for a screenshot of the sender line when confirming Gmail works.
+- **Brevo refuses the WHOLE email if one CC/BCC address is invalid**
+  ("email is not valid in cc"). All CC/BCC go through
+  `BrevoMailer.cleanEmailList` (js/email-service.js) in both routes; never
+  build an email address by guessing from a person's name - read
+  `employees[].email`.
 - **Record dates are often DD/MM/YYYY** (e.g. quotations `createdDate`):
   never `new Date(str)` on them (Invalid Date → random sort order). Use
   `RevOpsStore._parseAnyDate()`; quotation lists sort with
