@@ -418,6 +418,33 @@ async function testQuoteSortAndLetterheadByGstin(browser) {
   return failures;
 }
 
+// Email CC clean-up (2026-12-18): Brevo refused a quotation email with
+// "email is not valid in cc" - one bad CC entry (e.g. a guessed
+// "name.@measuredi.com") sinks the whole send. The mailer now drops
+// invalid entries, accepts ; / spaces / new lines and removes duplicates.
+async function testEmailCcCleanup(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(function () {
+    var M = window.BrevoMailer;
+    if (!M || !M.cleanEmailList) return { loaded: false };
+    return {
+      loaded: true,
+      a: M.cleanEmailList('rep.@example.com, a@example.com; A@example.com\nBoss <b@example.in>, junk, '),
+      b: M.cleanEmailList(['p@example.com', { email: 'q@example.com' }]),
+      c: M.cleanEmailList('')
+    };
+  });
+  assertTrue(r.loaded, 'Email CC clean-up: BrevoMailer.cleanEmailList exists on the Quotations page', failures);
+  assertTrue(r.a === 'a@example.com, b@example.in', 'Email CC clean-up drops bad/duplicate entries - got ' + r.a, failures);
+  assertTrue(r.b === 'p@example.com, q@example.com' && r.c === '', 'Email CC clean-up handles lists and empty - got ' + r.b + ' / ' + r.c, failures);
+  assertTrue(pageErrors.length === 0, 'Quotations: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
 // Tour Report (2026-12-16): an OUTSTATION travel claim waits as "Tour
 // Report Pending" (not sent to the manager) until its tour report is
 // written; local trips are unaffected; past visits are found by customer.
@@ -8751,6 +8778,7 @@ const TESTS = [
   ['AMC Quotes/Orders/Invoices/Contracts + Service Leads sync to the database; one-time rescue of browser-only records (no overwrite, no samples)', testLocalOnlyAmcRescue],
   ['Roadmap Weekly view: current month shows the latest week (not a future one); weekly productivity score not blank', testRoadmapWeeklyAnchor],
   ['Quotations newest first + letterhead for a re-created company record', testQuoteSortAndLetterheadByGstin],
+  ['Email CC clean-up: invalid/duplicate CC addresses dropped before sending', testEmailCcCleanup],
   ['Tour Report: outstation claims held until the report is written, past visits by customer', testTourReportOutstationGate],
   ['Knowledge Centre (catalogue, induction, FAQ, no prices, languages) + Morning Huddle reminder', testKnowledgeCentreAndHuddle],
   ['Bulk templates: AMC Company + salesperson columns, new Service Tickets template feeding the ticket scorecards', testBulkTemplatesAmcCompanyAndTickets]

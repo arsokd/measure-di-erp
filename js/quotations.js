@@ -2025,8 +2025,12 @@ var currentEditingQuoteId = null;
 
         // CC Email
         var ccInput = document.getElementById('inp-send-cc');
-        var salesRepEmail = (q.employeeName || 'sales').toLowerCase().replace(/\s+/g, '') + '@measuredi.com';
-        var defaultInternalCC = salesRepEmail + ', measuredichennai@gmail.com';
+        // Sales rep's REAL email from Employees (the old guess built from
+        // the name - e.g. "Murugan K." -> "murugank.@measuredi.com" - was
+        // not a valid address and made Brevo refuse the whole email).
+        var repEmp = (window.RevOpsStore.getCollection('employees') || []).find(function (e) { return e.employeeId === q.employeeId; });
+        var salesRepEmail = (repEmp && repEmp.email) ? String(repEmp.email).trim() : '';
+        var defaultInternalCC = (salesRepEmail ? salesRepEmail + ', ' : '') + 'measuredichennai@gmail.com';
 
         // Use CC marked in quotation if specified, otherwise default to sales rep and management
         if (q.ccEmails && q.ccEmails.trim()) {

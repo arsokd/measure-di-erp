@@ -9,6 +9,33 @@
 
 (function () {
   /**
+   * Turns whatever was typed in a To/CC/BCC box into a clean
+   * "a@x.com, b@y.com" list: accepts commas, semicolons, spaces or new
+   * lines as separators and "Name <a@x.com>" forms, drops duplicates and
+   * anything that isn't a real email address (Brevo refuses the WHOLE
+   * email with "email is not valid in cc" if even one entry is bad).
+   */
+  const EMAIL_RE = /^[A-Za-z0-9!#$%&'*+\/=?^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+\/=?^_`{|}~-]+)*@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
+  function cleanEmailList(value) {
+    const list = Array.isArray(value) ? value.map(v => (v && v.email) || v) : [value];
+    const seen = new Set();
+    const out = [];
+    const dropped = [];
+    list.forEach(item => {
+      String(item || '').split(/[,;\s]+/).forEach(part => {
+        let em = part.trim().replace(/^[<"'(]+|[>"'),.]+$/g, '');
+        if (!em) return;
+        if (!EMAIL_RE.test(em)) { dropped.push(part.trim()); return; }
+        const key = em.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push(em);
+      });
+    });
+    if (dropped.length) console.warn('[Mailer] Left out invalid address(es):', dropped);
+    return out.join(', ');
+  }
+  /**
    * Core function to dispatch email. Always routes through the server-side
    * Netlify function (/.netlify/functions/send-email) — the Brevo API key
    * lives only in that function's environment variables, never in the
@@ -18,14 +45,14 @@
     const {
       to,
       toName = '',
-      cc = '',
-      bcc = '',
       subject,
       textContent = '',
       htmlContent = '',
       attachments = [],
       companyId = ''
     } = options;
+    const cc = cleanEmailList(options.cc);
+    const bcc = cleanEmailList(options.bcc);
 
     if (!to) {
       throw new Error('Recipient email (to) is required.');
@@ -111,9 +138,9 @@
    * with the client's replies. Only works for @measuredi.com mailboxes.
    */
   async function sendEmailViaGmail(options) {
+    const cc = cleanEmailList(options.cc);
     const {
       to,
-      cc = '',
       subject,
       textContent = '',
       htmlContent = '',
@@ -533,6 +560,7 @@
     sendViaGmailWithFallback,
     sendTicketEmail,
     sendQuotationEmail,
-    sendInvoiceEmail
+    sendInvoiceEmail,
+    cleanEmailList
   };
 })();
