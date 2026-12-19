@@ -211,6 +211,21 @@ Other sales pages (Quotations, Orders...) only restrict role "staff".
   decides (the FY filter used to wipe the comparison period, so trend
   badges always said "New"); FY check is only the fallback.
 
+## Sales Funnel card (owner decision 2026-12-19)
+
+- Executive Dashboard has ONE "Sales Funnel" card, tabs Open Pipeline /
+  Conversion (replaced two funnels that disagreed). All its numbers come
+  from `RevOpsStore.getSalesFunnelMetrics(leads, {orders, quotations})`;
+  never re-compute funnel numbers in the page. Open pipeline = Contacted..
+  Negotiation ONLY; Order Received + Won = "booked" (never pipeline
+  value). Weighted forecast weights 10/30/50/80%.
+- Leads carry `stageEnteredFor/stageEnteredAt/stageDates/wonDate/
+  lostAtStage`, set by `_stampLeadStage` (saveRecord for 'leads'). Code
+  that changes a lead's stage IN PLACE on the cached object (like
+  `advanceLeadStage`, mark-lost) must call `_stampLeadStage(lead, null,
+  oldStage)` itself - saveRecord can't see the old stage then. Never
+  invent dates for old leads.
+
 ## Saving data: saveRecord, never saveCollection (found 2026-12-11)
 
 - `RevOpsStore.saveCollection()` is LOCAL ONLY (this browser). Any user
@@ -424,6 +439,9 @@ own dismiss logic.
   2026-12-16 for the bank fix); never push the whole claude branch. Use a
   NEW worktree folder name each time - a deleted scratchpad worktree stays
   "registered" (`git worktree prune` first, or pick another path).
+  Such a cherry-pick usually conflicts in the regression-test file (demo-
+  only tests sit next to yours): keep only your own test + list entry, and
+  resolve with Read/Edit (the privacy plugin blocks Bash naming that file).
 - **This chat branch's docs can lag `main`**: `git fetch origin main` and
   edit PROGRESS/CLAUDE on top of `origin/main`, never copy an older
   branch copy over it.
