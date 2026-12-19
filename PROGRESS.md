@@ -13,7 +13,13 @@ hashes.
 
 ## Done
 
-### ONE Sales Funnel card on the Executive Dashboard - ON DEMO, waiting for owner's OK (2026-12-19)
+### ONE Sales Funnel card on the Executive Dashboard - LIVE (2026-12-19)
+**Owner said "build on live too" -> published ALONE (cherry-pick) to `main`
+`25ff03b` (test-file conflict: kept only the funnel test, main has no
+Tour Report/KC tests); Firebase deploy + CI green; curl confirms live
+`getSalesFunnelMetrics` + the new card.** Ask the team for feedback; the
+"Stuck > 90 days" list will be long at first (old deals count from creation).
+(Notes below written while it was on demo.)
 Owner found the two side-by-side funnels confusing (sent a screenshot +
 a React-app prompt). Found: both used the SAME leads (created in the
 period); "Live Sales Pipeline" counted the 122 Won deals as "Active Deals"
@@ -37,9 +43,7 @@ INSIDE the app (not a separate React app / mock data / CSV upload).
   just get the marker), so stage-of-loss/days-in-stage fill in over time.
   No new collection -> no rules deploy needed.
 - Test `testSalesFunnelCard`; User Guide EN/TA/HI updated.
-- **NEXT**: owner checks the Dashboard on the demo site -> OK -> cherry-
-  pick `be7181c` onto origin/main (demo also still holds the Director's 3
-  features, so do NOT push all of demo).
+- (done) Published to main as `25ff03b` - see top of this entry.
 
 ### Quotation email popup: Gmail API off + bad CC - both FIXED (2026-12-18)
 Popup on sending a quotation: (1) "Gmail API has not been used in project
