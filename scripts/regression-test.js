@@ -445,6 +445,74 @@ async function testEmailCcCleanup(browser) {
   return failures;
 }
 
+// Sales Funnel card (2026-12-19): ONE card, two tabs. Open Pipeline =
+// stages 1-4 only (Order Received/Won are "booked", never pipeline),
+// weighted forecast, stuck deals; Conversion = cohort reach + win/loss
+// with Order Received = Won; sales cycle from linked orders; stage dates
+// stamped only on real changes.
+async function testSalesFunnelCard(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    if (!S || !S.getSalesFunnelMetrics || typeof renderSalesFunnel !== 'function') return { loaded: false };
+    var mk = function(id, st, val, created, extra) { return Object.assign({ id: id, customerName: 'Funnel ' + id, status: st, stage: st, estimatedValue: val, createdDate: created, vertical: 'Sales' }, extra || {}); };
+    var rd = new Date(Date.now() - 5 * 86400000); // recent: never "stuck", whenever the suite runs
+    var recent = ('0' + rd.getDate()).slice(-2) + '/' + ('0' + (rd.getMonth() + 1)).slice(-2) + '/' + rd.getFullYear();
+    var leads = [
+      mk('a', 'Contacted', 100, '05/03/2026'), mk('b', 'Qualified', 200, '05/03/2026'), mk('c', 'Quoted', 300, recent),
+      mk('d', 'Negotiation', 400, recent), mk('e', 'Order Received', 500, '01/10/2026'), mk('f', 'Won', 600, '01/09/2026'),
+      mk('g', 'Lost', 700, '01/09/2026', { lostAtStage: 'Quoted' }), mk('h', 'Lost', 800, '01/09/2026'),
+      mk('i', 'Postponed', 50, '01/09/2026'), mk('j', 'Trashed', 10, '01/09/2026')
+    ];
+    var m = S.getSalesFunnelMetrics(leads, {
+      orders: [{ id: 'o1', leadId: 'e', orderDate: '11/10/2026' }, { id: 'o2', quotationId: 'q1', orderDate: '2026-09-21' }],
+      quotations: [{ id: 'q1', leadId: 'f' }], today: new Date(2026, 11, 19)
+    });
+    var old = { id: 's2', status: 'Quoted', stage: 'Quoted' };
+    var same = Object.assign({}, old, { notes: 'x' }); S._stampLeadStage(same, old);
+    var lost = Object.assign({}, old, { status: 'Lost', stage: 'Lost' }); S._stampLeadStage(lost, old);
+    window.currentPeriodInfo = { label: 'Test Period' };
+    try { localStorage.removeItem('salesFunnelMode'); } catch (e) {}
+    renderSalesFunnel(leads, { label: 'Test Period' });
+    var openText = document.getElementById('sales-funnel-card').innerText;
+    onFunnelStageClick('stuck');
+    var stuckRows = document.querySelectorAll('#funnel-drilldown-box tbody tr').length;
+    setSalesFunnelMode('conversion');
+    var convText = document.getElementById('sales-funnel-card').innerText;
+    setSalesFunnelMode('open');
+    return {
+      loaded: true, open: [m.open.count, m.open.value, m.open.weightedForecast, m.open.stuck.count],
+      booked: [m.booked.count, m.booked.value], lost: [m.lost.count, m.lost.stageKnown, m.lost.stageUnknown],
+      reached: m.cohort.reached.join(','), win: Math.round(m.cohort.winRate), overall: Math.round(m.cohort.overallConv), cycle: m.cohort.avgSalesCycle,
+      sameDated: !!same.stageEnteredAt, sameMarker: same.stageEnteredFor, lostAt: lost.lostAtStage,
+      openText: openText, stuckRows: stuckRows, convText: convText,
+      oldCards: !!document.getElementById('salesConversionFunnelContainer')
+    };
+  });
+  assertTrue(r.loaded, 'Sales Funnel: getSalesFunnelMetrics + renderSalesFunnel exist on the Dashboard', failures);
+  if (r.loaded) {
+    assertEqual(JSON.stringify(r.open), JSON.stringify([4, 1000, 540, 2]), 'Sales Funnel: open = stages 1-4 only (count, value, weighted forecast 10/30/50/80%, stuck > 90 days)', failures);
+    assertEqual(JSON.stringify(r.booked), JSON.stringify([2, 1100]), 'Sales Funnel: Order Received + Won are "booked", not pipeline', failures);
+    assertEqual(JSON.stringify(r.lost), JSON.stringify([2, 1, 1]), 'Sales Funnel: lost split into recorded / unrecorded loss stage', failures);
+    assertEqual(r.reached, '8,6,5,3,2,1', 'Sales Funnel: conversion reach per stage (lost counted up to lostAtStage)', failures);
+    assertEqual(r.win + '/' + r.overall, '50/25', 'Sales Funnel: win rate = booked/(booked+lost), overall = booked/all', failures);
+    assertEqual(r.cycle, 15, 'Sales Funnel: sales cycle from lead created to its first linked order', failures);
+    assertTrue(!r.sameDated && r.sameMarker === 'Quoted', 'Sales Funnel: an old lead saved without a stage change gets no made-up stage date', failures);
+    assertEqual(r.lostAt, 'Quoted', 'Sales Funnel: marking Lost records the stage it was lost at', failures);
+    assertTrue(r.openText.indexOf('BOOKED - NOT PART OF THE OPEN PIPELINE') !== -1 || r.openText.indexOf('Booked - not part of the open pipeline') !== -1, 'Sales Funnel: Open Pipeline shows booked deals separately', failures);
+    assertTrue(r.openText.indexOf('Weighted Forecast') !== -1 || r.openText.indexOf('WEIGHTED FORECAST') !== -1, 'Sales Funnel: Open Pipeline has the Weighted Forecast card', failures);
+    assertEqual(r.stuckRows, 2, 'Sales Funnel: clicking Stuck lists the stuck deals', failures);
+    assertTrue(/win rate/i.test(r.convText) && r.convText.indexOf('Test Period') !== -1, 'Sales Funnel: Conversion tab shows win rate and the period in its definition line', failures);
+    assertTrue(!r.oldCards, 'Sales Funnel: the old separate conversion card is gone', failures);
+  }
+  assertTrue(pageErrors.length === 0, 'Dashboard (Sales Funnel): no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
 // Tour Report (2026-12-16): an OUTSTATION travel claim waits as "Tour
 // Report Pending" (not sent to the manager) until its tour report is
 // written; local trips are unaffected; past visits are found by customer.
@@ -8779,6 +8847,7 @@ const TESTS = [
   ['Roadmap Weekly view: current month shows the latest week (not a future one); weekly productivity score not blank', testRoadmapWeeklyAnchor],
   ['Quotations newest first + letterhead for a re-created company record', testQuoteSortAndLetterheadByGstin],
   ['Email CC clean-up: invalid/duplicate CC addresses dropped before sending', testEmailCcCleanup],
+  ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],
   ['Tour Report: outstation claims held until the report is written, past visits by customer', testTourReportOutstationGate],
   ['Knowledge Centre (catalogue, induction, FAQ, no prices, languages) + Morning Huddle reminder', testKnowledgeCentreAndHuddle],
   ['Bulk templates: AMC Company + salesperson columns, new Service Tickets template feeding the ticket scorecards', testBulkTemplatesAmcCompanyAndTickets]

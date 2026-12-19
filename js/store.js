@@ -1082,6 +1082,7 @@ Object.assign(window.RevOpsStore, {
     var items = this.getCollection(colName);
     var index = items.findIndex(function(it) { return it.id === sanitized.id || it.docId === sanitized.id; });
     var oldRecordForNotify = index >= 0 ? items[index] : null;
+    if (colName === 'leads') this._stampLeadStage(sanitized, oldRecordForNotify);
     if (index >= 0) {
       items[index] = Object.assign({}, items[index], sanitized);
     } else {
@@ -3545,6 +3546,7 @@ Object.assign(window.RevOpsStore, {
     var oldLeadState = JSON.parse(JSON.stringify(lead));
     lead.status = targetStage;
     lead.stage = targetStage;
+    this._stampLeadStage(lead, null, currentStage);
     if (extraFields) {
       Object.keys(extraFields).forEach(function(k) { lead[k] = extraFields[k]; });
     }
@@ -3876,6 +3878,183 @@ Object.assign(window.RevOpsStore, {
   },
 
   LEAD_WON_STAGES: ['Won', 'Order Received'],
+
+  // Stage dates on a lead (since 2026-12-19, owner's funnel request):
+  // stageEnteredFor = the stage the dates below belong to, stageEnteredAt
+  // = when it got there, stageDates = {stageName: 'YYYY-MM-DD'} first
+  // entry, wonDate, lostAtStage = the stage it was in when marked Lost.
+  // Only FUTURE changes are dated - an old lead saved for the first time
+  // just gets the marker, with no made-up date. knownPrevStage is for
+  // callers that changed the lead object in place (advanceLeadStage, mark
+  // lost) - the "old" record there is the same object, so it can't tell.
+  _stampLeadStage: function(rec, oldRec, knownPrevStage) {
+    if (!rec || typeof rec !== 'object') return rec;
+    var view = Object.assign({}, oldRec || {}, rec);
+    var stage = view.status || view.stage;
+    if (!stage || view.stageEnteredFor === stage) return rec;
+    var prev = knownPrevStage || view.stageEnteredFor || null;
+    var changed = !!knownPrevStage || !oldRec || !!view.stageEnteredFor;
+    if (!changed && oldRec !== rec) {
+      var oldStage = oldRec.status || oldRec.stage;
+      if (oldStage && oldStage !== stage) { changed = true; prev = oldStage; }
+    }
+    rec.stageEnteredFor = stage;
+    if (!changed) return rec; // old lead, first save: date unknown
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var day = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+    rec.stageEnteredAt = now.toISOString();
+    var dates = Object.assign({}, view.stageDates || {});
+    if (!dates[stage]) dates[stage] = day;
+    rec.stageDates = dates;
+    if (stage === 'Won' && !view.wonDate) rec.wonDate = day;
+    if (stage === 'Lost' && !view.lostAtStage && prev && this.LEAD_PIPELINE_STAGES.indexOf(prev) !== -1) {
+      rec.lostAtStage = prev;
+    }
+    return rec;
+  },
+
+  // ONE place for every Sales Funnel number on the Executive Dashboard
+  // (owner 2026-12-19: the two old funnels disagreed and confused).
+  // Owner rule (2026-12-11): "Order Received" = Won, so the OPEN pipeline
+  // is Contacted..Negotiation only; Order Received + Won are "booked".
+  // opts: { orders, quotations, today (Date), stuckDays (default 90) }.
+  getSalesFunnelMetrics: function(leads, opts) {
+    var self = this;
+    opts = opts || {};
+    var stages = this.LEAD_PIPELINE_STAGES;
+    var openStages = ['Contacted', 'Qualified', 'Quoted', 'Negotiation'];
+    var weights = { 'Contacted': 0.10, 'Qualified': 0.30, 'Quoted': 0.50, 'Negotiation': 0.80 };
+    var today = opts.today || new Date();
+    var stuckDays = opts.stuckDays || 90;
+    var DAY = 86400000;
+    var valueOf = function(l) {
+      var v = parseFloat(l.estimatedValue || l.expectedValue || l.dealValue || 0);
+      return isNaN(v) ? 0 : v;
+    };
+    var daysSince = function(d) { return d ? Math.max(0, Math.floor((today - d) / DAY)) : null; };
+    var createdOf = function(l) { return self._parseAnyDate(l.createdDate || l.createdAt || l.date); };
+
+    // Earliest order date per lead (order.leadId, else its quotation's lead)
+    var quoteLead = {};
+    (opts.quotations || []).forEach(function(q) { if (q && q.id && q.leadId) quoteLead[q.id] = q.leadId; });
+    var firstOrderByLead = {};
+    (opts.orders || []).forEach(function(o) {
+      if (!o || o.isAmcOrder) return;
+      var lid = o.leadId || (o.quotationId && quoteLead[o.quotationId]);
+      var d = self._parseAnyDate(o.orderDate || o.createdAt);
+      if (!lid || !d) return;
+      if (!firstOrderByLead[lid] || d < firstOrderByLead[lid]) firstOrderByLead[lid] = d;
+    });
+
+    var res = {
+      stages: stages.slice(),
+      openStages: openStages.slice(),
+      stageLeads: stages.map(function() { return []; }),
+      open: { stages: [], count: 0, value: 0, avgDealSize: 0, avgAgeDays: null,
+              stuckDays: stuckDays, stuck: { count: 0, value: 0, leads: [] },
+              weightedForecast: 0, forecastByStage: [] },
+      booked: { count: 0, value: 0, orderReceived: { count: 0, value: 0 }, won: { count: 0, value: 0 }, leads: [] },
+      lost: { count: 0, value: 0, stageKnown: 0, stageUnknown: 0, leads: [] },
+      postponed: { count: 0, value: 0 },
+      trashed: { count: 0 },
+      cohort: null
+    };
+
+    var ageSum = 0, ageN = 0;
+    var stageAgeSum = openStages.map(function() { return 0; });
+    var stageAgeN = openStages.map(function() { return 0; });
+    var openCounts = openStages.map(function() { return 0; });
+    var openValues = openStages.map(function() { return 0; });
+    var reached = stages.map(function() { return 0; });
+    var cohortTotal = 0, cycleSum = 0, cycleN = 0;
+
+    (leads || []).forEach(function(l) {
+      if (!l) return;
+      var st = l.status || l.stage || 'Contacted';
+      var val = valueOf(l);
+      if (st === 'Trashed') { res.trashed.count++; return; }
+      if (st === 'Postponed') { res.postponed.count++; res.postponed.value += val; return; }
+      cohortTotal++;
+      var created = createdOf(l);
+
+      if (st === 'Lost') {
+        res.lost.count++; res.lost.value += val; res.lost.leads.push(l);
+        var li = l.lostAtStage ? stages.indexOf(l.lostAtStage) : -1;
+        if (li >= 0) res.lost.stageKnown++; else { res.lost.stageUnknown++; li = 0; }
+        for (var a = 0; a <= li; a++) reached[a]++;
+        return;
+      }
+      var idx = stages.indexOf(st);
+      if (idx === -1) idx = 0;
+      for (var b = 0; b <= idx; b++) reached[b]++;
+      res.stageLeads[idx].push(l);
+
+      if (self.LEAD_WON_STAGES.indexOf(st) !== -1) {
+        res.booked.count++; res.booked.value += val; res.booked.leads.push(l);
+        var key = st === 'Won' ? 'won' : 'orderReceived';
+        res.booked[key].count++; res.booked[key].value += val;
+        var sd = l.stageDates || {};
+        var bookedOn = firstOrderByLead[l.id] || self._parseAnyDate(sd['Order Received'] || sd['Won'] || l.wonDate);
+        if (created && bookedOn && bookedOn >= created) {
+          cycleSum += Math.floor((bookedOn - created) / DAY); cycleN++;
+        }
+        return;
+      }
+
+      // Open deal
+      var oi = openStages.indexOf(st);
+      if (oi === -1) oi = 0;
+      openCounts[oi]++; openValues[oi] += val;
+      res.open.count++; res.open.value += val;
+      res.open.weightedForecast += val * (weights[openStages[oi]] || 0);
+      var age = daysSince(created);
+      if (age !== null) { ageSum += age; ageN++; }
+      var entered = (l.stageEnteredFor === st && l.stageEnteredAt) ? self._parseAnyDate(l.stageEnteredAt) : null;
+      var inStage = entered ? daysSince(entered) : age; // unknown entry date -> since created
+      if (inStage !== null) { stageAgeSum[oi] += inStage; stageAgeN[oi]++; }
+      if (inStage !== null && inStage > stuckDays) {
+        res.open.stuck.count++; res.open.stuck.value += val; res.open.stuck.leads.push(l);
+      }
+    });
+
+    res.open.stages = openStages.map(function(name, i) {
+      return {
+        name: name, count: openCounts[i], value: openValues[i],
+        avgDaysInStage: stageAgeN[i] ? Math.round(stageAgeSum[i] / stageAgeN[i]) : null,
+        weight: weights[name], weighted: openValues[i] * weights[name]
+      };
+    });
+    res.open.forecastByStage = res.open.stages.map(function(s) { return { name: s.name, value: s.value, weight: s.weight, weighted: s.weighted }; });
+    res.open.avgDealSize = res.open.count ? res.open.value / res.open.count : 0;
+    res.open.avgAgeDays = ageN ? Math.round(ageSum / ageN) : null;
+
+    var steps = [];
+    for (var s = 0; s < stages.length - 1; s++) {
+      var from = reached[s], to = reached[s + 1];
+      steps.push({ from: stages[s], to: stages[s + 1],
+        conv: from ? (to / from) * 100 : null, drop: from ? ((from - to) / from) * 100 : null,
+        lostHere: from - to });
+    }
+    var bottleneck = -1, worst = -1;
+    steps.forEach(function(st, i) {
+      if (st.to === 'Won') return; // Order Received -> Won is not a drop (both booked)
+      if (st.drop !== null && reached[i] >= 3 && st.drop > worst) { worst = st.drop; bottleneck = i; }
+    });
+    var closed = res.booked.count + res.lost.count;
+    res.cohort = {
+      total: cohortTotal,
+      reached: reached,
+      steps: steps,
+      bottleneckStep: bottleneck,
+      overallConv: cohortTotal ? (res.booked.count / cohortTotal) * 100 : null,
+      winRate: closed ? (res.booked.count / closed) * 100 : null,
+      lossRate: closed ? (res.lost.count / closed) * 100 : null,
+      avgSalesCycle: cycleN ? Math.round(cycleSum / cycleN) : null,
+      salesCycleBasedOn: cycleN
+    };
+    return res;
+  },
 
   getLeadOutcome: function(lead) {
     var st = (lead && (lead.stage || lead.status)) || '';
@@ -5568,6 +5747,7 @@ Object.assign(window.RevOpsStore, {
     var oldState = JSON.parse(JSON.stringify(lead));
     lead.status = targetStage;
     lead.stage = targetStage;
+    this._stampLeadStage(lead, null, currentStage);
     if (targetStage === 'Lost') {
       lead.lostReason = reason;
       lead.lostRemarks = (note || '').trim();

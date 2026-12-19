@@ -583,8 +583,7 @@
         // RENDER CHARTS (Safely isolated)
         try { renderTimelineChart(rawOrders, selectedFy, selectedVertical, selectedEmpId, periodCompanyTarget, periodInfo); } catch(e1) { console.error("Timeline chart error:", e1); }
         try { renderVerticalDonutChart(currRev.verticals); } catch(e2) { console.error("Vertical donut chart error:", e2); }
-        try { renderPipelineFunnelChart(filteredLeads, false, periodInfo); } catch(e3) { console.error("Pipeline funnel error:", e3); }
-        try { renderSalesConversionFunnel(filteredLeads, periodInfo); } catch(e4) { console.error("Conversion funnel error:", e4); }
+        try { renderSalesFunnel(filteredLeads, periodInfo); } catch(e3) { console.error("Sales funnel error:", e3); }
         try { renderTeamContributionChart(employees, currRev.employees, selectedFy, periodRatio, periodInfo); } catch(e5) { console.error("Team contribution chart error:", e5); }
         try { renderPmsSnapshotWidgets(employees); } catch(e6) { console.error("PMS snapshot widgets error:", e6); }
       }
@@ -1458,715 +1457,333 @@
         });
       }
 
-      // GLOBAL STORE FOR FUNNEL LEADS & IN-VIEW VERTICAL FILTER
+      // ONE SALES FUNNEL CARD, TWO VIEWS (owner 2026-12-19). Replaces the
+      // old "Live Sales Pipeline" + "Sales Conversion Funnel" pair, which
+      // counted Won deals as "active" and confused everyone. Every number
+      // comes from RevOpsStore.getSalesFunnelMetrics() (js/store.js).
       window.masterFunnelLeads = [];
-      window.activeFunnelLeadsMap = {};
+      window.salesFunnelMetrics = null;
       window.selectedFunnelStage = null;
+
+      var FUNNEL_STAGE_COLORS = ['#2563EB', '#4F46E5', '#0284C7', '#D97706', '#0D9488', '#16A34A'];
+
+      function funnelEsc(v) {
+        return (typeof escapeHtml === 'function') ? escapeHtml(v == null ? '' : String(v)) : String(v == null ? '' : v);
+      }
+
+      function getSalesFunnelMode() {
+        var m = null;
+        try { m = localStorage.getItem('salesFunnelMode'); } catch (e) {}
+        return m === 'conversion' ? 'conversion' : 'open';
+      }
+
+      function setSalesFunnelMode(mode) {
+        try { localStorage.setItem('salesFunnelMode', mode === 'conversion' ? 'conversion' : 'open'); } catch (e) {}
+        renderSalesFunnelCard();
+      }
 
       function populateFunnelVerticalOptions(leads) {
         var selectEl = document.getElementById('funnel-vertical-select');
         if (!selectEl) return;
         var currentVal = selectEl.value || 'ALL';
-
         var verts = ['ALL', 'Sales', 'Service/Parts', 'Projects'];
-        var knownSet = new Set(['ALL', 'Sales', 'Service/Parts', 'Projects']);
-
-        if (leads && leads.length) {
-          leads.forEach(function(l) {
-            if (l.vertical && !knownSet.has(l.vertical)) {
-              knownSet.add(l.vertical);
-              verts.push(l.vertical);
-            }
-          });
-        }
-
-        var html = '';
-        verts.forEach(function(v) {
-          var label = v === 'ALL' ? 'All Verticals' : (v === 'Service/Parts' ? 'Service & Parts' : v);
-          var selected = (v === currentVal) ? 'selected' : '';
-          html += `<option value="${v}" ${selected}>${label}</option>`;
+        var knownSet = new Set(verts);
+        (leads || []).forEach(function(l) {
+          if (l.vertical && !knownSet.has(l.vertical)) { knownSet.add(l.vertical); verts.push(l.vertical); }
         });
-        selectEl.innerHTML = html;
+        selectEl.innerHTML = verts.map(function(v) {
+          var label = v === 'ALL' ? 'All Verticals' : (v === 'Service/Parts' ? 'Service & Parts' : v);
+          return '<option value="' + funnelEsc(v) + '"' + (v === currentVal ? ' selected' : '') + '>' + funnelEsc(label) + '</option>';
+        }).join('');
+      }
+
+      function filterFunnelLeadsByVertical(leads, selectedVertical) {
+        if (!selectedVertical || selectedVertical === 'ALL') return leads;
+        var target = selectedVertical.toLowerCase();
+        return leads.filter(function(l) {
+          var v = (l.vertical || '').toLowerCase();
+          var sv = (l.subVertical || '').toLowerCase();
+          if (target === 'service/parts' || target === 'service & parts' || target === 'service') {
+            return v.indexOf('service') !== -1 || v.indexOf('parts') !== -1 || sv.indexOf('service') !== -1 || sv.indexOf('spares') !== -1;
+          }
+          if (target === 'sales') return v.indexOf('sales') !== -1 || sv.indexOf('sales') !== -1;
+          if (target === 'projects') return v.indexOf('project') !== -1 || sv.indexOf('project') !== -1;
+          return v === target || sv === target;
+        });
+      }
+
+      // Called by the dashboard refresh with the period-scoped leads.
+      function renderSalesFunnel(leads, periodInfo) {
+        window.masterFunnelLeads = leads || [];
+        if (periodInfo) window.currentPeriodInfo = periodInfo;
+        populateFunnelVerticalOptions(window.masterFunnelLeads);
+        var selectEl = document.getElementById('funnel-vertical-select');
+        var topVertEl = document.getElementById('filter-vertical');
+        if (topVertEl && topVertEl.value !== 'All' && selectEl) selectEl.value = topVertEl.value;
+        renderSalesFunnelCard();
       }
 
       function onFunnelVerticalChange() {
-        if (window.masterFunnelLeads) {
-          renderPipelineFunnelChart(window.masterFunnelLeads, true);
-        }
+        renderSalesFunnelCard();
       }
 
-      function selectFunnelStagePill(idx) {
-        window.selectedFunnelStage = idx;
-
-        // Update pill UI styles
-        var allPill = document.getElementById('pill-stage-all');
-        if (allPill) {
-          if (idx === null) {
-            allPill.className = 'px-2.5 py-1 rounded-lg text-xs font-bold transition-all bg-indigo-600 text-white shadow-2xs';
-          } else {
-            allPill.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200 bg-white border border-slate-200 cursor-pointer';
-          }
-        }
-
-        window.RevOpsStore.LEAD_PIPELINE_STAGES.forEach(function(stageName, i) {
-          var pill = document.getElementById('pill-stage-' + i);
-          if (pill) {
-            if (idx === i) {
-              pill.className = 'px-2.5 py-1 rounded-lg text-xs font-bold transition-all bg-indigo-600 text-white shadow-2xs cursor-pointer';
-            } else {
-              pill.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200 bg-white border border-slate-200 cursor-pointer';
-            }
-          }
-        });
-
-        if (idx === null) {
-          var box = document.getElementById('funnel-drilldown-box');
-          if (box) box.classList.add('hidden');
-        } else {
-          renderFunnelStageDrilldown(idx);
-        }
-
-        if (window.masterFunnelLeads) {
-          renderPipelineFunnelChart(window.masterFunnelLeads, true);
-        }
-      }
-
-      // Helper: Parse Date String to Date object
-      function parseDateString(dateStr) {
-        if (!dateStr) return null;
-        if (dateStr instanceof Date) return dateStr;
-        var d = new Date(dateStr);
-        if (!isNaN(d.getTime())) return d;
-        var parts = String(dateStr).split(/[\/\-]/);
-        if (parts.length === 3) {
-          var p0 = parseInt(parts[0], 10);
-          var p1 = parseInt(parts[1], 10);
-          var p2 = parseInt(parts[2], 10);
-          if (p2 > 1000) return new Date(p2, p1 - 1, p0);
-          if (p0 > 1000) return new Date(p0, p1 - 1, p2);
-        }
-        return null;
-      }
-
-      function getDealAgeDays(deal) {
-        var dtStr = deal.stageEntryDate || deal.createdDate || deal.createdAt || deal.orderDate;
-        var dt = parseDateString(dtStr);
-        if (!dt) return 14;
-        var diff = Math.floor((new Date() - dt) / (1000 * 60 * 60 * 24));
-        return Math.max(1, diff);
-      }
-
-      function getSalesCycleDays(deal) {
-        var createDt = parseDateString(deal.createdDate || deal.createdAt || deal.orderDate);
-        var wonDt = parseDateString(deal.wonDate || deal.updatedAt || deal.orderDate);
-        if (createDt && wonDt && wonDt >= createDt) {
-          var diff = Math.floor((wonDt - createDt) / (1000 * 60 * 60 * 24));
-          return Math.max(1, diff);
-        }
-        return 18;
-      }
-
-      function getDealProbability(deal, stageIdx) {
-        if (typeof deal.probability === 'number') return deal.probability > 1 ? deal.probability / 100 : deal.probability;
-        if (deal.probability && !isNaN(parseFloat(deal.probability))) {
-          var p = parseFloat(deal.probability);
-          return p > 1 ? p / 100 : p;
-        }
-        var probs = [0.10, 0.30, 0.50, 0.80, 1.00];
-        return probs[stageIdx] !== undefined ? probs[stageIdx] : 0.20;
-      }
-
-      function getStageAvgDealAge(leadsInStage) {
-        if (!leadsInStage || leadsInStage.length === 0) return 0;
-        var sum = 0;
-        leadsInStage.forEach(function(l) {
-          sum += getDealAgeDays(l);
-        });
-        return Math.round(sum / leadsInStage.length);
-      }
-
-      // WIDGET 1: LIVE SALES PIPELINE CHART (FIXED CRM FUNNEL TEMPLATE & 8 ENTERPRISE KPI CARDS)
-      function renderPipelineFunnelChart(leads, isFilterTriggered, periodInfo) {
-        if (!isFilterTriggered) {
-          window.masterFunnelLeads = leads || [];
-          populateFunnelVerticalOptions(leads);
-        }
-
+      function renderSalesFunnelCard() {
+        var container = document.getElementById('pipelineFunnelContainer');
+        if (!container || !window.RevOpsStore) return;
+        var mode = getSalesFunnelMode();
         var selectEl = document.getElementById('funnel-vertical-select');
         var selectedVertical = selectEl ? selectEl.value : 'ALL';
+        var leads = filterFunnelLeadsByVertical(window.masterFunnelLeads || [], selectedVertical);
 
-        var activeLeads = window.masterFunnelLeads || leads || [];
+        var m = window.RevOpsStore.getSalesFunnelMetrics(leads, {
+          orders: window.RevOpsStore.getCollection('orders') || [],
+          quotations: window.RevOpsStore.getCollection('quotations') || []
+        });
+        window.salesFunnelMetrics = m;
 
-        // Synchronize with top vertical filter if present
-        var topVertEl = document.getElementById('filter-vertical');
-        if (topVertEl && topVertEl.value !== 'All' && !isFilterTriggered && selectEl) {
-          var topVal = topVertEl.value;
-          selectEl.value = topVal;
-          selectedVertical = topVal;
-        }
+        var pInfo = window.currentPeriodInfo;
+        var periodLabel = pInfo && pInfo.label ? pInfo.label : 'the selected period';
+        var periodEl = document.getElementById('pipeline-selected-period-display');
+        if (periodEl) periodEl.innerText = 'Selected Period: ' + periodLabel;
+        var vertText = (selectedVertical && selectedVertical !== 'ALL') ? (' (' + (selectedVertical === 'Service/Parts' ? 'Service & Parts' : selectedVertical) + ' only)') : '';
 
-        // Apply Vertical Filter inside the Funnel View
-        if (selectedVertical && selectedVertical !== 'ALL') {
-          activeLeads = activeLeads.filter(function(l) {
-            var v = (l.vertical || '').toLowerCase();
-            var sv = (l.subVertical || '').toLowerCase();
-            var target = selectedVertical.toLowerCase();
-            if (target === 'service/parts' || target === 'service & parts' || target === 'service') {
-              return v.indexOf('service') !== -1 || v.indexOf('parts') !== -1 || sv.indexOf('service') !== -1 || sv.indexOf('spares') !== -1;
-            }
-            if (target === 'sales') {
-              return v.indexOf('sales') !== -1 || sv.indexOf('sales') !== -1;
-            }
-            if (target === 'projects') {
-              return v.indexOf('project') !== -1 || sv.indexOf('project') !== -1;
-            }
-            return v === target || sv === target;
-          });
-        }
-
-        // Update Widget Header Date Period Subtitle Badge
-        var pInfo = periodInfo || window.currentPeriodInfo;
-        var periodDisplayEl = document.getElementById('pipeline-selected-period-display');
-        if (periodDisplayEl && pInfo) {
-          periodDisplayEl.innerText = 'Selected Period: ' + pInfo.label;
-        }
-
-        var stages = window.RevOpsStore.LEAD_PIPELINE_STAGES;
-        var stageCounts = stages.map(function() { return 0; });
-        var stageValues = stages.map(function() { return 0; });
-        var stageLeadsMap = stages.map(function() { return []; });
-
-        activeLeads.forEach(function(l) {
-          var st = l.status || l.stage || 'Contacted';
-          // Trashed/Lost/Postponed are closed-out exits, not a pipeline
-          // position - they don't appear anywhere on this active funnel,
-          // same as how a Lost lead was already excluded before.
-          var idx = stages.indexOf(st);
-          if (idx === -1) return;
-          var val = l.estimatedValue || l.expectedValue || l.dealValue || 0;
-          stageCounts[idx]++;
-          stageValues[idx] += val;
-          stageLeadsMap[idx].push(l);
+        // Toggle buttons
+        ['open', 'conversion'].forEach(function(k) {
+          var b = document.getElementById('funnel-mode-' + k);
+          if (!b) return;
+          var on = k === mode;
+          b.className = on ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-2xs' : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-white';
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
         });
 
-        window.activeFunnelLeadsMap = stageLeadsMap;
-
-        var totalValSum = stageValues.reduce((a, b) => a + b, 0);
-        var totalDealsSum = stageCounts.reduce((a, b) => a + b, 0);
-
-        var container = document.getElementById('pipelineFunnelContainer');
-        if (!container) return;
-
-        // Dynamic Funnel Stage Geometry (Proportional to Stage Deal Value)
-        var maxVal = Math.max.apply(null, stageValues) || 1;
-        var maxCount = Math.max.apply(null, stageCounts) || 1;
-
-        var stageGeometries = stages.map(function(st, idx) {
-          var y1 = 10 + idx * 72;
-          var y2 = y1 + 64;
-
-          var valRatio = totalValSum > 0 ? (stageValues[idx] / maxVal) : (totalDealsSum > 0 ? (stageCounts[idx] / maxCount) : 0.5);
-          var topW = Math.max(180, Math.round(180 + valRatio * 400));
-          
-          var botW;
-          if (idx < stages.length - 1) {
-            var nextValRatio = totalValSum > 0 ? (stageValues[idx + 1] / maxVal) : (totalDealsSum > 0 ? (stageCounts[idx + 1] / maxCount) : 0.4);
-            var nextTopW = Math.max(180, Math.round(180 + nextValRatio * 400));
-            botW = Math.max(140, Math.round(topW * 0.70 + nextTopW * 0.30));
-            if (botW >= topW) {
-              botW = Math.max(140, Math.round(topW * 0.85));
-            }
-          } else {
-            botW = Math.max(100, Math.round(topW * 0.65));
-          }
-
-          return { topW: topW, botW: botW, y1: y1, y2: y2 };
-        });
-
-        // Height grows with the stage count instead of a fixed number, so
-        // adding/removing a pipeline stage never clips or overlaps bars.
-        var svgHeight = 10 + (stages.length - 1) * 72 + 64 + 10;
-
-        var svgHtml = `
-          <div class="w-full relative select-none">
-            <svg viewBox="0 0 740 ${svgHeight}" class="w-full h-auto filter drop-shadow-lg overflow-visible" style="max-height: ${svgHeight + 10}px;">
-              <defs>
-                <linearGradient id="funnelGrad0" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#3b82f6" />
-                  <stop offset="100%" stop-color="#1d4ed8" />
-                </linearGradient>
-                <linearGradient id="funnelGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#6366f1" />
-                  <stop offset="100%" stop-color="#4338ca" />
-                </linearGradient>
-                <linearGradient id="funnelGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#0284c7" />
-                  <stop offset="100%" stop-color="#0369a1" />
-                </linearGradient>
-                <linearGradient id="funnelGrad3" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#f59e0b" />
-                  <stop offset="100%" stop-color="#b45309" />
-                </linearGradient>
-                <linearGradient id="funnelGrad4" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#14b8a6" />
-                  <stop offset="100%" stop-color="#0f766e" />
-                </linearGradient>
-                <linearGradient id="funnelGrad5" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#10b981" />
-                  <stop offset="100%" stop-color="#047857" />
-                </linearGradient>
-
-                <filter id="funnelGlow" x="-20%" y="-20%" width="140%" height="140%">
-                  <feGaussianBlur stdDeviation="4" result="blur" />
-                  <feComposite in="SourceGraphic" in2="blur" operator="over" />
-                </filter>
-              </defs>
-        `;
-
-        var centerX = 370;
-
-        stages.forEach(function(stageName, idx) {
-          var geom = stageGeometries[idx];
-          var count = stageCounts[idx];
-          var val = stageValues[idx];
-
-          var x1 = centerX - (geom.topW / 2);
-          var x2 = centerX + (geom.topW / 2);
-          var x3 = centerX + (geom.botW / 2);
-          var x4 = centerX - (geom.botW / 2);
-
-          var pathD = `M ${x1} ${geom.y1} L ${x2} ${geom.y1} L ${x3} ${geom.y2} L ${x4} ${geom.y2} Z`;
-
-          var isSelected = window.selectedFunnelStage === idx;
-          var strokeAttr = isSelected ? 'stroke="#ffffff" stroke-width="4" filter="url(#funnelGlow)"' : 'stroke="rgba(255,255,255,0.45)" stroke-width="1.5"';
-
-          var centerY = (geom.y1 + geom.y2) / 2;
-
-          // Fixed Funnel Stage polygon path with high contrast stage label, total value and active deal count (NO conversion percentages!)
-          svgHtml += `
-            <g class="funnel-stage-group cursor-pointer group transition-all duration-200" onclick="selectFunnelStagePill(${idx})" onmouseenter="showFunnelTooltip(event, ${idx}, ${totalValSum})" onmouseleave="hideFunnelTooltip()">
-              <path d="${pathD}" fill="url(#funnelGrad${idx})" ${strokeAttr} class="transition-all duration-300 group-hover:brightness-110 group-hover:scale-[1.01]" />
-              
-              <!-- High Contrast White Typography Overlay directly on funnel shape -->
-              <text x="${centerX}" y="${centerY - 4}" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="900" letter-spacing="0.8" style="filter: drop-shadow(0px 1px 2px rgba(0,0,0,0.6));" class="pointer-events-none">
-                ${stageName.toUpperCase()}
-              </text>
-              <text x="${centerX}" y="${centerY + 16}" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="800" style="filter: drop-shadow(0px 1px 2px rgba(0,0,0,0.6));" class="pointer-events-none">
-                ${formatINR(val)} &bull; ${count} Deal${count !== 1 ? 's' : ''}
-              </text>
-
-              <!-- Step Number Badge on Left -->
-              <g transform="translate(${x1 - 38}, ${centerY - 13})" class="pointer-events-none">
-                <circle cx="13" cy="13" r="13" fill="rgba(15, 23, 42, 0.88)" stroke="rgba(255,255,255,0.3)" stroke-width="1.5"/>
-                <text x="13" y="17" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="900">#${idx + 1}</text>
-              </g>
-            </g>
-          `;
-        });
-
-        svgHtml += `
-            </svg>
-            
-            <!-- Floating Hover Tooltip -->
-            <div id="funnel-tooltip" class="absolute hidden pointer-events-none z-30 bg-slate-900/95 text-white p-3.5 rounded-xl shadow-2xl border border-slate-700 backdrop-blur-md text-xs space-y-2 transform -translate-x-1/2 -translate-y-full transition-opacity duration-150 min-w-[240px]">
-            </div>
-          </div>
-        `;
-
-        container.innerHTML = svgHtml;
-
-        // 4 KPI CARDS BELOW LIVE PIPELINE FUNNEL
-        var statsContainer = document.getElementById('funnel-stats-row');
-        if (statsContainer) {
-          var avgDealVal = totalDealsSum > 0 ? (totalValSum / totalDealsSum) : 0;
-
-          // Average deal age across active deals
-          var totalAgeDays = 0;
-          var totalActiveLeadsCount = 0;
-          stages.forEach(function(stName, idx) {
-            var leadsInStage = stageLeadsMap[idx] || [];
-            leadsInStage.forEach(function(l) {
-              totalAgeDays += getDealAgeDays(l);
-              totalActiveLeadsCount++;
-            });
-          });
-          var avgDealAgeDays = totalActiveLeadsCount > 0 ? Math.round(totalAgeDays / totalActiveLeadsCount) : 12;
-
-          statsContainer.className = 'grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-4 border-t border-slate-100 text-left';
-          statsContainer.innerHTML = `
-            <div class="bg-slate-50 p-3 rounded-xl border-2 border-slate-400 shadow-2xs space-y-0.5">
-              <span class="block text-xs font-extrabold text-slate-500 uppercase tracking-wider">Pipeline Value</span>
-              <span class="text-base font-black text-slate-900 block">${formatINR(totalValSum)}</span>
-            </div>
-            <div class="bg-slate-50 p-3 rounded-xl border-2 border-indigo-400 shadow-2xs space-y-0.5">
-              <span class="block text-xs font-extrabold text-slate-500 uppercase tracking-wider">Active Deals</span>
-              <span class="text-base font-black text-indigo-700 block">${totalDealsSum} Deals</span>
-            </div>
-            <div class="bg-slate-50 p-3 rounded-xl border-2 border-sky-400 shadow-2xs space-y-0.5">
-              <span class="block text-xs font-extrabold text-slate-500 uppercase tracking-wider">Average Deal Size</span>
-              <span class="text-base font-black text-sky-700 block">${formatINR(avgDealVal)}</span>
-            </div>
-            <div class="bg-slate-50 p-3 rounded-xl border-2 border-amber-400 shadow-2xs space-y-0.5">
-              <span class="block text-xs font-extrabold text-slate-500 uppercase tracking-wider">Average Deal Age</span>
-              <span class="text-base font-black text-amber-700 block">${avgDealAgeDays} Days</span>
-            </div>
-          `;
+        var note = document.getElementById('funnel-definition-note');
+        if (mode === 'open') {
+          if (note) note.innerHTML = '<strong>Open Pipeline</strong> = deals still being worked (stages 1-4) among leads created in <strong>' + funnelEsc(periodLabel) + '</strong>' + funnelEsc(vertText) +
+            '. Order Received and Won are <strong>booked</strong> and shown separately below, not counted as pipeline. Lost, Postponed and Trashed are left out.';
+          container.innerHTML = buildOpenPipelineHtml(m);
+        } else {
+          if (note) note.innerHTML = '<strong>Conversion</strong> = all <strong>' + m.cohort.total + '</strong> leads created in <strong>' + funnelEsc(periodLabel) + '</strong>' + funnelEsc(vertText) +
+            ' (Postponed and Trashed left out), and how far each one got. Order Received counts as Won.';
+          container.innerHTML = buildConversionHtml(m);
         }
+        renderSalesFunnelKpis(m, mode);
+        updateFunnelPills();
 
-        // If a stage was already clicked/selected, re-render its drilldown table
         if (window.selectedFunnelStage !== null && window.selectedFunnelStage !== undefined) {
           renderFunnelStageDrilldown(window.selectedFunnelStage);
         }
       }
 
-      function showFunnelTooltip(e, idx, totalPipelineVal) {
-        var tooltip = document.getElementById('funnel-tooltip');
-        if (!tooltip) return;
-
-        var stages = window.RevOpsStore.LEAD_PIPELINE_STAGES;
-        var stageName = stages[idx];
-        var leads = (window.activeFunnelLeadsMap && window.activeFunnelLeadsMap[idx]) || [];
-        var count = leads.length;
-        var valSum = leads.reduce((acc, l) => acc + (l.estimatedValue || l.expectedValue || l.dealValue || 0), 0);
-        var avgDealVal = count > 0 ? (valSum / count) : 0;
-        var stageAvgAge = getStageAvgDealAge(leads);
-        var pctOfPipeline = totalPipelineVal > 0 ? ((valSum / totalPipelineVal) * 100).toFixed(1) : '0.0';
-
-        tooltip.innerHTML = `
-          <div class="font-extrabold text-sky-400 text-sm flex items-center justify-between border-b border-slate-700 pb-1.5 gap-3">
-            <span>Stage: ${stageName}</span>
-            <span class="text-[10px] bg-indigo-900/90 text-indigo-200 px-2 py-0.5 rounded-md font-bold">${pctOfPipeline}% of Pipeline</span>
-          </div>
-          <div class="space-y-1.5 pt-1 text-xs">
-            <div class="flex justify-between items-center space-x-4">
-              <span class="text-slate-300 font-medium">Active Deals:</span>
-              <span class="font-black text-indigo-300">${count}</span>
-            </div>
-            <div class="flex justify-between items-center space-x-4">
-              <span class="text-slate-300 font-medium">Pipeline Value:</span>
-              <span class="font-black text-white">${formatINR(valSum)}</span>
-            </div>
-            <div class="flex justify-between items-center space-x-4">
-              <span class="text-slate-300 font-medium">Average Deal Size:</span>
-              <span class="font-black text-emerald-400">${formatINR(avgDealVal)}</span>
-            </div>
-            <div class="flex justify-between items-center space-x-4">
-              <span class="text-slate-300 font-medium">Average Deal Age:</span>
-              <span class="font-black text-amber-300">${stageAvgAge} Days</span>
-            </div>
-            <div class="flex justify-between items-center space-x-4">
-              <span class="text-slate-300 font-medium">% of Total Pipeline Value:</span>
-              <span class="font-black text-sky-300">${pctOfPipeline}%</span>
-            </div>
-          </div>
-          <div class="text-[10px] text-slate-400 border-t border-slate-800 pt-1.5 italic text-center">
-            Click stage to view deal breakdown
-          </div>
-        `;
-
-        var rect = e.currentTarget.getBoundingClientRect();
-        var parentRect = tooltip.parentElement.getBoundingClientRect();
-        
-        var topPos = rect.top - parentRect.top + (rect.height / 2);
-        var leftPos = rect.left - parentRect.left + (rect.width / 2);
-
-        tooltip.style.top = topPos + 'px';
-        tooltip.style.left = leftPos + 'px';
-        tooltip.classList.remove('hidden');
-      }
-
-      function hideFunnelTooltip() {
-        var tooltip = document.getElementById('funnel-tooltip');
-        if (tooltip) tooltip.classList.add('hidden');
-      }
-
-      // WIDGET 2: SALES CONVERSION FUNNEL (COHORT CONVERSION, STAGE HISTORY & MONOTONIC WIDTH RULES)
-      function renderSalesConversionFunnel(leads, periodInfo) {
-        var container = document.getElementById('salesConversionFunnelContainer');
-        if (!container) return;
-
-        var activeLeads = leads || [];
-        var stages = window.RevOpsStore.LEAD_PIPELINE_STAGES;
-
-        // Calculate stage history / progressive cohort counts
-        var wonIdx = stages.length - 1;
-        var cCounts = stages.map(function() { return 0; });
-        var cValues = stages.map(function() { return 0; });
-        var lostInCohort = 0;
-        var totalCohortSalesCycleDays = 0;
-        var wonCohortCount = 0;
-        var forecastRevenue = 0;
-
-        activeLeads.forEach(function(l) {
-          var st = l.status || l.stage || 'Contacted';
-          // Trashed/Postponed are excluded from this cohort entirely - a
-          // Trashed lead was never a real opportunity, and a Postponed one
-          // is still open (neither won nor lost), so counting either here
-          // would distort the win/loss rate.
-          if (st === 'Trashed' || st === 'Postponed') return;
-
-          var isLost = (st === 'Lost');
-          if (isLost) lostInCohort++;
-
-          var idx = stages.indexOf(st);
-          if (idx === -1) idx = 0;
-
-          var val = l.estimatedValue || l.expectedValue || l.dealValue || 0;
-
-          // Determine maximum stage reached in cohort progression
-          var maxReached = idx;
-          if (isLost) {
-            maxReached = typeof l.lostAtStageIdx === 'number' ? l.lostAtStageIdx : Math.max(0, idx);
-          }
-
-          for (var i = 0; i <= maxReached; i++) {
-            cCounts[i]++;
-            cValues[i] += val;
-          }
-
-          if (idx === wonIdx && !isLost) {
-            wonCohortCount++;
-            totalCohortSalesCycleDays += getSalesCycleDays(l);
-          } else if (!isLost) {
-            var prob = getDealProbability(l, idx);
-            forecastRevenue += val * prob;
-          }
-        });
-
-        var c0 = cCounts[0];
-        var c4 = cCounts[wonIdx];
-
-        if (c0 === 0) {
-          container.innerHTML = `
-            <div class="bg-slate-50 border border-slate-200 p-6 rounded-2xl text-center space-y-2">
-              <div class="w-10 h-10 rounded-full bg-indigo-50 text-indigo-600 font-bold text-base flex items-center justify-center mx-auto">📊</div>
-              <h3 class="text-sm font-extrabold text-slate-800">No Deals Created in Selected Period</h3>
-              <p class="text-xs text-slate-500">Sales conversion analytics require deals created within the active filter date range.</p>
-            </div>
-          `;
-          return;
-        }
-
-        // Validation Rule: each stage's cohort count can only be <= the one before it
-        var isValid = c0 > 0;
-        for (var vi = 1; vi < cCounts.length && isValid; vi++) {
-          if (cCounts[vi - 1] < cCounts[vi]) isValid = false;
-        }
-
-        if (!isValid) {
-          container.innerHTML = `
-            <div class="bg-amber-50 border border-amber-200/80 p-6 rounded-2xl text-center space-y-2">
-              <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-800 font-bold text-lg flex items-center justify-center mx-auto">⚠️</div>
-              <h3 class="text-sm font-extrabold text-amber-900">Invalid Cohort Data</h3>
-              <p class="text-xs font-semibold text-amber-800">Historical deals detected.</p>
-              <p class="text-xs text-amber-700">Conversion Funnel cannot be calculated.</p>
-            </div>
-          `;
-          return;
-        }
-
-        // Conversion % Calculations
-        var overallConv = c0 > 0 ? (c4 / c0) * 100 : 0;
-        var totalClosed = c4 + lostInCohort;
-        var winRate = totalClosed > 0 ? (c4 / totalClosed) * 100 : (c0 > 0 ? (c4 / c0) * 100 : 0);
-        var lossRate = totalClosed > 0 ? (lostInCohort / totalClosed) * 100 : 0;
-        var avgSalesCycle = wonCohortCount > 0 ? Math.round(totalCohortSalesCycleDays / wonCohortCount) : 18;
-
-        // Render Conversion Funnel Blocks with Widths Decreasing Automatically according to remaining deals (NEVER INCREASES)
-        var maxW = 540;
-        var minW = 120;
-
-        var stageGeometries = stages.map(function(stName, idx) {
-          var ratio = cCounts[idx] / c0;
-          var nextRatio = idx < stages.length - 1 ? (cCounts[idx + 1] / c0) : ratio * 0.7;
-
-          var topW = Math.max(minW, Math.round(maxW * ratio));
-          var botW = Math.max(minW - 20, Math.round(maxW * nextRatio));
-
-          if (botW > topW) botW = topW; // Strict width decrease constraint
-
-          var y1 = 10 + idx * 60;
-          var y2 = y1 + 52;
-          return { topW: topW, botW: botW, y1: y1, y2: y2 };
-        });
-
-        var convSvgHeight = 10 + (stages.length - 1) * 60 + 52 + 10;
-
-        var svgHtml = `
-          <div class="w-full relative select-none">
-            <svg viewBox="0 0 600 ${convSvgHeight}" class="w-full h-auto filter drop-shadow-md overflow-visible" style="max-height: ${convSvgHeight + 10}px;">
-              <defs>
-                <linearGradient id="convGrad0" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient>
-                <linearGradient id="convGrad1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#6366f1"/><stop offset="100%" stop-color="#4338ca"/></linearGradient>
-                <linearGradient id="convGrad2" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#0284c7"/><stop offset="100%" stop-color="#0369a1"/></linearGradient>
-                <linearGradient id="convGrad3" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient>
-                <linearGradient id="convGrad4" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#14b8a6"/><stop offset="100%" stop-color="#0f766e"/></linearGradient>
-                <linearGradient id="convGrad5" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#10b981"/><stop offset="100%" stop-color="#047857"/></linearGradient>
-              </defs>
-        `;
-
-        var centerX = 300;
-        stages.forEach(function(stName, idx) {
-          var geom = stageGeometries[idx];
-          var count = cCounts[idx];
-          var overallPct = ((count / c0) * 100).toFixed(1);
-
-          var x1 = centerX - (geom.topW / 2);
-          var x2 = centerX + (geom.topW / 2);
-          var x3 = centerX + (geom.botW / 2);
-          var x4 = centerX - (geom.botW / 2);
-
-          var pathD = `M ${x1} ${geom.y1} L ${x2} ${geom.y1} L ${x3} ${geom.y2} L ${x4} ${geom.y2} Z`;
-          var centerY = (geom.y1 + geom.y2) / 2;
-
-          svgHtml += `
-            <g class="funnel-conv-group cursor-pointer group">
-              <path d="${pathD}" fill="url(#convGrad${idx})" stroke="rgba(255,255,255,0.4)" stroke-width="1.5" class="transition-all duration-300 group-hover:brightness-110" />
-              <text x="${centerX}" y="${centerY - 2}" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="900" letter-spacing="0.5" style="filter: drop-shadow(0px 1px 2px rgba(0,0,0,0.6));" class="pointer-events-none">
-                ${stName.toUpperCase()}
-              </text>
-              <text x="${centerX}" y="${centerY + 14}" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="800" style="filter: drop-shadow(0px 1px 2px rgba(0,0,0,0.6));" class="pointer-events-none">
-                ${count} Deals (${overallPct}%)
-              </text>
-            </g>
-          `;
-        });
-
-        svgHtml += `</svg></div>`;
-
-        // Step-by-Step Transition Cards - sm:grid-cols-5 is a literal class
-        // (not interpolated) so Tailwind's build-time scanner can see it;
-        // it matches stages.length - 1 as long as the pipeline stays 6 long.
-        var transitionsHtml = `<div class="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2">`;
-        for (var idx = 0; idx < stages.length - 1; idx++) {
-          var fromName = stages[idx];
-          var toName = stages[idx + 1];
-          var prevC = cCounts[idx];
-          var curC = cCounts[idx + 1];
-
-          var stepConv = prevC > 0 ? ((curC / prevC) * 100).toFixed(1) : '0.0';
-          var stepDrop = prevC > 0 ? (((prevC - curC) / prevC) * 100).toFixed(1) : '0.0';
-
-          transitionsHtml += `
-            <div class="bg-slate-50 border-2 border-slate-300 p-2 rounded-xl text-left space-y-1">
-              <span class="block text-xs font-extrabold text-slate-500 uppercase tracking-tight truncate">${fromName} &rarr; ${toName}</span>
-              <div class="flex items-center justify-between text-sm font-black">
-                <span class="text-emerald-700">${stepConv}% Conv</span>
-                <span class="text-rose-600">${stepDrop}% Drop</span>
+      function buildOpenPipelineHtml(m) {
+        var html = '';
+        var maxVal = 0;
+        m.open.stages.forEach(function(s) { if (s.value > maxVal) maxVal = s.value; });
+        m.open.stages.forEach(function(s, i) {
+          var barW = 100 - i * 12; // fixed funnel shape: never balloons
+          var share = m.open.value > 0 ? (s.value / m.open.value) * 100 : 0;
+          var shareW = maxVal > 0 ? Math.max(2, Math.round((s.value / maxVal) * 100)) : 0;
+          var days = s.avgDaysInStage === null ? '-' : s.avgDaysInStage + ' days';
+          var tip = s.name + ': ' + s.count + ' deal' + (s.count !== 1 ? 's' : '') + ', ' + formatINR(s.value) + ' (' + share.toFixed(1) + '% of open value). Average ' + days + ' in this stage. Click to see the deals.';
+          html += `
+            <div class="funnel-row grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_17rem] gap-2 items-center cursor-pointer group" data-stage="${i}" onclick="onFunnelStageClick(${i})" title="${funnelEsc(tip)}">
+              <div class="flex justify-center">
+                <div class="relative text-white text-center py-2.5 px-6 shadow-sm group-hover:brightness-110 transition-all ${window.selectedFunnelStage === i ? 'ring-4 ring-indigo-300' : ''}" style="width:${barW}%; background:${FUNNEL_STAGE_COLORS[i]}; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 14px 100%);">
+                  <div class="text-[11px] font-black tracking-wider uppercase">${i + 1}. ${funnelEsc(s.name)}</div>
+                  <div class="text-sm font-extrabold tabular-nums">${formatINR(s.value)} &bull; ${s.count} deal${s.count !== 1 ? 's' : ''}</div>
+                </div>
               </div>
+              <div class="text-xs text-slate-600 space-y-1 tabular-nums">
+                <div class="flex justify-between gap-2"><span>Share of open value</span><span class="font-bold text-slate-900">${share.toFixed(1)}%</span></div>
+                <div class="h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full rounded-full" style="width:${shareW}%; background:${FUNNEL_STAGE_COLORS[i]}"></div></div>
+                <div class="flex justify-between gap-2"><span>Avg time in this stage</span><span class="font-bold ${s.avgDaysInStage !== null && s.avgDaysInStage > m.open.stuckDays ? 'text-rose-700' : 'text-slate-900'}">${days}</span></div>
+              </div>
+            </div>`;
+        });
+
+        // Booked (Order Received + Won): its own strip, never part of the funnel shape
+        var b = m.booked;
+        html += `
+          <div class="pt-2">
+            <div class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider mb-1.5">Booked - not part of the open pipeline</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${[4, 5].map(function(idx) {
+                var part = idx === 4 ? b.orderReceived : b.won;
+                return `<button type="button" onclick="onFunnelStageClick(${idx})" class="text-left rounded-xl px-4 py-2.5 text-white shadow-sm hover:brightness-110 ${window.selectedFunnelStage === idx ? 'ring-4 ring-emerald-200' : ''}" style="background:${FUNNEL_STAGE_COLORS[idx]}">
+                  <div class="text-[11px] font-black tracking-wider uppercase">${idx + 1}. ${idx === 4 ? 'Order Received' : 'Won'}</div>
+                  <div class="text-sm font-extrabold tabular-nums">${formatINR(part.value)} &bull; ${part.count} deal${part.count !== 1 ? 's' : ''}</div>
+                </button>`;
+              }).join('')}
             </div>
-          `;
+          </div>`;
+
+        var left = [];
+        if (m.lost.count) left.push(`<button type="button" onclick="onFunnelStageClick('lost')" class="underline decoration-dotted hover:text-slate-800">Lost ${m.lost.count} (${formatINR(m.lost.value)})</button>`);
+        if (m.postponed.count) left.push('Postponed ' + m.postponed.count + ' (' + formatINR(m.postponed.value) + ')');
+        if (m.trashed.count) left.push('Trashed ' + m.trashed.count);
+        if (left.length) html += `<div class="text-xs text-slate-500 pt-1">Not shown above: ${left.join(' &bull; ')}</div>`;
+        return html;
+      }
+
+      function buildConversionHtml(m) {
+        var c = m.cohort;
+        if (!c.total) {
+          return `<div class="bg-slate-50 border border-slate-200 p-6 rounded-2xl text-center space-y-1">
+              <h3 class="text-sm font-extrabold text-slate-800">No leads created in this period</h3>
+              <p class="text-xs text-slate-500">Pick a wider period or another vertical.</p>
+            </div>`;
         }
-        transitionsHtml += `</div>`;
+        var html = '';
+        m.stages.forEach(function(name, i) {
+          var pct = (c.reached[i] / c.total) * 100;
+          var barW = Math.max(28, Math.round(pct)); // reached counts only go down, so the shape can't widen
+          var step = i > 0 ? c.steps[i - 1] : null;
+          var isBottleneck = step && c.bottleneckStep === i - 1;
+          var right;
+          if (!step) {
+            right = `<div>Starting group: <strong class="text-slate-900">${c.total}</strong> leads</div>`;
+          } else if (name === 'Won') {
+            // Order Received already counts as Won (owner rule) - the rest
+            // are booked, just not marked Won yet, so no "drop" here.
+            right = `<div>${c.reached[i]} of ${c.reached[i - 1]} booked deals marked Won; the rest are still at Order Received (already counted as won).</div>`;
+          } else {
+            right = `<div class="flex justify-between gap-2"><span>Moved on from ${funnelEsc(step.from)}</span><span class="font-bold text-emerald-700">${step.conv === null ? '-' : step.conv.toFixed(1) + '%'}</span></div>
+              <div class="flex justify-between gap-2"><span>Did not move on (${step.lostHere}: still open or lost)</span><span class="font-bold text-rose-700">${step.drop === null ? '-' : step.drop.toFixed(1) + '%'}</span></div>` +
+              (isBottleneck ? `<div class="inline-block mt-0.5 text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-300 rounded px-1.5 py-0.5">Biggest drop</div>` : '');
+          }
+          var tip = name + ': ' + c.reached[i] + ' of ' + c.total + ' leads got this far (' + pct.toFixed(1) + '%).';
+          html += `
+            <div class="funnel-row grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_17rem] gap-2 items-center ${isBottleneck ? 'bg-amber-50/70 rounded-xl' : ''}" title="${funnelEsc(tip)}">
+              <div class="flex justify-center">
+                <div class="text-white text-center py-2 px-6 shadow-sm" style="width:${barW}%; background:${FUNNEL_STAGE_COLORS[i]}; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 12px 100%);">
+                  <div class="text-[11px] font-black tracking-wider uppercase">${funnelEsc(name)}</div>
+                  <div class="text-sm font-extrabold tabular-nums">${c.reached[i]} deal${c.reached[i] !== 1 ? 's' : ''} (${pct.toFixed(1)}%)</div>
+                </div>
+              </div>
+              <div class="text-xs text-slate-600 space-y-0.5 tabular-nums px-1">${right}</div>
+            </div>`;
+        });
+        if (m.lost.stageUnknown) {
+          html += `<div class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              ${m.lost.stageUnknown} lost lead${m.lost.stageUnknown !== 1 ? 's were' : ' was'} marked Lost before the app started recording the stage it was lost at (19 Dec 2026), so ${m.lost.stageUnknown !== 1 ? 'they are' : 'it is'} counted as dropped after Contacted. Real stage-by-stage losses will show more accurately as new deals are closed.
+            </div>`;
+        }
+        return html;
+      }
 
-        // 5 KPI Cards for Conversion Funnel - green/red already carry real
-        // meaning here (Overall Conversion/Win Rate = good news, Loss Rate
-        // = bad news), so their accent colors stay as-is, just bigger.
-        var kpiHtml = `
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-3 border-t border-slate-100 text-left">
-            <div class="bg-emerald-50/80 p-2.5 rounded-xl border-2 border-emerald-500 shadow-2xs space-y-0.5">
-              <span class="block text-xs font-extrabold text-emerald-800 uppercase tracking-wider">Overall Conversion</span>
-              <span class="text-base font-black text-emerald-700 block">${overallConv.toFixed(1)}%</span>
-            </div>
-            <div class="bg-slate-50 p-2.5 rounded-xl border-2 border-indigo-400 shadow-2xs space-y-0.5">
-              <span class="block text-xs font-extrabold text-slate-500 uppercase tracking-wider">Win Rate</span>
-              <span class="text-base font-black text-indigo-700 block">${winRate.toFixed(1)}%</span>
-            </div>
-            <div class="bg-rose-50/70 p-2.5 rounded-xl border-2 border-rose-500 shadow-2xs space-y-0.5">
-              <span class="block text-xs font-extrabold text-rose-800 uppercase tracking-wider">Loss Rate</span>
-              <span class="text-base font-black text-rose-700 block">${lossRate.toFixed(1)}%</span>
-            </div>
-            <div class="bg-slate-50 p-2.5 rounded-xl border-2 border-purple-400 shadow-2xs space-y-0.5">
-              <span class="block text-xs font-extrabold text-slate-500 uppercase tracking-wider">Avg Sales Cycle</span>
-              <span class="text-base font-black text-purple-700 block">${avgSalesCycle} Days</span>
-            </div>
-            <div class="bg-slate-50 p-2.5 rounded-xl border-2 border-teal-400 shadow-2xs space-y-0.5 col-span-2 sm:col-span-1">
-              <span class="block text-xs font-extrabold text-slate-500 uppercase tracking-wider">Forecast Revenue</span>
-              <span class="text-base font-black text-teal-700 block">${formatINR(forecastRevenue)}</span>
-            </div>
-          </div>
-        `;
+      function funnelKpiCard(label, value, cls, tip, onclick) {
+        var tag = onclick ? 'button type="button" onclick="' + onclick + '"' : 'div';
+        var close = onclick ? 'button' : 'div';
+        return `<${tag} class="text-left bg-slate-50 p-3 rounded-xl border-2 ${cls.border} shadow-2xs space-y-0.5 ${onclick ? 'hover:bg-white cursor-pointer' : ''}" title="${funnelEsc(tip)}">
+            <span class="block text-xs font-extrabold text-slate-500 uppercase tracking-wider">${label}</span>
+            <span class="text-base font-black ${cls.text} block tabular-nums">${value}</span>
+          </${close}>`;
+      }
 
-        container.innerHTML = svgHtml + transitionsHtml + kpiHtml;
+      function renderSalesFunnelKpis(m, mode) {
+        var row = document.getElementById('funnel-stats-row');
+        if (!row) return;
+        if (mode === 'open') {
+          row.className = 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-4 border-t border-slate-100 text-left';
+          var sumParts = m.open.stages.map(function(s) { return s.count; }).join(' + ');
+          var fc = m.open.forecastByStage.map(function(f) { return f.name + ' ' + formatINR(f.value) + ' x ' + Math.round(f.weight * 100) + '% = ' + formatINR(f.weighted); }).join('\n');
+          row.innerHTML =
+            funnelKpiCard('Open Pipeline Value', formatINR(m.open.value), { border: 'border-slate-400', text: 'text-slate-900' }, 'Total value of open deals (stages 1-4). Booked deals are not included.') +
+            funnelKpiCard('Open Deals', m.open.count + ' Deals', { border: 'border-indigo-400', text: 'text-indigo-700' }, 'Stage counts: ' + sumParts + ' = ' + m.open.count) +
+            funnelKpiCard('Average Deal Size', formatINR(m.open.avgDealSize), { border: 'border-sky-400', text: 'text-sky-700' }, 'Open Pipeline Value divided by Open Deals.') +
+            funnelKpiCard('Average Deal Age', m.open.avgAgeDays === null ? '-' : m.open.avgAgeDays + ' Days', { border: 'border-amber-400', text: 'text-amber-700' }, 'Open deals only: average days since the lead was created. A high number usually means old deals that should be updated, closed as Lost or Postponed.') +
+            funnelKpiCard('Stuck > ' + m.open.stuckDays + ' Days', m.open.stuck.count + ' Deals<span class="block text-xs font-bold text-rose-600">' + formatINR(m.open.stuck.value) + '</span>', { border: 'border-rose-400', text: 'text-rose-700' }, 'Open deals sitting in their stage for more than ' + m.open.stuckDays + ' days (counted from creation where the stage date is not yet recorded). Click to list them.', "onFunnelStageClick('stuck')") +
+            funnelKpiCard('Weighted Forecast', formatINR(m.open.weightedForecast), { border: 'border-teal-400', text: 'text-teal-700' }, 'Each open deal x the chance for its stage:\n' + fc);
+        } else {
+          var c = m.cohort;
+          var pct = function(v) { return v === null ? '-' : v.toFixed(1) + '%'; };
+          row.className = 'grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-4 border-t border-slate-100 text-left';
+          row.innerHTML =
+            funnelKpiCard('Overall Conversion', pct(c.overallConv), { border: 'border-emerald-500', text: 'text-emerald-700' }, 'Booked (Order Received + Won) ' + m.booked.count + ' of ' + c.total + ' leads created in the period.') +
+            funnelKpiCard('Win Rate', pct(c.winRate), { border: 'border-indigo-400', text: 'text-indigo-700' }, 'Of the deals already decided: booked ' + m.booked.count + ' / (booked ' + m.booked.count + ' + lost ' + m.lost.count + '). Open deals are not counted.') +
+            funnelKpiCard('Loss Rate', pct(c.lossRate), { border: 'border-rose-500', text: 'text-rose-700' }, 'Lost ' + m.lost.count + ' / (booked ' + m.booked.count + ' + lost ' + m.lost.count + ').') +
+            funnelKpiCard('Avg Sales Cycle', c.avgSalesCycle === null ? '-' : c.avgSalesCycle + ' Days', { border: 'border-purple-400', text: 'text-purple-700' }, c.salesCycleBasedOn ? ('Days from lead created to its first order, averaged over ' + c.salesCycleBasedOn + ' booked deal' + (c.salesCycleBasedOn !== 1 ? 's' : '') + ' that have a linked order or a recorded booking date.') : 'No booked deal in this period has a linked order or a recorded booking date yet.');
+        }
+      }
+
+      function updateFunnelPills() {
+        var sel = window.selectedFunnelStage;
+        var on = 'px-2.5 py-1 rounded-lg text-xs font-bold transition-all bg-indigo-600 text-white shadow-2xs cursor-pointer';
+        var off = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200 bg-white border border-slate-200 cursor-pointer';
+        var allPill = document.getElementById('pill-stage-all');
+        if (allPill) allPill.className = (sel === null || sel === undefined) ? on : off;
+        window.RevOpsStore.LEAD_PIPELINE_STAGES.forEach(function(stageName, i) {
+          var pill = document.getElementById('pill-stage-' + i);
+          if (pill) pill.className = sel === i ? on : off;
+        });
+      }
+
+      function selectFunnelStagePill(idx) {
+        window.selectedFunnelStage = idx;
+        if (idx === null) {
+          var box = document.getElementById('funnel-drilldown-box');
+          if (box) box.classList.add('hidden');
+        }
+        renderSalesFunnelCard();
       }
 
       function onFunnelStageClick(idx) {
-        if (window.selectedFunnelStage === idx) {
-          window.selectedFunnelStage = null;
+        window.selectedFunnelStage = (window.selectedFunnelStage === idx) ? null : idx;
+        if (window.selectedFunnelStage === null) {
           var box = document.getElementById('funnel-drilldown-box');
           if (box) box.classList.add('hidden');
-        } else {
-          window.selectedFunnelStage = idx;
-          renderFunnelStageDrilldown(idx);
         }
-        if (window.masterFunnelLeads) {
-          renderPipelineFunnelChart(window.masterFunnelLeads, true);
-        }
+        renderSalesFunnelCard();
       }
 
       function renderFunnelStageDrilldown(idx) {
         var box = document.getElementById('funnel-drilldown-box');
-        if (!box) return;
+        var m = window.salesFunnelMetrics;
+        if (!box || !m) return;
+        var title, leads;
+        if (idx === 'stuck') { title = 'Stuck more than ' + m.open.stuckDays + ' days'; leads = m.open.stuck.leads; }
+        else if (idx === 'lost') { title = 'Lost'; leads = m.lost.leads; }
+        else { title = m.stages[idx]; leads = m.stageLeads[idx] || []; }
 
-        var stages = window.RevOpsStore.LEAD_PIPELINE_STAGES;
-        var stageName = stages[idx];
-        var leads = (window.activeFunnelLeadsMap && window.activeFunnelLeadsMap[idx]) || [];
-
-        if (!leads || leads.length === 0) {
-          box.innerHTML = `
-            <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl text-center text-xs text-slate-500 font-medium">
-              No active deals found in <strong class="text-slate-800">${stageName}</strong> stage for this vertical selection.
-            </div>
-          `;
+        if (!leads.length) {
+          box.innerHTML = `<div class="p-3 bg-slate-50 border border-slate-200 rounded-xl text-center text-xs text-slate-500 font-medium">No deals in <strong class="text-slate-800">${funnelEsc(title)}</strong> for this selection.</div>`;
           box.classList.remove('hidden');
           return;
         }
-
-        var rowsHtml = '';
-        leads.forEach(function(l) {
-          var val = l.estimatedValue || l.expectedValue || l.dealValue || 0;
-          rowsHtml += `
-            <tr class="hover:bg-slate-50/80 transition-colors">
-              <td class="py-2 px-3 font-bold text-slate-900">${l.customerName || 'N/A'}</td>
-              <td class="py-2 px-3 font-semibold text-slate-600 text-xs">${l.subVertical || l.vertical || 'Sales'}</td>
-              <td class="py-2 px-3 font-extrabold text-indigo-700">${formatINR(val)}</td>
-              <td class="py-2 px-3 font-medium text-slate-600 text-xs">${l.contactPerson || l.salesRep || 'Sales Owner'}</td>
-              <td class="py-2 px-3 text-slate-500 text-xs">${l.followUpDate || l.createdDate || '-'}</td>
-            </tr>
-          `;
-        });
-
+        var today = new Date();
+        var rows = leads.slice().sort(function(a, b) {
+          return (parseFloat(b.estimatedValue || b.expectedValue || b.dealValue || 0) || 0) - (parseFloat(a.estimatedValue || a.expectedValue || a.dealValue || 0) || 0);
+        }).map(function(l) {
+          var val = parseFloat(l.estimatedValue || l.expectedValue || l.dealValue || 0) || 0;
+          var st = l.status || l.stage;
+          var since = (l.stageEnteredFor === st && l.stageEnteredAt) ? window.RevOpsStore._parseAnyDate(l.stageEnteredAt) : window.RevOpsStore._parseAnyDate(l.createdDate || l.createdAt);
+          var days = since ? Math.max(0, Math.floor((today - since) / 86400000)) : '-';
+          return `<tr class="hover:bg-white">
+              <td class="py-1.5 px-3 font-bold text-slate-900">${funnelEsc(l.customerName || 'N/A')}${idx === 'lost' && l.lostAtStage ? ' <span class="text-[10px] text-slate-500">(at ' + funnelEsc(l.lostAtStage) + ')</span>' : ''}</td>
+              <td class="py-1.5 px-3 text-slate-600">${funnelEsc(st || '')}</td>
+              <td class="py-1.5 px-3 font-extrabold text-indigo-700 tabular-nums">${formatINR(val)}</td>
+              <td class="py-1.5 px-3 text-slate-600">${funnelEsc(l.assignedToName || l.employeeName || '-')}</td>
+              <td class="py-1.5 px-3 text-slate-500">${funnelEsc(l.createdDate || '-')}</td>
+              <td class="py-1.5 px-3 tabular-nums ${typeof days === 'number' && days > m.open.stuckDays ? 'text-rose-700 font-bold' : 'text-slate-600'}">${days}</td>
+            </tr>`;
+        }).join('');
         box.innerHTML = `
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
             <div class="flex items-center justify-between border-b border-slate-200 pb-2">
               <div class="flex items-center space-x-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-indigo-600 animate-pulse"></span>
-                <span class="text-xs font-extrabold text-slate-900">Stage Deals: ${stageName}</span>
-                <span class="bg-indigo-100 text-indigo-800 font-black text-[10px] px-2 py-0.5 rounded-full">${leads.length} Deals</span>
+                <span class="text-xs font-extrabold text-slate-900">Deals: ${funnelEsc(title)}</span>
+                <span class="bg-indigo-100 text-indigo-800 font-black text-[10px] px-2 py-0.5 rounded-full">${leads.length}</span>
               </div>
-              <button onclick="onFunnelStageClick(${idx})" class="text-[11px] font-bold text-slate-500 hover:text-slate-800 cursor-pointer">
-                ✕ Close
-              </button>
+              <button onclick="onFunnelStageClick(${jsArg(idx)})" class="text-[11px] font-bold text-slate-500 hover:text-slate-800 cursor-pointer">✕ Close</button>
             </div>
-            
-            <div class="max-h-48 overflow-y-auto">
+            <div class="max-h-64 overflow-auto">
               <table class="w-full text-left text-xs">
                 <thead class="bg-slate-200/60 text-slate-700 font-bold sticky top-0">
-                  <tr>
-                    <th class="py-1.5 px-3">Customer</th>
-                    <th class="py-1.5 px-3">Vertical</th>
-                    <th class="py-1.5 px-3">Value</th>
-                    <th class="py-1.5 px-3">Contact/Rep</th>
-                    <th class="py-1.5 px-3">Date</th>
-                  </tr>
+                  <tr><th class="py-1.5 px-3">Customer</th><th class="py-1.5 px-3">Stage</th><th class="py-1.5 px-3">Value</th><th class="py-1.5 px-3">Owner</th><th class="py-1.5 px-3">Created</th><th class="py-1.5 px-3" title="Days since the deal entered its current stage (since the lead was created, where that date was not recorded)">Days in stage</th></tr>
                 </thead>
-                <tbody class="divide-y divide-slate-200">
-                  ${rowsHtml}
-                </tbody>
+                <tbody class="divide-y divide-slate-200">${rows}</tbody>
               </table>
             </div>
-          </div>
-        `;
+          </div>`;
         box.classList.remove('hidden');
       }
 
