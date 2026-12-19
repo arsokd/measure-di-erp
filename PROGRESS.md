@@ -13,6 +13,34 @@ hashes.
 
 ## Done
 
+### ONE Sales Funnel card on the Executive Dashboard - ON DEMO, waiting for owner's OK (2026-12-19)
+Owner found the two side-by-side funnels confusing (sent a screenshot +
+a React-app prompt). Found: both used the SAME leads (created in the
+period); "Live Sales Pipeline" counted the 122 Won deals as "Active Deals"
+(Pipeline Value ₹40.81 Cr included ₹16.46 Cr already won), Won bar was
+widest (width = value), Deal Age counted from creation incl. Won deals;
+the conversion funnel put every Lost lead at "Contacted" (stage of loss
+never saved) and Sales Cycle used last-edit date. Owner agreed to build it
+INSIDE the app (not a separate React app / mock data / CSV upload).
+- Built (claude `be7181c`, demo `9c2a9f0`, CI green, demo site checked):
+  one card, tabs **Open Pipeline** (default) / **Conversion**, grey
+  "what is counted" line. Open = stages 1-4 only; Order Received + Won
+  shown separately as "Booked" (owner rule Order Received = Won). Cards:
+  Open Pipeline Value, Open Deals, Avg Deal Size, Avg Deal Age, Stuck > 90
+  days (click = list), Weighted Forecast (10/30/50/80%). Conversion: reach
+  per stage, moved on / did not move on, Biggest drop, Overall
+  Conversion, Win/Loss Rate, Avg Sales Cycle (lead created -> first linked
+  order). Logic: `RevOpsStore.getSalesFunnelMetrics` (js/store.js).
+- Leads now record `stageEnteredFor/stageEnteredAt/stageDates/wonDate/
+  lostAtStage` (`_stampLeadStage`, called in saveRecord for leads +
+  advanceLeadStage + mark-lost). Only REAL changes get dates (old leads
+  just get the marker), so stage-of-loss/days-in-stage fill in over time.
+  No new collection -> no rules deploy needed.
+- Test `testSalesFunnelCard`; User Guide EN/TA/HI updated.
+- **NEXT**: owner checks the Dashboard on the demo site -> OK -> cherry-
+  pick `be7181c` onto origin/main (demo also still holds the Director's 3
+  features, so do NOT push all of demo).
+
 ### Quotation email popup: Gmail API off + bad CC - both FIXED (2026-12-18)
 Popup on sending a quotation: (1) "Gmail API has not been used in project
 805261041805" (= measure-di-erp-e79e9; the API was never switched on) ->
