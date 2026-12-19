@@ -3299,8 +3299,8 @@
               <li><strong>Workforce &amp; DWM Compliance Snapshot</strong> (4 small cards below the scorecards) &mdash; today's attendance headcount, Monthly Attendance %, Monthly DWM (daily task log) Compliance %, and DWM Accomplishment % for the period. These are people-discipline metrics, independent of revenue.</li>
               <li><strong>Revenue Performance Trajectory &amp; Monthly Trend</strong> &mdash; month-by-month booked revenue against the planned target line, so you can see if the business is pacing ahead of or behind plan as the year progresses.</li>
               <li><strong>Vertical Contribution Share</strong> &mdash; the donut chart showing what % of revenue came from Equipment Sales vs. Service &amp; Spares vs. Steel Plant Projects.</li>
-              <li><strong>Live Sales Pipeline</strong> &mdash; every open deal, grouped by stage (Contacted → Qualified → Quoted → Negotiation → Order Received → Won), so you can see where deals are piling up.</li>
-              <li><strong>Sales Conversion Funnel</strong> &mdash; the same pipeline shown as a funnel with the conversion % and drop-off % between each stage, plus Pipeline Value, Win Rate, Loss Rate, Average Deal Size/Cycle and Forecast Revenue at the bottom.</li>
+              <li><strong>Sales Funnel</strong> &mdash; ONE card with two tabs. <strong>Open Pipeline</strong> (opens by default): deals still being worked, stages 1-4 (Contacted → Qualified → Quoted → Negotiation), with value, count, share of open value and average days in each stage; Order Received and Won are shown separately as <strong>Booked</strong> (never counted as pipeline). Cards: Open Pipeline Value, Open Deals, Average Deal Size, Average Deal Age, <strong>Stuck &gt; 90 Days</strong> (click to list them) and <strong>Weighted Forecast</strong> (each open deal × its stage chance: 10/30/50/80%). <strong>Conversion</strong>: all leads created in the period and how far each got, with "moved on" % and "did not move on" % per stage and the <strong>Biggest drop</strong> highlighted; cards: Overall Conversion, Win Rate, Loss Rate (Order Received counts as Won) and Avg Sales Cycle (lead created → first order). The grey line under the title always says exactly what is counted. Click any stage to see its deals.</li>
+
               <li><strong>Team Contribution Comparison</strong> &mdash; a bar chart of achieved vs. target revenue per team member.</li>
               <li><strong>Vertical Performance Deep-Dive</strong> &mdash; the same 3 verticals as progress bars with exact ₹ achieved / ₹ target and % achievement.</li>
               <li><strong>Pending Action Leads</strong> &mdash; leads whose follow-up is due, so nothing goes cold unnoticed.</li>
@@ -3360,7 +3360,7 @@
             <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-2">
               <h4 class="font-bold text-emerald-300 text-sm">📅 Weekly Reviewer</h4>
               <ol class="list-decimal list-inside space-y-1 text-slate-300">
-                <li>Check <strong>Live Sales Pipeline</strong> for deals stuck in one stage too long.</li>
+                <li>Check the <strong>Sales Funnel → Open Pipeline</strong> "Stuck &gt; 90 Days" card for deals stuck too long - update them, or close them as Lost / Postponed.</li>
                 <li><strong>Workforce &amp; DWM Compliance Snapshot</strong> &mdash; any sudden drop vs. last week?</li>
                 <li><strong>Pending Action Leads</strong> &mdash; is the whole team current, not just you?</li>
               </ol>
@@ -3370,7 +3370,7 @@
               <ol class="list-decimal list-inside space-y-1 text-slate-300">
                 <li><strong>Revenue Performance Trajectory</strong> vs. the target line &mdash; ahead, on, or behind plan?</li>
                 <li><strong>Vertical Performance Deep-Dive</strong> &mdash; which vertical is dragging the overall number down?</li>
-                <li><strong>Sales Conversion Funnel</strong> &mdash; has the overall conversion % or a stage's drop-off rate moved vs. last period?</li>
+                <li><strong>Sales Funnel → Conversion</strong> &mdash; has the overall conversion % or a stage's drop-off rate moved vs. last period?</li>
                 <li><strong>Team Leaderboard</strong> &mdash; who is On Track vs. Needs Push, and does that match what Weekly reviews already flagged?</li>
                 <li>Switch the <strong>Period filter</strong> between MTD/QTD/Full Year to see the same numbers at every scale before a board or client review.</li>
               </ol>
@@ -3417,8 +3417,8 @@
               <li><strong>பணியாளர் & DWM இணக்க சுருக்கம்</strong> (ஸ்கோர்கார்டுகளுக்குக் கீழே உள்ள 4 சிறிய கார்டுகள்) &mdash; இன்றைய வருகை எண்ணிக்கை, மாதாந்திர வருகை %, மாதாந்திர DWM (தினசரி பணி பதிவு) இணக்கம் %, மற்றும் காலத்திற்கான DWM நிறைவு %. இவை வருவாயிலிருந்து சுயாதீனமான மக்கள்-ஒழுக்க அளவீடுகள்.</li>
               <li><strong>வருவாய் செயல்திறன் பாதை & மாதாந்திர போக்கு</strong> &mdash; திட்டமிடப்பட்ட இலக்கு கோட்டுக்கு எதிராக மாதம்-வாரியான பதிவு வருவாய், எனவே ஆண்டு முன்னேறும்போது வணிகம் திட்டத்திற்கு முன்னால் உள்ளதா பின்னால் உள்ளதா எனப் பார்க்கலாம்.</li>
               <li><strong>செங்குத்து பங்களிப்பு பங்கு</strong> &mdash; உபகரண விற்பனை vs சேவை & உதிரிபாகங்கள் vs எஃகு ஆலை திட்டங்களிலிருந்து வருவாயின் % எவ்வளவு வந்தது எனக் காட்டும் டோனட் விளக்கப்படம்.</li>
-              <li><strong>நேரடி விற்பனை பைப்லைன்</strong> &mdash; ஒவ்வொரு திறந்த ஒப்பந்தமும், நிலை வாரியாக தொகுக்கப்பட்டு (Contacted → Qualified → Quoted → Negotiation → Order Received → Won), எங்கே ஒப்பந்தங்கள் குவிகின்றன எனப் பார்க்கலாம்.</li>
-              <li><strong>விற்பனை மாற்று புனல்</strong> &mdash; அதே பைப்லைன் ஒரு புனலாக ஒவ்வொரு நிலைக்கும் இடையிலான மாற்று % மற்றும் கைவிடுதல் %, மேலும் கீழே Pipeline Value, Win Rate, Loss Rate, Average Deal Size/Cycle மற்றும் Forecast Revenue.</li>
+              <li><strong>விற்பனை புனல் (Sales Funnel)</strong> &mdash; இரண்டு தாவல்கள் கொண்ட ஒரே அட்டை. <strong>Open Pipeline</strong> (இயல்பாகத் திறக்கும்): இன்னும் நடந்துகொண்டிருக்கும் ஒப்பந்தங்கள், நிலைகள் 1-4 (Contacted → Qualified → Quoted → Negotiation), ஒவ்வொரு நிலையின் மதிப்பு, எண்ணிக்கை, சராசரி நாட்கள்; Order Received மற்றும் Won தனியாக <strong>Booked</strong> ஆகக் காட்டப்படும் (பைப்லைனில் சேர்க்கப்படாது). அட்டைகள்: Open Pipeline Value, Open Deals, Average Deal Size, Average Deal Age, <strong>Stuck &gt; 90 Days</strong> (பட்டியலுக்கு கிளிக் செய்யவும்), <strong>Weighted Forecast</strong> (ஒவ்வொரு ஒப்பந்தமும் × அதன் நிலை வாய்ப்பு 10/30/50/80%). <strong>Conversion</strong>: காலத்தில் உருவான எல்லா லீட்களும் எவ்வளவு தூரம் சென்றன, ஒவ்வொரு நிலையிலும் முன்னேறிய % / முன்னேறாத %, <strong>Biggest drop</strong> குறிக்கப்படும்; அட்டைகள்: Overall Conversion, Win Rate, Loss Rate (Order Received = Won), Avg Sales Cycle (லீட் உருவானது → முதல் ஆர்டர்). தலைப்பின் கீழ் உள்ள சாம்பல் வரி எதைக் கணக்கிடுகிறது என்று சொல்லும்.</li>
+
               <li><strong>குழு பங்களிப்பு ஒப்பீடு</strong> &mdash; ஒவ்வொரு குழு உறுப்பினருக்கும் அடையப்பட்டது vs இலக்கு வருவாயின் பட்டை விளக்கப்படம்.</li>
               <li><strong>செங்குத்து செயல்திறன் ஆழமான பார்வை</strong> &mdash; அதே 3 செங்குத்துகள் முன்னேற்றப் பட்டைகளாக சரியான ₹ அடையப்பட்டது / ₹ இலக்கு மற்றும் % அடைவுடன்.</li>
               <li><strong>நிலுவையிலுள்ள செயல் வாய்ப்புகள்</strong> &mdash; பின்தொடர்தல் நிலுவையில் உள்ள வாய்ப்புகள், எதுவும் கவனிக்கப்படாமல் குளிர்ச்சியடையாதபடி.</li>
@@ -3478,7 +3478,7 @@
             <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-2">
               <h4 class="font-bold text-emerald-300 text-sm">📅 வாராந்திர மதிப்பாய்வாளர்</h4>
               <ol class="list-decimal list-inside space-y-1 text-slate-300">
-                <li>ஒரு நிலையில் அதிக நேரம் சிக்கியுள்ள ஒப்பந்தங்களுக்கு <strong>Live Sales Pipeline</strong>-ஐ சரிபார்க்கவும்.</li>
+                <li>ஒரு நிலையில் அதிக நேரம் சிக்கியுள்ள ஒப்பந்தங்களுக்கு <strong>Sales Funnel → Open Pipeline</strong> "Stuck &gt; 90 Days" அட்டையைச் சரிபார்க்கவும்.</li>
                 <li><strong>பணியாளர் & DWM இணக்க சுருக்கம்</strong> &mdash; கடந்த வாரத்துடன் ஒப்பிடும்போது திடீர் வீழ்ச்சி உள்ளதா?</li>
                 <li><strong>நிலுவையிலுள்ள செயல் வாய்ப்புகள்</strong> &mdash; நீங்கள் மட்டுமல்ல, முழு குழுவும் நடப்பில் உள்ளதா?</li>
               </ol>
@@ -3488,7 +3488,7 @@
               <ol class="list-decimal list-inside space-y-1 text-slate-300">
                 <li>இலக்கு கோட்டுக்கு எதிராக <strong>வருவாய் செயல்திறன் பாதை</strong> &mdash; முன்னேறி, சரியாக, அல்லது பின்தங்கி உள்ளதா?</li>
                 <li><strong>செங்குத்து செயல்திறன் ஆழமான பார்வை</strong> &mdash; எந்த செங்குத்து ஒட்டுமொத்த எண்ணை கீழே இழுக்கிறது?</li>
-                <li><strong>விற்பனை மாற்று புனல்</strong> &mdash; ஒட்டுமொத்த மாற்று % அல்லது ஒரு நிலையின் கைவிடுதல் விகிதம் கடந்த காலத்துடன் ஒப்பிடும்போது நகர்ந்துள்ளதா?</li>
+                <li><strong>Sales Funnel → Conversion</strong> &mdash; ஒட்டுமொத்த மாற்று % அல்லது ஒரு நிலையின் கைவிடுதல் விகிதம் கடந்த காலத்துடன் ஒப்பிடும்போது நகர்ந்துள்ளதா?</li>
                 <li><strong>குழு தலைமைப் பலகை</strong> &mdash; யார் On Track vs Needs Push, மேலும் இது வாராந்திர மதிப்பாய்வுகள் ஏற்கனவே கொடியிட்டதுடன் பொருந்துகிறதா?</li>
                 <li>ஒரு போர்டு அல்லது வாடிக்கையாளர் மதிப்பாய்வுக்கு முன் ஒவ்வொரு அளவிலும் அதே எண்களைப் பார்க்க MTD/QTD/Full Year இடையே <strong>Period வடிப்பானை</strong> மாற்றவும்.</li>
               </ol>
@@ -3535,8 +3535,8 @@
               <li><strong>Workforce और DWM Compliance Snapshot</strong> (स्कोरकार्ड के नीचे 4 छोटे कार्ड) &mdash; आज की उपस्थिति हेडकाउंट, मासिक उपस्थिति %, मासिक DWM (दैनिक कार्य लॉग) अनुपालन %, और अवधि के लिए DWM पूर्णता %। ये राजस्व से स्वतंत्र लोगों-अनुशासन मेट्रिक्स हैं।</li>
               <li><strong>Revenue Performance Trajectory और Monthly Trend</strong> &mdash; योजनाबद्ध लक्ष्य रेखा के मुकाबले महीने-दर-महीने बुक राजस्व, ताकि आप देख सकें कि साल आगे बढ़ने पर व्यवसाय योजना से आगे है या पीछे।</li>
               <li><strong>Vertical Contribution Share</strong> &mdash; डोनट चार्ट जो दिखाता है कि राजस्व का कितना % Equipment Sales बनाम Service & Spares बनाम Steel Plant Projects से आया।</li>
-              <li><strong>Live Sales Pipeline</strong> &mdash; हर खुली डील, चरण के अनुसार समूहित (Contacted → Qualified → Quoted → Negotiation → Order Received → Won), ताकि आप देख सकें कि डील कहाँ जमा हो रही हैं।</li>
-              <li><strong>Sales Conversion Funnel</strong> &mdash; वही पाइपलाइन एक फ़नल के रूप में, हर चरण के बीच रूपांतरण % और ड्रॉप-ऑफ % के साथ, साथ ही नीचे Pipeline Value, Win Rate, Loss Rate, Average Deal Size/Cycle और Forecast Revenue।</li>
+              <li><strong>Sales Funnel</strong> &mdash; दो टैब वाला एक ही कार्ड। <strong>Open Pipeline</strong> (डिफ़ॉल्ट रूप से खुलता है): अभी चल रही डील, चरण 1-4 (Contacted → Qualified → Quoted → Negotiation), हर चरण का मूल्य, संख्या, खुले मूल्य में हिस्सा और औसत दिन; Order Received और Won अलग से <strong>Booked</strong> के रूप में दिखते हैं (पाइपलाइन में नहीं गिने जाते)। कार्ड: Open Pipeline Value, Open Deals, Average Deal Size, Average Deal Age, <strong>Stuck &gt; 90 Days</strong> (सूची के लिए क्लिक करें) और <strong>Weighted Forecast</strong> (हर डील × उसके चरण की संभावना 10/30/50/80%)। <strong>Conversion</strong>: अवधि में बनी सभी लीड कितनी आगे बढ़ीं, हर चरण पर आगे बढ़ी % / नहीं बढ़ी %, और <strong>Biggest drop</strong> हाइलाइट; कार्ड: Overall Conversion, Win Rate, Loss Rate (Order Received = Won) और Avg Sales Cycle (लीड बनी → पहला ऑर्डर)। शीर्षक के नीचे की धूसर पंक्ति बताती है कि ठीक क्या गिना गया है।</li>
+
               <li><strong>Team Contribution Comparison</strong> &mdash; हर टीम सदस्य के लिए प्राप्त बनाम लक्ष्य राजस्व का बार चार्ट।</li>
               <li><strong>Vertical Performance Deep-Dive</strong> &mdash; वही 3 वर्टिकल प्रगति बार के रूप में, सटीक ₹ प्राप्त / ₹ लक्ष्य और % उपलब्धि के साथ।</li>
               <li><strong>Pending Action Leads</strong> &mdash; वे लीड जिनका फॉलो-अप देय है, ताकि कुछ भी बिना ध्यान दिए ठंडा न पड़े।</li>
@@ -3596,7 +3596,7 @@
             <div class="p-4 bg-slate-800/60 rounded-xl border border-slate-700/80 space-y-2">
               <h4 class="font-bold text-emerald-300 text-sm">📅 साप्ताहिक समीक्षक</h4>
               <ol class="list-decimal list-inside space-y-1 text-slate-300">
-                <li>एक चरण में बहुत लंबे समय से फंसी डील के लिए <strong>Live Sales Pipeline</strong> जांचें।</li>
+                <li>एक चरण में बहुत लंबे समय से फंसी डील के लिए <strong>Sales Funnel → Open Pipeline</strong> का "Stuck &gt; 90 Days" कार्ड जांचें।</li>
                 <li><strong>Workforce और DWM Compliance Snapshot</strong> &mdash; पिछले सप्ताह की तुलना में कोई अचानक गिरावट?</li>
                 <li><strong>Pending Action Leads</strong> &mdash; क्या पूरी टीम अद्यतन है, सिर्फ आप नहीं?</li>
               </ol>
@@ -3606,7 +3606,7 @@
               <ol class="list-decimal list-inside space-y-1 text-slate-300">
                 <li>लक्ष्य रेखा के मुकाबले <strong>Revenue Performance Trajectory</strong> &mdash; आगे, योजना पर, या पीछे?</li>
                 <li><strong>Vertical Performance Deep-Dive</strong> &mdash; कौन सा वर्टिकल कुल संख्या को नीचे खींच रहा है?</li>
-                <li><strong>Sales Conversion Funnel</strong> &mdash; क्या कुल रूपांतरण % या किसी चरण की ड्रॉप-ऑफ दर पिछली अवधि से बदली है?</li>
+                <li><strong>Sales Funnel → Conversion</strong> &mdash; क्या कुल रूपांतरण % या किसी चरण की ड्रॉप-ऑफ दर पिछली अवधि से बदली है?</li>
                 <li><strong>Team Leaderboard</strong> &mdash; कौन On Track बनाम Needs Push है, और क्या यह साप्ताहिक समीक्षाओं में पहले से फ्लैग किए गए से मेल खाता है?</li>
                 <li>बोर्ड या क्लाइंट समीक्षा से पहले हर स्तर पर वही संख्या देखने के लिए MTD/QTD/Full Year के बीच <strong>Period फ़िल्टर</strong> बदलें।</li>
               </ol>
