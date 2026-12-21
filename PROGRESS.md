@@ -13,7 +13,10 @@ hashes.
 
 ## Done
 
-### Service Ticket "Equipment Model" = all Master Data products - on DEMO (2026-12-21)
+### Service Ticket "Equipment Model" = all Master Data products - LIVE (2026-12-21)
+**Owner said "Publish to live" -> cherry-picked onto `main` (`ca93cad` +
+`2690010`, no conflict); Firebase deploy + CI green; curl confirms live.**
+Ask the team for feedback.
 Owner: model list must come from Master Data, not only installed machines
 (tickets get raised for machines sold years ago). Now the list shows every
 ACTIVE product in Master Data → Products (`productsMaster`), even before a
@@ -24,8 +27,6 @@ is gone (it made unrelated tickets look like repeat defects) → "+ Type
 serial number (not in list)..." asks for the serial off the machine.
 User Guide EN/TA/HI + regression test updated. Claude branch `3365d6f`
 (CI green), demo `329fc68` (live, curl-checked). No rules change needed.
-- **NEXT**: owner tries it on the demo → OK → cherry-pick `714dbf9` +
-  `3365d6f` onto `main` (test-file conflict likely: keep only this test).
 
 ### ONE Sales Funnel card on the Executive Dashboard - LIVE (2026-12-19)
 **Owner said "build on live too" -> published ALONE (cherry-pick) to `main`
