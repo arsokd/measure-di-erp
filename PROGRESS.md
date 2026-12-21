@@ -13,6 +13,20 @@ hashes.
 
 ## Done
 
+### Service Ticket "Equipment Model" = all Master Data products - on DEMO (2026-12-21)
+Owner: model list must come from Master Data, not only installed machines
+(tickets get raised for machines sold years ago). Now the list shows every
+ACTIVE product in Master Data → Products (`productsMaster`), even before a
+customer is picked; the customer's installed models (Client Equipment,
+past orders/tickets) come first marked "★ installed here"; a single
+installed model is still auto-picked. Serial box: the fake `EQ-9000-NEW`
+is gone (it made unrelated tickets look like repeat defects) → "+ Type
+serial number (not in list)..." asks for the serial off the machine.
+User Guide EN/TA/HI + regression test updated. Claude branch `3365d6f`
+(CI green), demo `329fc68` (live, curl-checked). No rules change needed.
+- **NEXT**: owner tries it on the demo → OK → cherry-pick `714dbf9` +
+  `3365d6f` onto `main` (test-file conflict likely: keep only this test).
+
 ### ONE Sales Funnel card on the Executive Dashboard - LIVE (2026-12-19)
 **Owner said "build on live too" -> published ALONE (cherry-pick) to `main`
 `25ff03b` (test-file conflict: kept only the funnel test, main has no
