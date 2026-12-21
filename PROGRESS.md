@@ -13,6 +13,21 @@ hashes.
 
 ## Done
 
+### Where things stand at end of 2026-12-21 (read this first)
+- Live = `main` app code `2690010` (Service Ticket model list; Sales Funnel
+  19 Dec; CC clean-up 18 Dec). Deploy + CI green. `demo` = same + the
+  Director's 3 features (Tour Report / Knowledge Centre / Huddle), still
+  waiting for the owner's OK + production rules deploy.
+- **December one-pager made** (owner asked for a write-up of every
+  December change): private Claude Doc "K-30 ERP – What changed in
+  December 2026", https://claude.ai/artifact/SZL8pBgQrTkqyqJcWnaoMS -
+  7 sections (sales, two companies, dashboards, service/AMC, team,
+  reliability/security, waiting on owner). Owner can download PDF/Word.
+- **Waiting on owner** (unchanged): demo OK for Director's features;
+  Aditya bank account + Aditya staff on Employees; Murugan's Gmail test;
+  Super Admin list; backup restore drill; UPI prepay; order of the
+  remaining security (S2/S3) fixes; team feedback on the ticket model list.
+
 ### Service Ticket "Equipment Model" = all Master Data products - LIVE (2026-12-21)
 **Owner said "Publish to live" -> cherry-picked onto `main` (`ca93cad` +
 `2690010`, no conflict); Firebase deploy + CI green; curl confirms live.**

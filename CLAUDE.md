@@ -353,6 +353,27 @@ hard-code an account number.
   `main` push. Prefer storing on an existing record when it fits (as the
   Tour Report does) to avoid a rules change.
 
+## Service Ticket equipment lists (owner decision 2026-12-21)
+
+Raise Ticket's Equipment Model = EVERY active product in Master Data →
+Products (`productsMaster`, `buildTicketModelList` in
+`js/service-tickets.js`), never only the customer's installed machines -
+tickets are raised for machines sold years ago. Installed models
+(clientEquipmentMaster / orders / past tickets) come first with "★
+installed here". Never invent a placeholder serial (old `EQ-9000-NEW`
+made unrelated tickets look like repeat defects): unregistered serials
+are typed in (`__type_serial__` option → prompt). In tests, stub
+`window.prompt` inside the page - `newPage()` already handles dialogs,
+a second `page.on('dialog')` crashes the suite.
+
+## Write-ups for the owner (2026-12-21)
+
+When the owner asks for a summary/one-pager of changes, build it from
+PROGRESS.md + `git log origin/main --since=...` (skip Docs/PROGRESS
+commits), in plain business language, as a Claude Doc (create_from_type
+with the Docs type, then the Claude Docs connector) so they can download
+PDF/Word. Record its link in PROGRESS.md.
+
 ## Reminder popups (since 2026-12-14)
 
 Follow-ups Due, Commitments Due and Assigned Service Tickets share one
