@@ -6085,8 +6085,8 @@ async function testServiceTicketModelsFromProductMaster(browser) {
   const { page } = await newPage(browser);
   await page.goto(BASE_URL + '/service-tickets.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
-  page.on('dialog', function (d) { d.accept('SN-TYPED-001'); });
   const r = await page.evaluate(function () {
+    window.prompt = function () { return 'SN-TYPED-001'; };
     window.RevOpsStore.saveCollection('productsMaster', [
       { id: 'pm_t1', productName: 'Test Crane Scale CS-1' },
       { id: 'pm_t2', productName: 'Test Weighbridge WB-2' },
