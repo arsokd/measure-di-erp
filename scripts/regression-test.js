@@ -6075,6 +6075,66 @@ async function testGoogleSheetSyncHook(browser) {
 }
 
 // ---------------------------------------------------------------------
+// Service Ticket Equipment Model = EVERY product in Master Data (owner
+// 2026-12-21), not only machines installed at the customer; installed
+// ones come first with a star; inactive products hidden; an unregistered
+// machine's serial is typed in (no fake "EQ-9000-NEW").
+// ---------------------------------------------------------------------
+async function testServiceTicketModelsFromProductMaster(browser) {
+  const failures = [];
+  const { page } = await newPage(browser);
+  await page.goto(BASE_URL + '/service-tickets.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(600);
+  page.on('dialog', function (d) { d.accept('SN-TYPED-001'); });
+  const r = await page.evaluate(function () {
+    window.RevOpsStore.saveCollection('productsMaster', [
+      { id: 'pm_t1', productName: 'Test Crane Scale CS-1' },
+      { id: 'pm_t2', productName: 'Test Weighbridge WB-2' },
+      { id: 'pm_t3', productName: 'Test Retired Model', isActive: false }
+    ]);
+    window.RevOpsStore.saveCollection('clientsMaster', [{ id: 'c_t1', clientName: 'Model Test Customer' }, { id: 'c_t2', clientName: 'No Equipment Customer' }]);
+    window.RevOpsStore.saveCollection('clientEquipmentMaster', [{ id: 'e_t1', customerName: 'Model Test Customer', modelName: 'Installed Belt Weigher', serialNumber: 'BW-T1' }]);
+    window.RevOpsStore.saveCollection('orders', []);
+    window.RevOpsStore.saveCollection('serviceTickets', []);
+    populateMasterDropdowns();
+    var modelSel = document.getElementById('input-equipment-model');
+    var vals = function () { return Array.from(modelSel.options).map(function (o) { return o.value; }).filter(Boolean); };
+    handleCustomerSelectChange('');
+    var noCustomer = vals();
+    document.getElementById('input-customer-name').value = 'Model Test Customer';
+    handleCustomerSelectChange('Model Test Customer');
+    var installedCust = vals();
+    var autoPicked = modelSel.value;
+    var starOpt = Array.from(modelSel.options).find(function (o) { return o.value === 'Installed Belt Weigher'; });
+    document.getElementById('input-customer-name').value = 'No Equipment Customer';
+    handleCustomerSelectChange('No Equipment Customer');
+    var bareCust = vals();
+    modelSel.value = 'Test Crane Scale CS-1';
+    handleModelSelectChange('Test Crane Scale CS-1');
+    var serials = Array.from(document.getElementById('input-equipment-serial').options).map(function (o) { return o.value; });
+    document.getElementById('input-equipment-serial').value = '__type_serial__';
+    handleSerialSelectChange('__type_serial__');
+    return { noCustomer: noCustomer, installedCust: installedCust, autoPicked: autoPicked, starLabel: starOpt ? starOpt.textContent : '', bareCust: bareCust, serials: serials, typed: document.getElementById('input-equipment-serial').value };
+  });
+  assertIncludes(r.noCustomer, 'Test Crane Scale CS-1', 'Ticket model list shows Master Data products before a customer is picked', failures);
+  assertIncludes(r.bareCust, 'Test Weighbridge WB-2', 'Customer with no installed equipment still gets every Master Data product', failures);
+  assertIncludes(r.installedCust, 'Test Weighbridge WB-2', 'Customer WITH installed equipment also gets the full product list', failures);
+  assertTrue(r.installedCust.indexOf('Test Retired Model') === -1 && r.bareCust.indexOf('Test Retired Model') === -1, 'Inactive products are not offered', failures);
+  assertIncludes(r.installedCust, 'Installed Belt Weigher', 'Customer\'s installed model is in the list', failures);
+  assertEqual(r.autoPicked, 'Installed Belt Weigher', 'Single installed model is auto-selected', failures);
+  assertTrue(r.starLabel.indexOf('\u2605') !== -1, 'Installed model is marked with a star', failures);
+  assertTrue(r.serials.indexOf('EQ-9000-NEW') === -1, 'No fake EQ-9000-NEW serial for an unregistered machine', failures);
+  assertEqual(r.typed, 'SN-TYPED-001', 'Typed serial number is added and selected', failures);
+  await page.evaluate(function () {
+    window.RevOpsStore.saveCollection('productsMaster', []);
+    window.RevOpsStore.saveCollection('clientsMaster', []);
+    window.RevOpsStore.saveCollection('clientEquipmentMaster', []);
+  });
+  await page.close();
+  return failures;
+}
+
+// ---------------------------------------------------------------------
 // Service Ticket "Select Customer" dropdown now also lists every Lead's
 // customer, not just customers who already have registered equipment /
 // an Order / a past ticket - staff raise tickets for existing clients
@@ -8807,6 +8867,7 @@ const TESTS = [
   ['Daily Productivity Score ratification: auto-computed at Punch Out, manager ratify/modify/reject, feeds weekly/monthly review average', testScoreRatificationWorkflow],
   ['Google Sheet mirror: saveRecord/deleteRecord fire a non-blocking /api/sheet-sync call, oversized fields trimmed, real save always succeeds', testGoogleSheetSyncHook],
   ['Service Ticket customer dropdown lists Lead-only customers, not just Order/Invoice-stage ones', testServiceTicketLeadsInCustomerDropdown],
+  ['Service Ticket Equipment Model lists every Master Data product; typed serial for unregistered machines', testServiceTicketModelsFromProductMaster],
   ['Service Ticket "Enter Existing Customer": Clients Master in dropdown, new old-customer entry saved & reused without duplicates', testServiceTicketOldCustomerEntry],
   ['PWA installability: manifest/icons/meta tags on every page, manifest.json and sw.js reachable', testPwaInstallabilityTags],
   ['Mobile layout: Dashboard/DWM/Attendance never force horizontal page scroll at 390px width', testMobileNoHorizontalOverflow],
