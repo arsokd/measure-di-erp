@@ -340,6 +340,47 @@ var currentViewMode = 'table';
         closeOldCustomerModal();
       }
 
+      // Equipment Model list for a ticket (owner request 2026-12-21): EVERY
+      // product in Master Data > Products (productsMaster), not only the
+      // machines registered at this customer - tickets are often raised for
+      // machines sold years ago that were never entered as installed
+      // equipment. The customer's own registered models come first (marked
+      // with a star in the dropdown), then the rest of the catalogue A-Z.
+      // The old 3 made-up placeholder models are used only if Master Data
+      // has no products at all AND the customer has nothing registered.
+      var TICKET_FALLBACK_MODELS = ['MDI-WS-9000 Weighbridge System', 'MDI-CS-5000 Heavy Crane Scale', 'MDI-BS-7000 Belt Conveyor Weigher'];
+      function getMasterProductModelNames() {
+        var products = window.RevOpsStore ? (window.RevOpsStore.getCollection('productsMaster') || []) : [];
+        var seen = {};
+        var names = [];
+        products.forEach(function(p) {
+          if (!p || p.isActive === false) return;
+          var name = String(p.productName || p.name || '').trim();
+          if (!name || seen[name.toLowerCase()]) return;
+          seen[name.toLowerCase()] = true;
+          names.push(name);
+        });
+        return names.sort(function(a, b) { return a.localeCompare(b); });
+      }
+
+      function buildTicketModelList(customerModels, preSelectedModel) {
+        var seen = {};
+        var list = [];
+        function add(m) {
+          m = String(m || '').trim();
+          if (!m || seen[m.toLowerCase()]) return;
+          seen[m.toLowerCase()] = true;
+          list.push(m);
+        }
+        // A model pre-filled from elsewhere (e.g. a Service Lead) is shown
+        // even if it is in neither list, so the dropdown never looks blank.
+        if (preSelectedModel) add(preSelectedModel);
+        (customerModels || []).slice().sort().forEach(add);
+        getMasterProductModelNames().forEach(add);
+        if (list.length === 0) TICKET_FALLBACK_MODELS.forEach(add);
+        return list;
+      }
+
       // TASK 2: CASCADING DROPDOWNS (Customer -> Model -> Serial)
       function handleCustomerSelectChange(custName, preSelectedModel, preSelectedSerial) {
         var modelSelect = document.getElementById('input-equipment-model');
@@ -348,39 +389,41 @@ var currentViewMode = 'table';
         if (repeatBanner) repeatBanner.classList.add('hidden');
 
         if (!custName) {
-          if (modelSelect) modelSelect.innerHTML = `<option value="">-- First Select Customer --</option>`;
-          if (serialSelect) serialSelect.innerHTML = `<option value="">-- First Select Model --</option>`;
+          if (modelSelect) {
+            var allModels = buildTicketModelList([], preSelectedModel);
+            var noCustOptions = `<option value="">-- Select Equipment Model (${allModels.length} available) --</option>`;
+            allModels.forEach(function(m) {
+              noCustOptions += `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`;
+            });
+            modelSelect.innerHTML = noCustOptions;
+          }
+          if (serialSelect) serialSelect.innerHTML = `<option value="">-- First Select Customer & Model --</option>`;
           return;
         }
 
         var registry = getClientEquipmentRegistry();
         var clientModels = registry[custName] || {};
-        var modelKeys = Object.keys(clientModels).sort();
-
-        if (modelKeys.length === 0) {
-          modelKeys = ['MDI-WS-9000 Weighbridge System', 'MDI-CS-5000 Heavy Crane Scale', 'MDI-BS-7000 Belt Conveyor Weigher'];
-        }
-
-        // A model pre-filled from elsewhere (e.g. a Service Lead) might not
-        // be among this customer's registered equipment yet - show it
-        // anyway rather than leaving the dropdown looking unselected.
-        if (preSelectedModel && modelKeys.indexOf(preSelectedModel) === -1) {
-          modelKeys = [preSelectedModel].concat(modelKeys);
-        }
+        var modelKeys = buildTicketModelList(Object.keys(clientModels), preSelectedModel);
+        var installedSet = {};
+        Object.keys(clientModels).forEach(function(m) { installedSet[m] = true; });
 
         var modelOptions = `<option value="">-- Select Equipment Model (${modelKeys.length} available) --</option>`;
         modelKeys.forEach(function(m) {
           var isSel = (preSelectedModel && preSelectedModel === m) ? 'selected' : '';
-          modelOptions += `<option value="${escapeHtml(m)}" ${isSel}>${escapeHtml(m)}</option>`;
+          var label = installedSet[m] ? (m + '  \u2605 installed here') : m;
+          modelOptions += `<option value="${escapeHtml(m)}" ${isSel}>${escapeHtml(label)}</option>`;
         });
 
         if (modelSelect) {
           modelSelect.innerHTML = modelOptions;
+          var installedModels = Object.keys(clientModels);
           if (preSelectedModel) {
             handleModelSelectChange(preSelectedModel, preSelectedSerial);
-          } else if (modelKeys.length === 1) {
-            modelSelect.value = modelKeys[0];
-            handleModelSelectChange(modelKeys[0], preSelectedSerial);
+          } else if (installedModels.length === 1) {
+            // Customer has exactly one registered machine - pick it for them
+            // (the full catalogue is still in the list to change it).
+            modelSelect.value = installedModels[0];
+            handleModelSelectChange(installedModels[0], preSelectedSerial);
           } else {
             if (serialSelect) serialSelect.innerHTML = `<option value="">-- First Select Model --</option>`;
           }
@@ -401,15 +444,26 @@ var currentViewMode = 'table';
         var registry = getClientEquipmentRegistry();
         var serialEntries = (registry[custName] && registry[custName][modelName]) ? registry[custName][modelName] : [];
 
-        if (serialEntries.length === 0) {
-          serialEntries = [{ serial: 'EQ-9000-NEW', warranty: 'Under Warranty', vertical: 'Service/Parts' }];
+        // A serial pre-filled from elsewhere (e.g. a Service Lead) that is
+        // not registered yet is still offered, so it isn't silently lost.
+        if (preSelectedSerial && !serialEntries.some(function(x) { return x.serial === preSelectedSerial; })) {
+          serialEntries = serialEntries.concat([{ serial: preSelectedSerial }]);
         }
 
-        var serialOptions = `<option value="">-- Select Serial Number (${serialEntries.length} registered) --</option>`;
+        // No registered machine of this model at this customer (e.g. sold
+        // years ago, never entered) - staff type the serial off the machine
+        // instead of the old made-up "EQ-9000-NEW", which made unrelated
+        // tickets look like repeat defects of one machine.
+        var serialOptions = serialEntries.length
+          ? `<option value="">-- Select Serial Number (${serialEntries.length} registered) --</option>`
+          : `<option value="">-- Not registered: choose "Type serial number" --</option>`;
         serialEntries.forEach(function(item) {
           var isSel = (preSelectedSerial && preSelectedSerial === item.serial) ? 'selected' : '';
-          serialOptions += `<option value="${escapeHtml(item.serial)}" ${isSel} data-warranty="${escapeHtml(item.warranty || 'AMC Contract')}" data-vertical="${escapeHtml(item.vertical || 'Service/Parts')}">${escapeHtml(item.serial)}</option>`;
+          var dataAttrs = item.warranty ? ` data-warranty="${escapeHtml(item.warranty)}"` : '';
+          if (item.vertical) dataAttrs += ` data-vertical="${escapeHtml(item.vertical)}"`;
+          serialOptions += `<option value="${escapeHtml(item.serial)}" ${isSel}${dataAttrs}>${escapeHtml(item.serial)}</option>`;
         });
+        serialOptions += `<option value="${TYPE_SERIAL_VALUE}">+ Type serial number (not in list)...</option>`;
 
         if (serialSelect) {
           serialSelect.innerHTML = serialOptions;
@@ -423,7 +477,34 @@ var currentViewMode = 'table';
         }
       }
 
+      var TYPE_SERIAL_VALUE = '__type_serial__';
+      // "+ Type serial number" picked: ask for it, add it to the list and
+      // select it. Cancel/blank puts the box back to "not selected".
+      function promptForTypedSerial() {
+        var serialSelect = document.getElementById('input-equipment-serial');
+        if (!serialSelect) return '';
+        var typed = window.prompt('Enter the serial number written on the machine:');
+        typed = String(typed || '').trim();
+        if (!typed) {
+          serialSelect.value = '';
+          return '';
+        }
+        var exists = Array.from(serialSelect.options).some(function(o) { return o.value === typed; });
+        if (!exists) {
+          var opt = document.createElement('option');
+          opt.value = typed;
+          opt.textContent = typed;
+          var typeOpt = Array.from(serialSelect.options).find(function(o) { return o.value === TYPE_SERIAL_VALUE; });
+          serialSelect.insertBefore(opt, typeOpt || null);
+        }
+        serialSelect.value = typed;
+        return typed;
+      }
+
       function handleSerialSelectChange(serial) {
+        if (serial === TYPE_SERIAL_VALUE) {
+          serial = promptForTypedSerial();
+        }
         if (!serial) {
           document.getElementById('repeat-10day-alert-banner')?.classList.add('hidden');
           return;
@@ -1342,6 +1423,7 @@ var currentViewMode = 'table';
         var custName = document.getElementById('input-customer-name').value;
         var equipModel = document.getElementById('input-equipment-model').value;
         var equipSerial = document.getElementById('input-equipment-serial').value;
+        if (equipSerial === TYPE_SERIAL_VALUE) equipSerial = '';
         var vert = document.getElementById('input-vertical').value;
         var companyId = document.getElementById('input-company').value || window.RevOpsStore.getDefaultCompanyId();
         var catSelect = document.getElementById('input-category').value;
