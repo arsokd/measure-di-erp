@@ -445,6 +445,48 @@ async function testEmailCcCleanup(browser) {
   return failures;
 }
 
+// Employee ID with "/" (e.g. "AT/017", 2026-12-22): Send Client showed
+// "Invalid document reference ... userActivity/AT/017 has 3" after the
+// email had gone out - Firestore's .doc() THROWS on an id with "/", and
+// syncAllToFirestore (run after every send) had no guard. A fake db that
+// throws the same way must not make sync/retry throw; monthly plan ids
+// must be safe; no "/" id may ever reach .doc().
+async function testSlashEmployeeIdDoesNotBreakSync(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(function () {
+    var S = window.RevOpsStore, written = [], badDoc = [];
+    var realDb = window.db, realAvail = S.isFirebaseAvailable;
+    window.db = { collection: function (c) { return { doc: function (id) {
+      if (String(id).indexOf('/') !== -1) { badDoc.push(c + '/' + id); throw new Error('Invalid document reference. ' + c + '/' + id); }
+      return { set: function () { written.push(c + '/' + id); return Promise.resolve(); }, delete: function () { return Promise.resolve(); } };
+    } }; } };
+    S.isFirebaseAvailable = function () { return true; };
+    S.saveCollection('userActivity', [{ id: 'AT/017', employeeId: 'AT/017', lastActiveAt: '2026-01-01T00:00:00Z', _syncFailed: true }]);
+    var out = {};
+    try { S.touchUserActivity('AT/017'); out.touch = 'ok'; } catch (e) { out.touch = 'THREW ' + e.message; }
+    try { S.syncAllToFirestore(); out.syncAll = 'ok'; } catch (e) { out.syncAll = 'THREW ' + e.message; }
+    try { S.retryFailedSyncs(); out.retry = 'ok'; } catch (e) { out.retry = 'THREW ' + e.message; }
+    try { out.planId = S.saveMonthlyPlan({ employeeId: 'AT/017', month: '2026-12', planValue: 5 }).id; } catch (e) { out.planId = 'THREW ' + e.message; }
+    out.badDoc = badDoc;
+    var act = (S.getCollection('userActivity') || []).filter(function (a) { return a.employeeId === 'AT/017'; });
+    out.activityStuck = act.some(function (a) { return a._syncFailed; });
+    window.db = realDb; S.isFirebaseAvailable = realAvail;
+    return out;
+  });
+  assertEqual(r.touch, 'ok', 'Slash Employee ID: touchUserActivity does not throw', failures);
+  assertEqual(r.syncAll, 'ok', 'Slash Employee ID: syncAllToFirestore (run after Send Client) does not throw', failures);
+  assertEqual(r.retry, 'ok', 'Slash Employee ID: retryFailedSyncs does not throw', failures);
+  assertEqual(r.planId, 'plan_AT-017_2026-12', 'Slash Employee ID: monthly plan gets a safe id', failures);
+  assertEqual(r.badDoc.length, 0, 'Slash Employee ID: no "/" id is ever passed to .doc() - got ' + JSON.stringify(r.badDoc), failures);
+  assertTrue(!r.activityStuck, 'Slash Employee ID: last-active stamp not left "waiting to upload" forever', failures);
+  assertTrue(pageErrors.length === 0, 'Quotations: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
 // Sales Funnel card (2026-12-19): ONE card, two tabs. Open Pipeline =
 // stages 1-4 only (Order Received/Won are "booked", never pipeline),
 // weighted forecast, stuck deals; Conversion = cohort reach + win/loss
@@ -8851,6 +8893,7 @@ const TESTS = [
   ['Roadmap Weekly view: current month shows the latest week (not a future one); weekly productivity score not blank', testRoadmapWeeklyAnchor],
   ['Quotations newest first + letterhead for a re-created company record', testQuoteSortAndLetterheadByGstin],
   ['Email CC clean-up: invalid/duplicate CC addresses dropped before sending', testEmailCcCleanup],
+  ['Slash Employee ID (AT/017): Send Client / sync never break on a "/" id', testSlashEmployeeIdDoesNotBreakSync],
   ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],
   ['Bulk templates: AMC Company + salesperson columns, new Service Tickets template feeding the ticket scorecards', testBulkTemplatesAmcCompanyAndTickets]
 ];
