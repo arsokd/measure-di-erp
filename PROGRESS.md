@@ -13,6 +13,21 @@ hashes.
 
 ## Done
 
+### Employee IDs "/" -> "-" (AT/017 -> AT-017) - APP LIVE, DATA RENAME PENDING (2026-12-22)
+Owner: "change all employees id who have / ... with - immediately". App part
+LIVE (`main` `abd1674`, owner approved the push; deploy green, curl OK):
+device holding old "AT/017" switches itself to "AT-017" (auth-guard, matched
+by email); Employees form refuses "/"; bulk upload turns "/" into "-" in
+employeeId/reportsTo. Data rename = `fde/tools/fix-slash-employee-ids.mjs`
+(`main` `6319e32`), run by OWNER in Cloud Shell: plain run = PREVIEW, then
+`--apply`; `--project measure-di-erp-demo` for demo. Changes every string
+equal to / containing an old ID as a separate word + map keys, all
+collections except auditLogs; stops if a new ID is taken. Tested on a local
+emulator (firebase-tools@13 works with this Java; 14+ needs Java 25).
+- **NEXT**: guide owner: Cloud Shell `cd ~/measure-di-erp && git pull`,
+  preview, read output together, then `--apply`, then preview again (expect
+  "Nothing to do"). Optional after: the AT staff log out/in once.
+
 ### Send Client popup "userActivity/AT/017 has 3" - FIXED, LIVE (2026-12-22)
 Owner screenshot: Subhashini (Employee ID **AT/017**) sending QT-2026-033 got
 "Invalid document reference ... userActivity/AT/017 has 3", modal stuck on
