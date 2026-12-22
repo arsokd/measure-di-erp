@@ -7,6 +7,9 @@
 // users/{uid} record...), so it must change everywhere at once or that
 // person loses their history/access.
 //
+// If a run stopped half-way, finish it with the old IDs listed, e.g.
+//   node fde/tools/fix-slash-employee-ids.mjs --ids AT/017,AT/030 --apply
+//
 // SAFE BY DEFAULT - a plain run only PREVIEWS (reads, writes nothing):
 //   node fde/tools/fix-slash-employee-ids.mjs                 -> preview
 //   node fde/tools/fix-slash-employee-ids.mjs --apply         -> make the changes
@@ -41,12 +44,24 @@ for (const d of empSnap.docs) {
   const id = String(d.data().employeeId || '');
   if (id.includes('/')) map.set(id, id.replace(/\//g, '-'));
 }
+// --ids AT/017,AT/030 : finish a rename whose Employees record is ALREADY
+// "AT-017" but other records still say "AT/017" (an earlier run stopped
+// half-way, or someone renamed the employee by hand) - 2026-12-22.
+const idsIdx = args.indexOf('--ids');
+const givenIds = new Set();
+if (idsIdx >= 0) for (const raw of String(args[idsIdx + 1] || '').split(',')) {
+  const id = raw.trim();
+  if (id.includes('/')) { givenIds.add(id); map.set(id, id.replace(/\//g, '-')); }
+}
 if (!map.size) { console.log('No Employee ID contains "/". Nothing to do.'); process.exit(0); }
 console.log('\nEmployee IDs to change:');
 let clash = false;
 for (const [o, n] of map) {
-  const who = empSnap.docs.find(d => d.data().employeeId === o).data();
-  const taken = allIds.has(n);
+  const whoDoc = empSnap.docs.find(d => d.data().employeeId === o) || empSnap.docs.find(d => d.data().employeeId === n);
+  const who = whoDoc ? whoDoc.data() : {};
+  // Already renamed earlier (no employee holds the old ID any more): the
+  // holder of the new ID is the same person, not a clash.
+  const taken = allIds.has(n) && !(givenIds.has(o) && !allIds.has(o));
   if (taken) clash = true;
   console.log('  ' + o.padEnd(14) + ' -> ' + n.padEnd(14) + (who.fullName || who.name || '') + (taken ? '   !! ' + n + ' ALREADY BELONGS TO SOMEONE ELSE' : ''));
 }
@@ -78,13 +93,21 @@ for (const col of cols) {
   if (SKIP.has(col.id)) { console.log(col.id.padEnd(32) + '  skipped (history log)'); continue; }
   // Read in small pages (a big section read in one go looked frozen for
   // 10+ minutes, 2026-12-22) and show progress so it never looks stuck.
-  let n = 0, sample = '', seen = 0, last = null;
+  let n = 0, sample = '', seen = 0, last = null, pageSize = PAGE;
   for (;;) {
-  let q = col.orderBy(FieldPath.documentId()).limit(PAGE);
+  let q = col.orderBy(FieldPath.documentId()).limit(pageSize);
   if (last) q = q.startAfter(last);
   // Name the section BEFORE reading, so a slow one is visible by name.
   process.stdout.write('\r  reading ' + col.id + ' ... ' + seen + ' records so far   ');
-  const snap = await q.get();
+  let snap;
+  try {
+    snap = await q.get();
+  } catch (e) {
+    // A section with big records (photos/PDFs) can time out: retry the
+    // same spot with a smaller batch instead of crashing (2026-12-22).
+    if (pageSize > 1) { pageSize = Math.max(1, Math.floor(pageSize / 5)); console.log('\n  ' + col.id + ': slow, retrying with batches of ' + pageSize); continue; }
+    throw e;
+  }
   if (snap.empty) break;
   last = snap.docs[snap.docs.length - 1];
   seen += snap.size;
@@ -99,9 +122,10 @@ for (const col of cols) {
     }
     if (updates.length) { n++; if (writer) writer.update(doc.ref, ...updates); }
   }
-  if (snap.size < PAGE) break;
+  if (snap.size < pageSize) break;
   }
   process.stdout.write('\r' + ' '.repeat(90) + '\r');
+  if (writer) await writer.flush(); // each section saved before moving on
   totalDocs += n;
   if (n) console.log(col.id.padEnd(32) + String(n).padStart(6) + ' record(s)   e.g. ' + sample);
 }
