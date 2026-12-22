@@ -13,7 +13,8 @@ hashes.
 
 ## Done
 
-### Lead "+ New Product (Master List)" replaced a product line - FIX ON DEMO (2026-12-22)
+### Lead "+ New Product (Master List)" replaced a product line - LIVE (2026-12-22)
+**Owner said "Go ahead in updating the live app" -> cherry-picked alone onto `main` `3dd4cdf`; Firebase deploy + CI green; curl confirms live `autoFilledLeadRows`.** Owner had confirmed with the client: new, new, then a 3rd new product also wiped line 2 (old code: every quick-add overwrote the LAST line). Fixed code tested for both click orders (with/without "+ Add Product" between) - all lines kept. Ask the team to reopen the app (F5) and re-check any Lead saved with several products before today.
 Client report (owner watched it): Lead line 1 = new product, line 2 =
 existing product, then quick-adding a 3rd NEW product silently replaced
 line 2. Cause (reproduced offline): `handleSaveLeadNewProduct` put the new
@@ -24,8 +25,7 @@ line used; a line the user picked is never touched (new line instead);
 an auto-filled, untouched last line -> confirm "OK = replace, Cancel = new
 line" (tracked in `autoFilledLeadRows`). Test inside
 `testLeadProductDropdownAndQuickAddProduct`; User Guide EN/TA/HI note.
-Claude branch `124130d`, demo `83e9fcf`. **Waiting on owner**: try it on
-the demo site -> OK -> cherry-pick onto `main` (no rules change).
+Claude branch `124130d`, demo `83e9fcf`, live `3dd4cdf`.
 - Earlier the same day the client had seen "Uploading · 1 waiting to
   upload" after a quick-add; owner then said adding works. If that badge
   ever sticks again: likely the person's SERVER role (users/{uid}) isn't
