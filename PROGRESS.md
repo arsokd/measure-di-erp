@@ -13,6 +13,30 @@ hashes.
 
 ## Done
 
+### Lead "+ New Product (Master List)" replaced a product line - FIX ON DEMO (2026-12-22)
+Client report (owner watched it): Lead line 1 = new product, line 2 =
+existing product, then quick-adding a 3rd NEW product silently replaced
+line 2. Cause (reproduced offline): `handleSaveLeadNewProduct` put the new
+product into the first blank line, else the LAST line - and "+ Add
+Product" lines are never blank (pre-filled with the first product of the
+list), so the last line was always overwritten. Fix (`js/leads.js`): blank
+line used; a line the user picked is never touched (new line instead);
+an auto-filled, untouched last line -> confirm "OK = replace, Cancel = new
+line" (tracked in `autoFilledLeadRows`). Test inside
+`testLeadProductDropdownAndQuickAddProduct`; User Guide EN/TA/HI note.
+Claude branch `124130d`, demo `83e9fcf`. **Waiting on owner**: try it on
+the demo site -> OK -> cherry-pick onto `main` (no rules change).
+- Earlier the same day the client had seen "Uploading · 1 waiting to
+  upload" after a quick-add; owner then said adding works. If that badge
+  ever sticks again: likely the person's SERVER role (users/{uid}) isn't
+  Admin/Super Admin while their browser role is (button shows from
+  localStorage role, productsMaster rules check the server role) -> Admin
+  re-saves them on Employees. Offered a code fix (clear message, drop the
+  stuck copy) - not built yet.
+- **Owner 2026-12-22: "From official email id quotation were sent without
+  any issues"** - Gmail sending from the @measuredi.com login works
+  (sender line not seen by Claude).
+
 ### Where things stand at end of 2026-12-21 (read this first)
 - Live = `main` app code `2690010` (Service Ticket model list; Sales Funnel
   19 Dec; CC clean-up 18 Dec). Deploy + CI green. `demo` = same + the
