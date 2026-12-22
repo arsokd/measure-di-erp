@@ -236,6 +236,11 @@ Other sales pages (Quotations, Orders...) only restrict role "staff".
   Service Leads had this bug for months (fixed `0c2b035`, with a one-time
   per-browser upload of old local records). Firestore ids can't contain
   "/" - use `RevOpsStore.firestoreSafeId()`.
+- **Employee IDs can contain "/"** (Aditya staff, e.g. "AT/017"). Never use
+  an Employee ID (or anything built from it) raw as a Firestore doc id -
+  `.doc()` THROWS synchronously, which once broke Send Client after the
+  email went out (2026-12-22). Use `firestoreSafeId()`; bulk sync loops
+  must skip such ids, never throw.
 - Never seed fake sample records when Firebase is available
   (`isFirebaseAvailable()`), only in offline mode.
 

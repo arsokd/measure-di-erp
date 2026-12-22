@@ -13,6 +13,22 @@ hashes.
 
 ## Done
 
+### Send Client popup "userActivity/AT/017 has 3" - FIXED, LIVE (2026-12-22)
+Owner screenshot: Subhashini (Employee ID **AT/017**) sending QT-2026-033 got
+"Invalid document reference ... userActivity/AT/017 has 3", modal stuck on
+"Sending...". The EMAIL HAD ALREADY GONE (error is in `syncAllToFirestore`,
+run after the send; quotations are synced before userActivity) - told owner
+not to resend. Cause: Firestore `.doc()` THROWS on an id with "/", and the
+"last active" stamp used the raw Employee ID as id. Fix (`js/store.js`):
+syncAll/retry skip "/" ids and never throw (`_skipUnsyncableId`); such staff
+keep the stamp on the device only (rule `userActivity/{employeeId}` needs
+id == Employee ID - so their Roadmap "App Usage" may read inactive); monthly
+plan ids via `firestoreSafeId`. Test `testSlashEmployeeIdDoesNotBreakSync`.
+**Owner said "Publish to live now"** -> `main` `dc7e417` (cherry-pick alone),
+deploy green, curl confirms. Claude `f77abf8` (CI green), demo `dd33518`.
+- Optional later: rules change so "AT/..." staff's activity syncs as
+  "AT-017" (needs Cloud Shell rules deploy on both projects).
+
 ### Lead "+ New Product (Master List)" replaced a product line - LIVE (2026-12-22)
 **Owner said "Go ahead in updating the live app" -> cherry-picked alone onto `main` `3dd4cdf`; Firebase deploy + CI green; curl confirms live `autoFilledLeadRows`.** Owner had confirmed with the client: new, new, then a 3rd new product also wiped line 2 (old code: every quick-add overwrote the LAST line). Fixed code tested for both click orders (with/without "+ Add Product" between) - all lines kept. Ask the team to reopen the app (F5) and re-check any Lead saved with several products before today.
 Client report (owner watched it): Lead line 1 = new product, line 2 =
