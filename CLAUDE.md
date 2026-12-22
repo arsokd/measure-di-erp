@@ -248,6 +248,12 @@ Other sales pages (Quotations, Orders...) only restrict role "staff".
 - **Test with real-world data**: long customer names (table width at
   ~1600px), several product lines, IDs with "/", already-sent records.
   Tidy samples hid 3 faults the team hit on 2026-12-22.
+- **Admin-SDK data fixes on live**: read collections in small pages
+  (`orderBy(documentId()).limit(25)`), retry a timed-out page smaller,
+  flush writes per section, print progress, and make a re-run able to
+  finish a half-done job (it must not decide "nothing to do" from a
+  record the first run already changed). `quotations` holds attached
+  files inside records and timed out at 300s on 2026-12-22.
 - Never seed fake sample records when Firebase is available
   (`isFirebaseAvailable()`), only in offline mode.
 

@@ -32,7 +32,19 @@ deploy green, curl OK. Claude `38d29fd`, demo `c96f5a1`.
   **NEXT**: real-world end-to-end tests (long names, several products, "/" ids,
   two users, phone width); staff try bigger changes on demo before live.
 
-### Employee IDs "/" -> "-" (AT/017 -> AT-017) - APP LIVE, DATA RENAME PENDING (2026-12-22)
+### Employee IDs "/" -> "-" (AT/017 -> AT-017) - DONE, DATA RENAMED ON LIVE (2026-12-22)
+**DATA RENAME DONE 2026-12-22 16:37** (owner, Cloud Shell, live project):
+11 IDs AT/001,004,009,010,013,017,030,040,041,045,046 -> AT-0xx. First
+`--apply` died with DEADLINE_EXCEEDED (300s) on `quotations` (attached files
+stored inside records) after renaming employees + most sections; finished
+with the improved tool's `--ids <list> --apply` (325 records), final preview
+"WOULD CHANGE 0". AT/017 (Subhashini) had been renamed by hand on her
+employee record earlier, so her old records were only caught via `--ids`.
+Improved tool (`--ids`, pages of 25, timeout retry, per-section flush) is on
+the claude branch (`b3e8327`), NOT yet on main - bring it over with the
+next code push. **Waiting on owner**: the 11 staff log out + in on every
+device (WhatsApp message drafted); report anything missing.
+
 Owner: "change all employees id who have / ... with - immediately". App part
 LIVE (`main` `abd1674`, owner approved the push; deploy green, curl OK):
 device holding old "AT/017" switches itself to "AT-017" (auth-guard, matched
