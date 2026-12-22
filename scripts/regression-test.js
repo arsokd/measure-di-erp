@@ -572,15 +572,27 @@ async function testQuoteDeleteAndActionsVisible(browser) {
   assertTrue(vis.apprHasFinal, 'Quotations: Final Approver sees "Final Approve" on an approved quote pending final approval', failures);
   assertEqual(vis.hiddenSent.length + vis.hiddenAppr.length, 0, 'Quotations: no action button pushed out of view by long names - hidden: ' + JSON.stringify(vis.hiddenSent.concat(vis.hiddenAppr)), failures);
   const del = await page.evaluate(function () {
-    var deleted = [];
-    var realDb = window.db, realAvail = window.RevOpsStore.isFirebaseAvailable;
-    window.db = { collection: function (c) { return { doc: function (id) { return { set: function () { return Promise.resolve(); }, delete: function () { deleted.push(c + '/' + id); return Promise.resolve(); } }; } }; } };
+    var deleted = [], written = [];
+    var realDb = window.db, realAvail = window.RevOpsStore.isFirebaseAvailable, realOffline = window.RevOpsStore.isOffline;
+    window.db = { collection: function (c) { return { doc: function (id) { return { set: function () { written.push(c + '/' + id); return Promise.resolve(); }, delete: function () { deleted.push(c + '/' + id); return Promise.resolve(); } }; } }; } };
     window.RevOpsStore.isFirebaseAvailable = function () { return true; };
+    window.RevOpsStore.isOffline = function () { return false; };
+    // Final approve + revision must upload ONLY that quotation (no "sync
+    // all" of every collection, which let stale copies overwrite others).
+    ratifyQuoteDirect('qd_appr');
+    var writtenRatify = written.filter(function (w) { return w.indexOf('auditLogs/') !== 0; });
+    written.length = 0;
+    createQuoteRevision('qd_sent');
+    var writtenRevision = written.filter(function (w) { return w.indexOf('auditLogs/') !== 0; });
     deleteQuote('qd_appr');
+    window.RevOpsStore.isOffline = realOffline;
     var left = (window.RevOpsStore.getCollection('quotations') || []).map(function (q) { return q.id; });
     window.db = realDb; window.RevOpsStore.isFirebaseAvailable = realAvail;
-    return { deleted: deleted, stillLocal: left.indexOf('qd_appr') !== -1 };
+    var ratified = (window.RevOpsStore.getCollection('quotations') || []).length;
+    return { deleted: deleted, stillLocal: left.indexOf('qd_appr') !== -1, writtenRatify: writtenRatify, writtenRevision: writtenRevision, count: ratified };
   });
+  assertEqual(JSON.stringify(del.writtenRatify), JSON.stringify(['quotations/qd_appr']), 'Quotations: Final Approve uploads only that quotation', failures);
+  assertEqual(JSON.stringify(del.writtenRevision), JSON.stringify(['quotations/QT-QD-002-R2']), 'Quotations: Create Revision uploads only the new revision', failures);
   assertTrue(del.deleted.indexOf('quotations/qd_appr') !== -1, 'Quotations: Delete Quote removes it from the shared database - got ' + JSON.stringify(del.deleted), failures);
   assertTrue(!del.stillLocal, 'Quotations: Delete Quote removes it from this device', failures);
   assertTrue(pageErrors.length === 0, 'Quotations: no page errors - got ' + pageErrors.join(' | '), failures);
