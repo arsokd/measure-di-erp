@@ -327,13 +327,22 @@ Object.assign(window.RevOpsStore, {
       var items = window.RevOpsStore.getCollection(colName) || [];
       items.forEach(function(item) {
         var docId = item.id || (colName + '_' + Math.random().toString(36).substr(2, 9));
-        window.db.collection(colName).doc(docId).set(item, { merge: true }).then(function() {
-          self._setSyncFailedFlag(colName, docId, false);
-        }).catch(function(err) {
-          console.error("Firestore sync error for " + colName + "/" + docId + ":", err);
-          self._setSyncFailedFlag(colName, docId, true);
-          self.showSyncWarningBanner();
-        });
+        // A "/" in an id (e.g. Employee ID "AT/017") is not a valid Firestore
+        // document id and makes .doc() THROW - that used to abort this whole
+        // loop AND the quotation "Send Client" flow after the email had
+        // already gone out (2026-12-22). Skip such a record, never throw.
+        if (String(docId).indexOf('/') !== -1) { self._skipUnsyncableId(colName, docId); return; }
+        try {
+          window.db.collection(colName).doc(docId).set(self._firestorePayload(item), { merge: true }).then(function() {
+            self._setSyncFailedFlag(colName, docId, false);
+          }).catch(function(err) {
+            console.error("Firestore sync error for " + colName + "/" + docId + ":", err);
+            self._setSyncFailedFlag(colName, docId, true);
+            self.showSyncWarningBanner();
+          });
+        } catch (eDoc) {
+          console.error("Firestore sync skipped for " + colName + "/" + docId + ":", eDoc);
+        }
       });
     });
   },
@@ -580,10 +589,19 @@ Object.assign(window.RevOpsStore, {
         if (!item || typeof item !== 'object' || !item._syncFailed) return;
         var docId = item.id || item.docId;
         if (!docId) return;
+        if (String(docId).indexOf('/') !== -1) { self._skipUnsyncableId(colName, docId); return; }
         var flightKey = colName + '/' + docId;
         if (self._retryInFlight[flightKey]) return;
         self._retryInFlight[flightKey] = true;
-        self._withFirestoreTimeout(window.db.collection(colName).doc(docId).set(self._firestorePayload(item), { merge: true })).then(function() {
+        var setPromise;
+        try {
+          setPromise = window.db.collection(colName).doc(docId).set(self._firestorePayload(item), { merge: true });
+        } catch (eDoc) {
+          delete self._retryInFlight[flightKey];
+          console.warn("Retry sync skipped for " + colName + "/" + docId + ":", eDoc);
+          return;
+        }
+        self._withFirestoreTimeout(setPromise).then(function() {
           delete self._retryInFlight[flightKey];
           self._setSyncFailedFlag(colName, docId, false);
           self.showSyncRecoveredBanner();
@@ -2562,6 +2580,16 @@ Object.assign(window.RevOpsStore, {
 
   firestoreSafeId: function(id) {
     return String(id || '').replace(/\//g, '-');
+  },
+
+  // A local record whose id holds "/" can never be uploaded (Firestore
+  // reads "/" as a path separator). userActivity is only a "last active"
+  // timestamp kept on the device for such staff (see touchUserActivity), so
+  // it must not sit in "waiting to upload" forever; anything else is just
+  // skipped (logged) so it can't break a sync loop.
+  _skipUnsyncableId: function(colName, docId) {
+    if (colName === 'userActivity') { this._setSyncFailedFlag(colName, docId, false); return; }
+    console.warn('Not uploaded - id contains "/": ' + colName + '/' + docId);
   },
 
   _rescueLocalOnlyRecords: function(colName) {
@@ -6126,7 +6154,13 @@ Object.assign(window.RevOpsStore, {
     var idx = items.findIndex(function(it) { return it.employeeId === record.employeeId && it.month === record.month; });
     var toSave = Object.assign({}, record);
     delete toSave.isNew;
-    toSave.id = idx >= 0 ? items[idx].id : (toSave.id || ('plan_' + record.employeeId + '_' + record.month));
+    var oldId = idx >= 0 ? items[idx].id : null;
+    // Safe id: 'plan_AT/017_...' (Employee ID with "/") can't be stored.
+    toSave.id = this.firestoreSafeId(oldId || toSave.id || ('plan_' + record.employeeId + '_' + record.month));
+    if (oldId && oldId !== toSave.id) {
+      items.splice(idx, 1); // drop the old local copy that could never upload
+      this.saveCollection('monthlyPlans', items);
+    }
     toSave.updatedAt = new Date().toISOString();
     this.saveRecord('monthlyPlans', toSave);
     return toSave;
@@ -6147,11 +6181,18 @@ Object.assign(window.RevOpsStore, {
     if (lastActive && !isNaN(lastActive.getTime()) && (Date.now() - lastActive.getTime()) <= 60 * 60 * 1000) {
       return; // stamped within the last hour already - nothing to do
     }
-    this.saveRecord('userActivity', {
-      id: employeeId,
-      employeeId: employeeId,
-      lastActiveAt: new Date().toISOString()
-    });
+    var rec = { id: employeeId, employeeId: employeeId, lastActiveAt: new Date().toISOString() };
+    // Employee IDs like "AT/017" can't be a Firestore document id, and the
+    // userActivity rule needs the doc id to equal the Employee ID exactly -
+    // so keep the stamp on this device only (until the rule accepts the
+    // "-" form). It used to break Send Client for such staff (2026-12-22).
+    if (String(employeeId).indexOf('/') !== -1) {
+      var kept = items.filter(function(it) { return it.employeeId !== employeeId; });
+      kept.push(rec);
+      this.saveCollection('userActivity', kept);
+      return;
+    }
+    this.saveRecord('userActivity', rec);
   },
 
   getUserActivity: function(employeeId) {
