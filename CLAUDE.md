@@ -241,6 +241,13 @@ Other sales pages (Quotations, Orders...) only restrict role "staff".
   `.doc()` THROWS synchronously, which once broke Send Client after the
   email went out (2026-12-22). Use `firestoreSafeId()`; bulk sync loops
   must skip such ids, never throw.
+- **Never call `syncAllToFirestore()` from a page action** (it re-uploads
+  this device's copy of EVERY collection: stale copies overwrite newer
+  data and resurrect deleted records) and never "delete" by filtering +
+  saveCollection - use `deleteRecord`. Found 2026-12-22 (quotations).
+- **Test with real-world data**: long customer names (table width at
+  ~1600px), several product lines, IDs with "/", already-sent records.
+  Tidy samples hid 3 faults the team hit on 2026-12-22.
 - Never seed fake sample records when Firebase is available
   (`isFirebaseAvailable()`), only in offline mode.
 

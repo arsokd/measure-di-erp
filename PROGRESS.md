@@ -13,6 +13,24 @@ hashes.
 
 ## Done
 
+### Quotations: Delete didn't delete + action buttons off screen - LIVE (2026-12-22)
+Owner screenshot (Subhashini, live), client called the app "not stable".
+(1) `deleteQuote` only dropped the local copy + syncAllToFirestore
+(upload-only) -> deleted duplicate OSL QT-2026-032 kept coming back. Now
+`deleteRecord` + audit. (2) Long customer names widened the table so Send
+Client / Final Approve / Book Order / Edit / Delete slid out of view
+(scrollbar at the bottom) - looked like "re-send not working" and "no Final
+Approve". Actions column now sticky right + wrapping. Test
+`testQuoteDeleteAndActionsVisible`. Live `main` `efa020b` (owner approved),
+deploy green, curl OK. Claude `38d29fd`, demo `c96f5a1`.
+- **Owner to do**: delete QT-2026-032 again (it will now really go).
+- **NEXT (agreed plan, not built yet)**: replace the 6 `syncAllToFirestore()`
+  calls in `js/quotations.js` (save/approve/reject/final/revision/send) with
+  `saveRecord` of just the changed quote(s): a stale device copy currently
+  OVERWRITES newer data from others (merge) and resurrects deleted records.
+  Then: real-world end-to-end tests (long names, several products, "/" ids,
+  two users, phone width); staff try bigger changes on demo before live.
+
 ### Employee IDs "/" -> "-" (AT/017 -> AT-017) - APP LIVE, DATA RENAME PENDING (2026-12-22)
 Owner: "change all employees id who have / ... with - immediately". App part
 LIVE (`main` `abd1674`, owner approved the push; deploy green, curl OK):
