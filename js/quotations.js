@@ -384,6 +384,18 @@ var currentEditingQuoteId = null;
         return window.RevOpsStore.getCollection('quotations') || [];
       }
 
+      // Upload ONLY the quotation that was just changed (2026-12-22). Every
+      // action here used to re-upload this device's copy of ~28 whole
+      // collections ("sync all"): an older copy on one laptop could overwrite
+      // newer work saved by someone else, and brought back records already
+      // deleted elsewhere. saveRecord also handles offline ("waiting to
+      // upload") and failures for this one record.
+      function saveQuoteToDatabase(quoteId) {
+        if (!window.RevOpsStore.isFirebaseAvailable()) return;
+        var rec = getQuotationsList().find(function(it) { return it.id === quoteId; });
+        if (rec) window.RevOpsStore.saveRecord('quotations', rec);
+      }
+
       // Clicking a scorecard tile filters the registry to exactly that
       // category — click again to clear it back to "Total".
       var activeStatCardFilter = null; // null | 'pending' | 'approved' | 'converted'
@@ -1680,9 +1692,7 @@ var currentEditingQuoteId = null;
         }
 
         window.RevOpsStore.saveCollection('quotations', quotes);
-        if (window.RevOpsStore.isFirebaseAvailable()) {
-          window.RevOpsStore.syncAllToFirestore();
-        }
+        saveQuoteToDatabase(quoteId);
 
         closeQuoteModal();
         renderQuotations();
@@ -1721,9 +1731,7 @@ var currentEditingQuoteId = null;
           });
 
           window.RevOpsStore.saveCollection('quotations', quotes);
-          if (window.RevOpsStore.isFirebaseAvailable()) {
-            window.RevOpsStore.syncAllToFirestore();
-          }
+          saveQuoteToDatabase(q.id);
           renderQuotations();
 
           if (confirm("Quote " + q.quoteNumber + " approved! (Director ratification is still pending, but does not block sending.)\n\nWould you like to send this quotation directly to client (" + q.customerName + ") now?")) {
@@ -1757,9 +1765,7 @@ var currentEditingQuoteId = null;
           });
 
           window.RevOpsStore.saveCollection('quotations', quotes);
-          if (window.RevOpsStore.isFirebaseAvailable()) {
-            window.RevOpsStore.syncAllToFirestore();
-          }
+          saveQuoteToDatabase(q.id);
           renderQuotations();
           alert("Quote " + q.quoteNumber + " rejected.");
         }
@@ -1796,9 +1802,7 @@ var currentEditingQuoteId = null;
         });
 
         window.RevOpsStore.saveCollection('quotations', quotes);
-        if (window.RevOpsStore.isFirebaseAvailable()) {
-          window.RevOpsStore.syncAllToFirestore();
-        }
+        saveQuoteToDatabase(q.id);
         renderQuotations();
         alert("Quote " + q.quoteNumber + " given final approval by " + myName + ".");
       }
@@ -1829,9 +1833,7 @@ var currentEditingQuoteId = null;
 
         quotes.push(cloned);
         window.RevOpsStore.saveCollection('quotations', quotes);
-        if (window.RevOpsStore.isFirebaseAvailable()) {
-          window.RevOpsStore.syncAllToFirestore();
-        }
+        saveQuoteToDatabase(cloned.id);
 
         renderQuotations();
         openQuoteModal(newQuoteId);
@@ -2293,9 +2295,7 @@ var currentEditingQuoteId = null;
           }
 
           window.RevOpsStore.saveCollection('quotations', quotes);
-          if (window.RevOpsStore.isFirebaseAvailable()) {
-            window.RevOpsStore.syncAllToFirestore();
-          }
+          saveQuoteToDatabase(q.id);
 
           closeSendQuoteModal();
           renderQuotations();
