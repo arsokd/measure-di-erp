@@ -2186,6 +2186,9 @@ async function testLeadProductDropdownAndQuickAddProduct(browser) {
   // without navigating away, and auto-selects the new product into the
   // Lead's current row - the in-progress Lead entry (still open behind
   // the modal) is never lost.
+  // The fresh Lead's only line is auto-filled, so the quick-add ASKS before
+  // replacing it - answer OK in-page (a 2nd page.on('dialog') would crash).
+  await page.evaluate(function () { window.__confirmAsked = 0; window.confirm = function () { window.__confirmAsked++; return true; }; });
   await page.click('#btn-lead-new-product');
   await page.waitForTimeout(200);
   await page.fill('#inp-newprod-name', 'Quick Add Regression Weigher');
@@ -2206,6 +2209,65 @@ async function testLeadProductDropdownAndQuickAddProduct(browser) {
   assertTrue(quickAddResult.modalHidden, 'Lead quick-add: modal closes after saving', failures);
   assertTrue(quickAddResult.leadFormStillOpen, 'Lead quick-add: the Lead form itself is still open underneath - never navigated away', failures);
   assertEqual(quickAddResult.selectedIntoRow, 'Quick Add Regression Weigher', 'Lead quick-add: new product is auto-selected into the current row', failures);
+
+  // Client's bug (2026-12-22): row 1 = new product, row 2 = an EXISTING
+  // product the user picked, then a 2nd quick-add replaced row 2 silently.
+  // Now it must get its own new row; row 2 stays.
+  const existingPick = await page.evaluate(function () {
+    addProductRow();
+    var selects = document.querySelectorAll('#lead-products-container select[onchange^="onLeadProductSelected"]');
+    var sel = selects[1];
+    var other = Array.from(sel.options).map(function (o) { return o.value; })
+      .filter(function (v) { return v && v !== 'Quick Add Regression Weigher' && v !== sel.value; })[0] || sel.value;
+    sel.value = other;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    return other;
+  });
+  await page.click('#btn-lead-new-product');
+  await page.waitForTimeout(200);
+  await page.fill('#inp-newprod-name', 'Quick Add Second Weigher');
+  await page.fill('#inp-newprod-spec', 'Regression test spec 50T');
+  const secondAdd = await page.evaluate(function () {
+    window.__confirmAsked = 0;
+    document.getElementById('lead-new-product-form').requestSubmit();
+    return currentLeadProducts.map(function (p) { return p.name; });
+  });
+  const secondAsked = await page.evaluate(function () { return window.__confirmAsked; });
+  assertEqual(secondAsked, 0, 'Lead quick-add: no question asked when the last line was picked by the user (straight to a new line)', failures);
+  assertEqual(secondAdd.length, 3, 'Lead quick-add: a 2nd new product gets its OWN row (3 rows) - got ' + JSON.stringify(secondAdd), failures);
+  assertEqual(secondAdd[1], existingPick, 'Lead quick-add: the existing product the user chose in row 2 is NOT replaced', failures);
+  assertEqual(secondAdd[2], 'Quick Add Second Weigher', 'Lead quick-add: the new product lands in the new 3rd row', failures);
+
+  // "+ Add Product" then "+ New Product", user answers Cancel: the auto line
+  // stays and the new product gets its own line.
+  await page.evaluate(function () { addProductRow(); window.confirm = function () { return false; }; });
+  await page.click('#btn-lead-new-product');
+  await page.waitForTimeout(200);
+  await page.fill('#inp-newprod-name', 'Quick Add Cancel Weigher');
+  await page.fill('#inp-newprod-spec', 'Regression test spec 30T');
+  const cancelAdd = await page.evaluate(function () {
+    var autoName = currentLeadProducts[currentLeadProducts.length - 1].name;
+    document.getElementById('lead-new-product-form').requestSubmit();
+    return { autoName: autoName, names: currentLeadProducts.map(function (p) { return p.name; }) };
+  });
+  assertEqual(cancelAdd.names.length, 5, 'Lead quick-add: Cancel keeps the auto line and adds a new one - got ' + JSON.stringify(cancelAdd.names), failures);
+  assertEqual(cancelAdd.names[3], cancelAdd.autoName, 'Lead quick-add: Cancel leaves the auto-filled line as it was', failures);
+  assertEqual(cancelAdd.names[4], 'Quick Add Cancel Weigher', 'Lead quick-add: Cancel puts the new product on its own new line', failures);
+
+  // "+ Add Product" then "+ New Product", user answers OK: that fresh line
+  // takes the new product (no extra line).
+  await page.evaluate(function () { addProductRow(); window.confirm = function () { return true; }; });
+  await page.click('#btn-lead-new-product');
+  await page.waitForTimeout(200);
+  await page.fill('#inp-newprod-name', 'Quick Add Third Weigher');
+  await page.fill('#inp-newprod-spec', 'Regression test spec 20T');
+  const thirdAdd = await page.evaluate(function () {
+    document.getElementById('lead-new-product-form').requestSubmit();
+    return currentLeadProducts.map(function (p) { return p.name; });
+  });
+  assertEqual(thirdAdd.length, 6, 'Lead quick-add: OK puts the new product into the fresh auto line (no extra line) - got ' + JSON.stringify(thirdAdd), failures);
+  assertEqual(thirdAdd[2], 'Quick Add Second Weigher', 'Lead quick-add: earlier rows untouched by a later quick-add', failures);
+  assertEqual(thirdAdd[5], 'Quick Add Third Weigher', 'Lead quick-add: fresh line now holds the new product', failures);
 
   await page.close();
   return failures;

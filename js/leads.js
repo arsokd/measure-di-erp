@@ -1,5 +1,14 @@
 var currentLeadContacts = [];
       var currentLeadProducts = [];
+      // Product rows the app filled in by itself ("+ Add Product" / a new
+      // Lead start with the first product of the list) and the user has not
+      // touched yet. Only such a row may be taken over by a quick-added
+      // "+ New Product (Master List)"; a row the user chose stays as it is
+      // (bug 2026-12-22: the 2nd, existing product was silently replaced).
+      var autoFilledLeadRows = new WeakSet();
+      function markLeadRowTouched(idx) {
+        if (currentLeadProducts[idx]) autoFilledLeadRows.delete(currentLeadProducts[idx]);
+      }
       var activeLeadAttachments = [];
 
       // A lead can be worked by its original owner (whoever created it -
@@ -453,6 +462,7 @@ var currentLeadContacts = [];
           unitPrice: first.price || first.unitPrice || 0
         };
 
+        if (!existing) autoFilledLeadRows.add(prod);
         currentLeadProducts.push(prod);
         renderLeadProducts();
       }
@@ -512,7 +522,7 @@ var currentLeadContacts = [];
               </div>
               <div class="sm:col-span-4">
                 <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">HSN Code</label>
-                <select onchange="currentLeadProducts[${i}].hsn = this.value;" class="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white font-semibold focus:outline-none focus:border-indigo-500">
+                <select onchange="currentLeadProducts[${i}].hsn = this.value; markLeadRowTouched(${i});" class="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white font-semibold focus:outline-none focus:border-indigo-500">
                   ${leadProductHsnOptionsHtml(prod.hsn)}
                 </select>
               </div>
@@ -520,7 +530,7 @@ var currentLeadContacts = [];
 
             <div>
               <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Technical Specification / Unique Specs (pre-filled from master - editable)</label>
-              <input type="text" value="${escapeHtml(prod.spec || '')}" oninput="currentLeadProducts[${i}].spec = this.value;" class="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500" />
+              <input type="text" value="${escapeHtml(prod.spec || '')}" oninput="currentLeadProducts[${i}].spec = this.value; markLeadRowTouched(${i});" class="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500" />
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -562,6 +572,7 @@ var currentLeadContacts = [];
 
       function updateLeadProductField(idx, field, val, inputEl) {
         if (!currentLeadProducts[idx]) return;
+        markLeadRowTouched(idx);
         currentLeadProducts[idx][field] = Number(val) || 0;
         
         var card = inputEl ? inputEl.closest('.bg-slate-900\\/90') || inputEl.closest('div.relative') : null;
@@ -582,6 +593,7 @@ var currentLeadContacts = [];
         var found = prods.find(function(p) { return (p.name || p.productName) === prodName; });
 
         if (found && currentLeadProducts[idx]) {
+          markLeadRowTouched(idx);
           currentLeadProducts[idx].name = prodName;
           currentLeadProducts[idx].spec = found.spec || found.technicalSpec || '';
           currentLeadProducts[idx].hsn = found.hsn || found.hsnCode || '90318000';
@@ -688,14 +700,28 @@ var currentLeadContacts = [];
 
         // Re-render every product row so the new product is immediately
         // selectable, and if it matches the Lead's current vertical, drop
-        // it straight into whichever row is still blank (or the last row)
-        // so there's nothing left to do but keep filling out the Lead.
+        // it into the Lead's product lines (rules below) so there's nothing
+        // left to do but keep filling out the Lead.
         renderLeadProducts();
         var cascade = getCurrentLeadCascadeValues();
         if (vertical === cascade.vertical) {
+          // Never silently overwrite a product line (bug 2026-12-22: the 2nd,
+          // existing product was replaced). A blank line is used; a line the
+          // user picked is never touched (new line instead); an auto-filled
+          // last line can't be told apart from one where the user WANTED the
+          // first product of the list, so the user is asked.
           var targetIdx = currentLeadProducts.findIndex(function(p) { return !p.name; });
-          if (targetIdx === -1) targetIdx = currentLeadProducts.length - 1;
-          if (targetIdx >= 0) onLeadProductSelected(targetIdx, name);
+          var lastIdx = currentLeadProducts.length - 1;
+          var lastRow = currentLeadProducts[lastIdx];
+          if (targetIdx === -1 && lastRow && autoFilledLeadRows.has(lastRow)) {
+            var replaceLast = confirm('Put "' + name + '" into Product Item #' + (lastIdx + 1) + ' (it now shows "' + lastRow.name + '", filled in automatically)?\n\nOK = replace that line\nCancel = keep it and add "' + name + '" as a NEW line');
+            if (replaceLast) targetIdx = lastIdx;
+          }
+          if (targetIdx === -1) {
+            addProductRow({ name: name, spec: spec, hsn: hsn, quantity: 1, unitPrice: price });
+            targetIdx = currentLeadProducts.length - 1;
+          }
+          onLeadProductSelected(targetIdx, name);
         }
       }
 
