@@ -5601,6 +5601,11 @@ Object.assign(window.RevOpsStore, {
       return e ? e.fullName : '';
     }
     function pad(n) { return String(n).padStart(2, '0'); }
+    // Employee IDs never carry "/" (can't be a database record id - broke
+    // Send Client for "AT/017", 2026-12-22): "AT/017" in a sheet -> "AT-017".
+    ['employeeId', 'reportsTo'].forEach(function(f) {
+      if (typeof record[f] === 'string' && record[f].indexOf('/') !== -1) record[f] = record[f].trim().replace(/\//g, '-');
+    });
     if (colName === 'amcOrders') {
       if (record.employeeId) record.employeeId = String(record.employeeId).trim();
       if (!record.bookedBy && record.employeeId) record.bookedBy = empName(record.employeeId) || record.employeeId;
