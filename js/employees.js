@@ -490,8 +490,16 @@ document.addEventListener('DOMContentLoaded', function() {
         e.preventDefault();
         var docId = document.getElementById('emp-doc-id').value;
 
+        // "/" can't be stored in the database's record ids (broke Send
+        // Client for "AT/017", 2026-12-22) - use "-" instead.
+        var typedEmpId = document.getElementById('inp-employee-id').value.trim();
+        if (typedEmpId.indexOf('/') !== -1) {
+          alert('Employee ID cannot contain "/". Please use "-" instead, e.g. ' + typedEmpId.replace(/\//g, '-'));
+          return;
+        }
+
         var empData = {
-          employeeId: document.getElementById('inp-employee-id').value.trim(),
+          employeeId: typedEmpId,
           fullName: document.getElementById('inp-full-name').value.trim(),
           designation: document.getElementById('inp-designation').value.trim(),
           vertical: document.getElementById('inp-vertical').value,

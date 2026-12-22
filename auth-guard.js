@@ -1059,6 +1059,16 @@ function checkAuth(allowedRoles) {
   if (currentEmp) {
     var empUpdated = false;
 
+    // Employee IDs with "/" were renamed to "-" (e.g. AT/017 -> AT-017,
+    // 2026-12-22, fde/tools/fix-slash-employee-ids.mjs). A device still
+    // holding the old ID switches to the new one by itself - otherwise the
+    // database (which now says AT-017) would refuse every save from it.
+    if (employeeId && employeeId.indexOf('/') !== -1 && currentEmp.employeeId &&
+        currentEmp.employeeId === employeeId.replace(/\//g, '-')) {
+      try { localStorage.setItem('employeeId', currentEmp.employeeId); } catch (eIdFix) {}
+      employeeId = currentEmp.employeeId;
+    }
+
     // Role must always be one of the 4 values the app actually
     // understands - anything else (e.g. a designation like "Engineer"
     // ending up in the role field, from a bulk import or a direct

@@ -482,8 +482,42 @@ async function testSlashEmployeeIdDoesNotBreakSync(browser) {
   assertEqual(r.planId, 'plan_AT-017_2026-12', 'Slash Employee ID: monthly plan gets a safe id', failures);
   assertEqual(r.badDoc.length, 0, 'Slash Employee ID: no "/" id is ever passed to .doc() - got ' + JSON.stringify(r.badDoc), failures);
   assertTrue(!r.activityStuck, 'Slash Employee ID: last-active stamp not left "waiting to upload" forever', failures);
+  const bulk = await page.evaluate(function () {
+    var rec = { employeeId: 'AT/021', reportsTo: 'AT/017', customer: 'A/B Ltd' };
+    window.RevOpsStore.normalizeBulkRecordExtras('leads', rec, []);
+    return rec;
+  });
+  assertTrue(bulk.employeeId === 'AT-021' && bulk.reportsTo === 'AT-017' && bulk.customer === 'A/B Ltd', 'Slash Employee ID: bulk upload turns "/" into "-" in Employee IDs only - got ' + JSON.stringify(bulk), failures);
   assertTrue(pageErrors.length === 0, 'Quotations: no page errors - got ' + pageErrors.join(' | '), failures);
   await page.close();
+
+  // After the ID rename (AT/017 -> AT-017) a device still holding the old
+  // ID switches itself; the Employees form refuses a new "/" ID.
+  const p2 = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const alerts = [];
+  p2.on('dialog', async function (d) { alerts.push(d.message()); await d.dismiss().catch(function () {}); });
+  await p2.addInitScript(function () {
+    if (sessionStorage.getItem('slashSeeded')) return;
+    sessionStorage.setItem('slashSeeded', '1');
+    localStorage.setItem('userRole', 'super_admin');
+    localStorage.setItem('employeeId', 'AT/017');
+    localStorage.setItem('userEmail', 'slash.test@example.com');
+    localStorage.setItem('userName', 'Slash Test');
+    localStorage.setItem('employees', JSON.stringify([{ id: 'emp_slash', employeeId: 'AT-017', fullName: 'Slash Test', email: 'slash.test@example.com', role: 'super_admin', isActive: true, status: 'Active' }]));
+  });
+  await p2.goto(BASE_URL + '/employees.html', { waitUntil: 'load', timeout: 30000 });
+  await p2.waitForTimeout(1200);
+  const r2 = await p2.evaluate(function () {
+    var idAfterLoad = localStorage.getItem('employeeId');
+    var before = (window.RevOpsStore.getCollection('employees') || []).length;
+    document.getElementById('inp-employee-id').value = 'XY/001';
+    handleSaveEmployee({ preventDefault: function () {} });
+    return { idAfterLoad: idAfterLoad, added: (window.RevOpsStore.getCollection('employees') || []).length - before };
+  });
+  assertEqual(r2.idAfterLoad, 'AT-017', 'Slash Employee ID: device with old "AT/017" switches to the renamed "AT-017" by itself', failures);
+  assertEqual(r2.added, 0, 'Slash Employee ID: Employees form refuses an ID with "/"', failures);
+  assertTrue(alerts.some(function (a) { return a.indexOf('cannot contain "/"') !== -1; }), 'Slash Employee ID: Employees form explains to use "-"', failures);
+  await p2.close();
   return failures;
 }
 
