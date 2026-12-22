@@ -521,6 +521,73 @@ async function testSlashEmployeeIdDoesNotBreakSync(browser) {
   return failures;
 }
 
+// Quotations list (2026-12-22, Subhashini's screen): (1) "Delete Quote" only
+// dropped the local copy and then synced ALL (upload-only) - the quote came
+// back on refresh and stayed everywhere else; it must call deleteRecord.
+// (2) With long customer names the table outgrew the screen and Send Client
+// / Final Approve / Edit / Delete slid out of view - actions column is now
+// sticky + wrapping, so every action button stays inside the visible box.
+async function testQuoteDeleteAndActionsVisible(browser) {
+  const failures = [];
+  const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+  const pageErrors = [];
+  page.on('pageerror', function (err) { pageErrors.push(err.message); });
+  page.on('dialog', async function (d) { await d.accept().catch(function () {}); });
+  await page.addInitScript(function () {
+    if (sessionStorage.getItem('qdSeeded')) return;
+    sessionStorage.setItem('qdSeeded', '1');
+    localStorage.setItem('userRole', 'super_admin');
+    localStorage.setItem('employeeId', 'E-001');
+    localStorage.setItem('userEmail', 'qd.test@example.com');
+    localStorage.setItem('userName', 'QD Tester');
+    localStorage.setItem('isPrimaryApprover', 'true');
+    localStorage.setItem('isFinalApprover', 'true');
+    var base = { companyId: 'company_measuredi', revision: 1, items: [], approvalHistory: [], grandTotal: 1091500, netSubtotal: 925000, overallDiscountPercent: 0, customerName: 'Very Long Customer Name Metallurgical Industry Pvt. Ltd. Integrated Plant Unit 2', contactName: 'Mr. Long Contact Name', employeeName: 'Long Sales Owner Name', createdDate: '22/12/2026' };
+    localStorage.setItem('quotations', JSON.stringify([
+      Object.assign({}, base, { id: 'qd_sent', quoteNumber: 'QT-QD-002', status: 'Sent to Customer', lastSentDate: '22/12/2026 12:51 PM' }),
+      Object.assign({}, base, { id: 'qd_appr', quoteNumber: 'QT-QD-001', status: 'Approved', directorRatificationStatus: 'Pending' })
+    ]));
+  });
+  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(1200);
+  const vis = await page.evaluate(function () {
+    var wrap = document.getElementById('quotations-tbody').closest('.overflow-x-auto').getBoundingClientRect();
+    function check(rowId) {
+      var row = document.getElementById('quote-row-' + rowId);
+      if (!row) return ['row missing'];
+      return Array.from(row.querySelectorAll('td:last-child button, td:last-child a')).filter(function (b) {
+        var r = b.getBoundingClientRect();
+        return !(r.right <= wrap.right + 1 && r.left >= wrap.left);
+      }).map(function (b) { return b.title || b.innerText; });
+    }
+    var sentRow = document.getElementById('quote-row-qd_sent');
+    var apprRow = document.getElementById('quote-row-qd_appr');
+    return {
+      hiddenSent: check('qd_sent'), hiddenAppr: check('qd_appr'),
+      sentHasSend: !!(sentRow && sentRow.querySelector('button[onclick^="openSendQuoteModal"]')),
+      apprHasFinal: !!(apprRow && apprRow.querySelector('button[onclick^="ratifyQuoteDirect"]'))
+    };
+  });
+  assertTrue(vis.sentHasSend, 'Quotations: an already-sent quote still has "Send Client" (re-send)', failures);
+  assertTrue(vis.apprHasFinal, 'Quotations: Final Approver sees "Final Approve" on an approved quote pending final approval', failures);
+  assertEqual(vis.hiddenSent.length + vis.hiddenAppr.length, 0, 'Quotations: no action button pushed out of view by long names - hidden: ' + JSON.stringify(vis.hiddenSent.concat(vis.hiddenAppr)), failures);
+  const del = await page.evaluate(function () {
+    var deleted = [];
+    var realDb = window.db, realAvail = window.RevOpsStore.isFirebaseAvailable;
+    window.db = { collection: function (c) { return { doc: function (id) { return { set: function () { return Promise.resolve(); }, delete: function () { deleted.push(c + '/' + id); return Promise.resolve(); } }; } }; } };
+    window.RevOpsStore.isFirebaseAvailable = function () { return true; };
+    deleteQuote('qd_appr');
+    var left = (window.RevOpsStore.getCollection('quotations') || []).map(function (q) { return q.id; });
+    window.db = realDb; window.RevOpsStore.isFirebaseAvailable = realAvail;
+    return { deleted: deleted, stillLocal: left.indexOf('qd_appr') !== -1 };
+  });
+  assertTrue(del.deleted.indexOf('quotations/qd_appr') !== -1, 'Quotations: Delete Quote removes it from the shared database - got ' + JSON.stringify(del.deleted), failures);
+  assertTrue(!del.stillLocal, 'Quotations: Delete Quote removes it from this device', failures);
+  assertTrue(pageErrors.length === 0, 'Quotations: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
 // Sales Funnel card (2026-12-19): ONE card, two tabs. Open Pipeline =
 // stages 1-4 only (Order Received/Won are "booked", never pipeline),
 // weighted forecast, stuck deals; Conversion = cohort reach + win/loss
@@ -9046,6 +9113,7 @@ const TESTS = [
   ['Quotations newest first + letterhead for a re-created company record', testQuoteSortAndLetterheadByGstin],
   ['Email CC clean-up: invalid/duplicate CC addresses dropped before sending', testEmailCcCleanup],
   ['Slash Employee ID (AT/017): Send Client / sync never break on a "/" id', testSlashEmployeeIdDoesNotBreakSync],
+  ['Quotations: Delete really deletes; action buttons never pushed out of view', testQuoteDeleteAndActionsVisible],
   ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],
   ['Tour Report: outstation claims held until the report is written, past visits by customer', testTourReportOutstationGate],
   ['Knowledge Centre (catalogue, induction, FAQ, no prices, languages) + Morning Huddle reminder', testKnowledgeCentreAndHuddle],

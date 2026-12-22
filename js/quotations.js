@@ -606,8 +606,11 @@ var currentEditingQuoteId = null;
             <td class="px-4 py-3 text-center">
               ${renderFollowUpStatusCellHtml(q, todayISO, 'quotation', 'light')}
             </td>
-            <td class="px-4 py-3 text-right">
-              <div class="flex items-center justify-end space-x-1.5">
+            <td class="px-4 py-3 text-right sticky right-0 z-[5] bg-white shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.25)]">
+              <!-- Sticky + wrapping (2026-12-22): with long customer names the
+                   table got wider than the screen and Send Client / Final
+                   Approve / Edit / Delete slid out of view to the right. -->
+              <div class="flex flex-wrap items-center justify-end gap-1.5 w-[170px] ml-auto">
                 ${window.RevOpsStore.quotationNeedsFollowUp(q.status) ? `
                   <button onclick="window.openLogFollowUpModal('quotations', '${q.id}', ${jsArg(q.quoteNumber || q.id)}, ${jsArg(q.customerName || '')})" class="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors" title="Log Follow-up">
                     📞
@@ -1855,11 +1858,14 @@ var currentEditingQuoteId = null;
           return;
         }
         if (!confirm("Are you sure you want to delete this quotation record?")) return;
-        var quotes = getQuotationsList();
-        quotes = quotes.filter(function(it) { return it.id !== quoteId; });
-        window.RevOpsStore.saveCollection('quotations', quotes);
-        if (window.RevOpsStore.isFirebaseAvailable()) {
-          window.RevOpsStore.syncAllToFirestore();
+        // deleteRecord removes it from this device AND the shared database.
+        // It used to only drop the local copy and then "sync all" (which only
+        // uploads, never deletes), so a deleted quote came back on the next
+        // refresh and stayed on every other device (2026-12-22).
+        var gone = getQuotationsList().find(function(it) { return it.id === quoteId; });
+        window.RevOpsStore.deleteRecord('quotations', quoteId);
+        if (gone && window.RevOpsStore.logAudit) {
+          window.RevOpsStore.logAudit('Quotation', quoteId, 'DELETE', 'Deleted quotation ' + (gone.quoteNumber || quoteId) + ' (' + (gone.customerName || '') + ')', gone, null);
         }
         renderQuotations();
       }
