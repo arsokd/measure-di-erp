@@ -26,7 +26,7 @@ const APPLY = args.includes('--apply');
 const pIdx = args.indexOf('--project');
 const projectId = pIdx >= 0 ? args[pIdx + 1] : (process.env.GOOGLE_CLOUD_PROJECT || 'measure-di-erp-e79e9');
 const SKIP = new Set(['auditLogs']);
-const PAGE = 200;
+const PAGE = 25; // small: some sections hold photos/PDFs inside records
 
 const app = initializeApp({ credential: applicationDefault(), projectId });
 const db = getFirestore(app);
@@ -82,11 +82,12 @@ for (const col of cols) {
   for (;;) {
   let q = col.orderBy(FieldPath.documentId()).limit(PAGE);
   if (last) q = q.startAfter(last);
+  // Name the section BEFORE reading, so a slow one is visible by name.
+  process.stdout.write('\r  reading ' + col.id + ' ... ' + seen + ' records so far   ');
   const snap = await q.get();
   if (snap.empty) break;
   last = snap.docs[snap.docs.length - 1];
   seen += snap.size;
-  if (process.stdout.isTTY) process.stdout.write('\r  reading ' + col.id + ' ... ' + seen + ' records   ');
   for (const doc of snap.docs) {
     const data = doc.data();
     const updates = [];
@@ -100,7 +101,7 @@ for (const col of cols) {
   }
   if (snap.size < PAGE) break;
   }
-  if (process.stdout.isTTY) process.stdout.write('\r' + ' '.repeat(70) + '\r');
+  process.stdout.write('\r' + ' '.repeat(90) + '\r');
   totalDocs += n;
   if (n) console.log(col.id.padEnd(32) + String(n).padStart(6) + ' record(s)   e.g. ' + sample);
 }
