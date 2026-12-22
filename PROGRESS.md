@@ -24,11 +24,12 @@ Approve". Actions column now sticky right + wrapping. Test
 `testQuoteDeleteAndActionsVisible`. Live `main` `efa020b` (owner approved),
 deploy green, curl OK. Claude `38d29fd`, demo `c96f5a1`.
 - **Owner to do**: delete QT-2026-032 again (it will now really go).
-- **NEXT (agreed plan, not built yet)**: replace the 6 `syncAllToFirestore()`
-  calls in `js/quotations.js` (save/approve/reject/final/revision/send) with
-  `saveRecord` of just the changed quote(s): a stale device copy currently
-  OVERWRITES newer data from others (merge) and resurrects deleted records.
-  Then: real-world end-to-end tests (long names, several products, "/" ids,
+- **DONE + LIVE same day** (`main` `54bc213`, owner said publish both;
+  demo too, CI green): the 6 `syncAllToFirestore()` calls in
+  `js/quotations.js` are now `saveQuoteToDatabase(id)` (saveRecord of that
+  one quote). Two approvals used to write ~500 docs in 21 collections, now
+  2. Only remaining caller: store.js line ~152 (check before touching).
+  **NEXT**: real-world end-to-end tests (long names, several products, "/" ids,
   two users, phone width); staff try bigger changes on demo before live.
 
 ### Employee IDs "/" -> "-" (AT/017 -> AT-017) - APP LIVE, DATA RENAME PENDING (2026-12-22)
