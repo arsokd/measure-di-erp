@@ -33,7 +33,8 @@ values auto-filled from the quotation. NOTHING BUILT YET (no code changed).
   everywhere on the letter** - letterhead top line, Prepared By and the
   signature all show the PREPARER's email + mobile (first samples had the
   company letterhead's murugan@ email/phone on top - owner flagged the
-  mismatch; corrected samples re-sent). Exception to the general
+  mismatch; corrected samples re-sent). Owner confirmed: PHONE too = the
+  preparer's mobile, not the company number. Exception to the general
   letterhead rule, for this covering-letter format only; (5) PDF only, no Word download; (6) other verticals
   keep today's format; (7) fix the samples' typos.
 - I made 3 mock-up PDFs (colour-coded by data source; throwaway files, not
