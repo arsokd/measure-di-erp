@@ -29,7 +29,12 @@ values auto-filled from the quotation. NOTHING BUILT YET (no code changed).
   Rs 5,000/day delay lines; Projects: 8 weeks, 80% advance + 20% on
   receipt at site, HSN 84239020), editable per quotation; (4) sender email
   follows the quotation's company (Measure DI -> @measuredi.com, Aditya ->
-  @adityaweighing.com); (5) PDF only, no Word download; (6) other verticals
+  @adityaweighing.com); **owner 2026-12-23: the email must be the SAME
+  everywhere on the letter** - letterhead top line, Prepared By and the
+  signature all show the PREPARER's email + mobile (first samples had the
+  company letterhead's murugan@ email/phone on top - owner flagged the
+  mismatch; corrected samples re-sent). Exception to the general
+  letterhead rule, for this covering-letter format only; (5) PDF only, no Word download; (6) other verticals
   keep today's format; (7) fix the samples' typos.
 - I made 3 mock-up PDFs (colour-coded by data source; throwaway files, not
   in the repo). Owner forwarded them to their CLIENT; **waiting on the
