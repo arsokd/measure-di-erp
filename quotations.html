@@ -32,6 +32,8 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="js/pdf-generator.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script src="js/quotation-cover.js"></script>
     <script src="js/form-validation.js"></script>
     <script src="js/number-to-words.js"></script>
   </head>
@@ -225,6 +227,11 @@
               <label class="block text-xs font-bold text-slate-700 mb-1">Contact Person</label>
               <input type="text" id="inp-quote-contact" placeholder="e.g. Mr. S. K. Raman" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
             </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Contact's Designation</label>
+              <input type="text" id="inp-quote-contact-desig" placeholder="e.g. Purchase Manager" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
             
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Email & Phone</label>
@@ -341,6 +348,21 @@
 2. 40% against dispatch inspection.
 3. 10% post commissioning.
 4. Price includes 1-year warranty & calibration stamping.</textarea>
+              </div>
+              <div id="quote-cover-section" class="hidden p-3 bg-rose-50/60 border border-rose-200 rounded-xl space-y-2">
+                <p class="text-xs font-bold text-rose-900">📄 Covering-letter quotation (Spares / Onboard / Projects)</p>
+                <p class="text-[10px] text-slate-600">This quotation goes out as ONE complete PDF: cover page, About us, letter, your attached PDF/photo technical documents, price (before GST, "GST 18% extra"), terms and signature. Word/Excel files are sent as separate attachments.</p>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Subject / Title</label>
+                  <input type="text" id="inp-quote-subject-line" placeholder="e.g. On-board Weighing System for Wheel Loader (blank = first item)" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div>
+                  <label class="flex items-center justify-between text-xs font-bold text-slate-700 mb-1">
+                    <span>Terms on the letter (one per line "Label: value"; "- " = bullet)</span>
+                    <button type="button" onclick="resetQuoteCoverTerms()" class="text-[10px] font-bold text-indigo-700 hover:underline cursor-pointer">↺ Default terms for this vertical</button>
+                  </label>
+                  <textarea id="inp-quote-cover-terms" rows="8" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                </div>
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Remarks *</label>
@@ -463,6 +485,11 @@
           </div>
         </div>
         
+        <div id="cover-pdf-preview" class="hidden bg-slate-100 p-3">
+          <p id="cover-pdf-status" class="text-xs font-bold text-slate-700 mb-2">⏳ Building the complete quotation PDF...</p>
+          <p id="cover-pdf-note" class="hidden text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2 mb-2"></p>
+          <iframe id="cover-pdf-frame" title="Quotation PDF" class="w-full bg-white rounded-lg border border-slate-300" style="height:75vh"></iframe>
+        </div>
         <div id="printable-quote-area" class="p-8 space-y-6 text-slate-800 bg-white">
           
           <div class="flex justify-between items-start border-b-2 border-slate-900 pb-6">
