@@ -13,7 +13,11 @@ hashes.
 
 ## Done
 
-### Morning Briefing DAILY EMAIL 10:30 am - ON DEMO, waiting for owner's OK (2026-12-23)
+### Morning Briefing DAILY EMAIL 10:30 am - CODE LIVE, function NOT deployed yet (2026-12-23)
+**Owner said "publish email live" -> `main` `7828a1a` (cherry-pick, no conflict);
+Firebase Hosting deploy green, curl confirms the Employees tick + User Guide
+live. Sender kept info@measuredi.com. The 10:30 job runs only after the
+owner's Cloud Shell deploy (steps 2-5 below).**
 Owner compared Telegram / WhatsApp / email and chose "Daily mail by 10.30 am"
 (zero cost; WhatsApp automation costs per message, unofficial tools risk a ban).
 - Built (claude `5c6a14c`, CI green incl. new `testMorningBriefingEmail`;
@@ -33,8 +37,7 @@ Owner compared Telegram / WhatsApp / email and chose "Daily mail by 10.30 am"
   mailed, Timestamps/`_syncFailed` handled, DEMO tag), email preview
   screenshot, Employees tick save/reopen. Gmail send itself NOT tested
   (no credentials here) -> first real test = step 4 below.
-- **NEXT (after owner's OK on demo)**: (1) cherry-pick `5c6a14c` onto main
-  (firebase.json conflict likely on demo only - main is nodejs22); (2) owner,
+- **NEXT**: (1) DONE - on main; (2) owner,
   Cloud Shell: `cd ~/measure-di-erp && git pull && (cd functions && npm
   install)` then `firebase deploy --only functions:dailyBriefingEmail
   --project measure-di-erp-e79e9` (say Yes if it asks to enable Cloud
