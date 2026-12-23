@@ -4242,6 +4242,9 @@ Object.assign(window.RevOpsStore, {
     return res.sort(function(a, b) { return b.daysOverdue - a.daysOverdue; });
   },
 
+  // Office start time for "late" on the briefing (owner 2026-12-23: 9:30).
+  BRIEFING_OFFICE_START: '09:30',
+
   getMorningBriefing: function(opts) {
     var self = this;
     opts = opts || {};
@@ -4251,77 +4254,117 @@ Object.assign(window.RevOpsStore, {
     var todayISO = this._isoDay(today);
     var DAY = 86400000;
     var byCompany = function(list) { return self.filterRecordsByCompany(list || [], companyId); };
+    var dayOf = function(v) {
+      var d = self._parseAnyDate(v);
+      if (!d) return null;
+      d = new Date(d); d.setHours(0, 0, 0, 0);
+      return d;
+    };
+    var dmy = function(d) {
+      var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+      return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
+    };
 
-    var employees = this.getCollection('employees') || [];
+    var allEmployees = this.getCollection('employees') || [];
     var empName = function(id, fallback) {
       if (!id) return fallback || 'Not assigned';
-      var e = employees.find(function(x) { return x.employeeId === id; });
+      var e = allEmployees.find(function(x) { return x.employeeId === id; });
       return (e && e.fullName) || fallback || id;
     };
+
+    // "Since the last working day" (team works Mon-Sat): yesterday, or
+    // Saturday + Sunday on a Monday. lastWorkDay = the day before today
+    // that isn't a Sunday.
+    var sinceDays = today.getDay() === 1 ? 2 : 1;
+    var sinceStart = new Date(today.getTime() - sinceDays * DAY);
+    var inSince = function(v) { var d = dayOf(v); return !!d && d >= sinceStart && d < today; };
+    var lastWorkDay = new Date(today.getTime() - DAY);
+    if (lastWorkDay.getDay() === 0) lastWorkDay = new Date(lastWorkDay.getTime() - DAY);
+    var sinceLabel = sinceDays === 2 ? 'Saturday + Sunday' : 'Yesterday';
+
+    var monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+    var lastMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+    var lastMonthSameDay = new Date(today.getFullYear(), today.getMonth() - 1, Math.min(today.getDate(), new Date(today.getFullYear(), today.getMonth(), 0).getDate()));
+    var fy = typeof getFinancialYear === 'function' ? getFinancialYear(todayISO) : null;
+    var fyStartYear = today.getMonth() >= 3 ? today.getFullYear() : today.getFullYear() - 1;
+    var fyStart = new Date(fyStartYear, 3, 1);
+    var fyEnd = new Date(fyStartYear + 1, 3, 1);
 
     var leads = byCompany(this.getCollection('leads'));
     var quotations = byCompany(this.getCollection('quotations'));
     var orders = byCompany(this.getCollection('orders'));
     var revenueOrders = byCompany(this.getRevenueOrders());
     var invoices = byCompany(this.getCollection('invoices'));
+    var leadValue = function(l) { return parseFloat(l.estimatedValue || l.expectedValue || l.dealValue || 0) || 0; };
 
-    // ---------- Overview (Director) ----------
-    // "Since the last working day": yesterday, or Saturday + Sunday on a
-    // Monday (the team works Mon-Sat).
-    var sinceDays = today.getDay() === 1 ? 2 : 1;
-    var sinceStart = new Date(today.getTime() - sinceDays * DAY);
-    var fy = typeof getFinancialYear === 'function' ? getFinancialYear(todayISO) : null;
-    var fyStartYear = today.getMonth() >= 3 ? today.getFullYear() : today.getFullYear() - 1;
-    var fyStart = new Date(fyStartYear, 3, 1);
-    var monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-    var recent = { count: 0, value: 0, orders: [] };
-    var fyBooked = 0, monthBooked = 0;
-    revenueOrders.forEach(function(o) {
-      if (!self.isOrderWon(o)) return;
-      var d = self._parseAnyDate(self.getOrderDate(o));
-      if (!d) return;
-      d.setHours(0, 0, 0, 0);
-      var val = Number(o.orderValue) || 0;
-      if (d >= fyStart && d <= today) fyBooked += val;
-      if (d >= monthStart && d <= today) monthBooked += val;
-      if (d >= sinceStart && d < today) {
-        recent.count++; recent.value += val;
-        recent.orders.push({ ref: o.orderId || o.poNumber || o.id, customerName: o.customerName || '', value: val,
-          isAmc: !!o.isAmcOrder, salesperson: empName(o.employeeId, o.employeeName || '') });
+    // ================= 1. ATTENDANCE (today) =================
+    var employees = byCompany(allEmployees).filter(function(e) { return e && e.employeeId && e.isActive !== false; });
+    var attendance = this.getCollection('attendance') || [];
+    var todayDmy = dmy(today), lastDmy = dmy(lastWorkDay);
+    var startParts = String(this.BRIEFING_OFFICE_START).split(':');
+    var lateAfter = new Date(today); lateAfter.setHours(parseInt(startParts[0], 10) || 9, parseInt(startParts[1], 10) || 30, 59, 999);
+    var att = { isSunday: today.getDay() === 0, officeStart: this.BRIEFING_OFFICE_START, total: employees.length,
+      present: [], late: [], onLeave: [], notIn: [], missedPunchOut: [], dwmMissing: [], lastWorkDayLabel: lastDmy };
+    var dwm = this.getCollection('dwmActivities') || [];
+    employees.forEach(function(e) {
+      var name = e.fullName || e.employeeId;
+      var rec = attendance.find(function(a) { return a.employeeId === e.employeeId && a.date === todayDmy; });
+      if (rec && (rec.status === 'Leave' || rec.status === 'Half-Day')) att.onLeave.push({ name: name, kind: rec.status });
+      else if (rec && rec.punchInTime) {
+        var pin = new Date(rec.punchInTime);
+        var row = { name: name, time: isNaN(pin) ? '' : pin.toTimeString().slice(0, 5) };
+        att.present.push(row);
+        if (!isNaN(pin) && pin > lateAfter) att.late.push(row);
+      } else att.notIn.push({ name: name });
+
+      var prev = attendance.find(function(a) { return a.employeeId === e.employeeId && a.date === lastDmy; });
+      if (prev && prev.punchInTime && !prev.punchOutTime && prev.status !== 'Completed' && prev.correctionStatus !== 'Pending') {
+        att.missedPunchOut.push({ name: name });
+      }
+      if (prev && prev.punchInTime) {
+        var mine = dwm.filter(function(a) { return a.employeeId === e.employeeId && a.date === lastDmy && a.isTicked !== false; });
+        var updated = mine.some(function(a) { return a.accomplishmentStatus && a.accomplishmentStatus !== 'Pending'; });
+        if (!updated) att.dwmMissing.push({ name: name, planned: mine.length });
       }
     });
-    recent.orders.sort(function(a, b) { return b.value - a.value; });
 
-    var aop = fy ? this.getAopTargets(fy, companyId) : null;
-    var target = aop && aop.splitSet ? (Number(aop.company) || 0) : null;
-    var fyEnd = new Date(fyStartYear + 1, 3, 1);
-    var yearElapsedPct = Math.min(100, Math.max(0, ((today - fyStart) + DAY) / (fyEnd - fyStart) * 100));
-    var achievedPct = target ? (fyBooked / target) * 100 : null;
-
-    var funnel = this.getSalesFunnelMetrics(leads, { orders: orders, quotations: quotations, today: now });
-    var stuck = funnel.open.stuck.leads.slice().sort(function(a, b) {
-      return (parseFloat(b.estimatedValue || b.expectedValue || 0) || 0) - (parseFloat(a.estimatedValue || a.expectedValue || 0) || 0);
+    // ================= 2. LEADS =================
+    var newLeads = leads.filter(function(l) { return inSince(l.createdDate || l.createdAt || l.date); });
+    var groupCount = function(list, keyFn) {
+      var m = {};
+      list.forEach(function(x) { var k = keyFn(x) || 'Not given'; m[k] = (m[k] || 0) + 1; });
+      return Object.keys(m).map(function(k) { return { name: k, count: m[k] }; }).sort(function(a, b) { return b.count - a.count; });
+    };
+    var lostLeads = leads.filter(function(l) {
+      if ((l.status || l.stage) !== 'Lost') return false;
+      var sd = l.stageDates || {};
+      return inSince(sd['Lost'] || (l.stageEnteredFor === 'Lost' ? l.stageEnteredAt : null) || l.lostAt || null);
     }).map(function(l) {
-      return { id: l.id, ref: l.leadNumber || l.id, customerName: l.customerName || '', stage: l.status || l.stage || '',
-        value: parseFloat(l.estimatedValue || l.expectedValue || 0) || 0, owner: empName(l.employeeId, l.employeeName) };
+      return { ref: l.leadNumber || l.id, customerName: l.customerName || '', value: leadValue(l), reason: l.lostReason || 'No reason given',
+        stage: l.lostAtStage || '', owner: empName(l.employeeId, l.employeeName) };
+    });
+    var lastActivity = function(rec) {
+      var best = dayOf(rec.createdDate || rec.createdAt);
+      [rec.updatedAt, rec.stageEnteredAt].concat((rec.followUpHistory || []).map(function(h) { return h.loggedAt; })).forEach(function(v) {
+        var d = dayOf(v); if (d && (!best || d > best)) best = d;
+      });
+      return best;
+    };
+    var quietLeads = leads.filter(function(l) {
+      if (self.getLeadOutcome(l) !== 'Open' || (l.status || l.stage) === 'Postponed') return false;
+      var la = lastActivity(l);
+      return la && (today - la) / DAY > 30;
+    }).map(function(l) {
+      var la = lastActivity(l);
+      return { ref: l.leadNumber || l.id, customerName: l.customerName || '', stage: l.status || l.stage || '', value: leadValue(l),
+        quietDays: Math.floor((today - la) / DAY), owner: empName(l.assignedToEmployeeId || l.employeeId, l.employeeName) };
+    }).sort(function(a, b) { return b.value - a.value; });
+    var funnel = this.getSalesFunnelMetrics(leads, { orders: orders, quotations: quotations, today: now });
+    var stuck = funnel.open.stuck.leads.slice().sort(function(a, b) { return leadValue(b) - leadValue(a); }).map(function(l) {
+      return { ref: l.leadNumber || l.id, customerName: l.customerName || '', stage: l.status || l.stage || '', value: leadValue(l), owner: empName(l.employeeId, l.employeeName) };
     });
 
-    var overdue = this.getOverdueInvoices(invoices, today);
-    var overdueByCustomer = {};
-    overdue.forEach(function(r) {
-      var c = overdueByCustomer[r.customerName] || (overdueByCustomer[r.customerName] = { customerName: r.customerName, balance: 0, invoices: 0, oldestDays: 0, refs: [] });
-      c.balance += r.balance; c.invoices++; c.refs.push(r.ref);
-      if (r.daysOverdue > c.oldestDays) c.oldestDays = r.daysOverdue;
-    });
-    var overdueCustomers = Object.keys(overdueByCustomer).map(function(k) { return overdueByCustomer[k]; })
-      .sort(function(a, b) { return b.balance - a.balance; });
-
-    var pendingApproval = quotations.filter(function(q) { return q.status === 'Pending Approval'; })
-      .map(function(q) { return { id: q.id, ref: q.quoteNumber || q.id, customerName: q.customerName || '', value: Number(q.grandTotal) || 0,
-        owner: empName(q.employeeId, q.employeeName), createdDate: q.createdDate || '' }; });
-    var pendingRatification = quotations.filter(function(q) { return q.status === 'Approved' && q.directorRatificationStatus === 'Pending'; }).length;
-
-    // ---------- Sales (Sales Head) ----------
+    // ================= 3. LEAD FOLLOW-UPS =================
     var dueItems = [];
     leads.forEach(function(l) {
       if (!self.isLeadFollowUpDue(l, todayISO)) return;
@@ -4353,33 +4396,145 @@ Object.assign(window.RevOpsStore, {
       g.items.sort(function(a, b) { return (b.daysLate || 0) - (a.daysLate || 0); });
       return g;
     }).sort(function(a, b) { return b.items.length - a.items.length; });
+    // Follow-ups actually LOGGED since the last working day, per person.
+    var logged = {};
+    leads.concat(quotations).forEach(function(r) {
+      (r.followUpHistory || []).forEach(function(h) {
+        if (!inSince(h.loggedAt)) return;
+        var who = empName(h.loggedByEmpId, h.loggedBy || 'Unknown');
+        logged[who] = (logged[who] || 0) + 1;
+      });
+    });
+    var loggedBy = Object.keys(logged).map(function(k) { return { name: k, count: logged[k] }; }).sort(function(a, b) { return b.count - a.count; });
 
-    // ---------- Service (Technical Head) ----------
-    // Tickets and AMC contracts carry their own company (none = Measure DI).
-    var tickets = byCompany(this.getCollection('serviceTickets'));
-    var ticketAge = function(t) {
-      var c = self._parseAnyDate(t.createdDate || t.createdAt);
-      if (!c) return null;
-      c.setHours(0, 0, 0, 0);
-      return Math.max(0, Math.floor((today - c) / DAY));
+    // ================= 4. SALES =================
+    var recent = { count: 0, value: 0, orders: [] };
+    var fyBooked = 0, monthBooked = 0;
+    var monthByPerson = {};
+    revenueOrders.forEach(function(o) {
+      if (!self.isOrderWon(o)) return;
+      var d = dayOf(self.getOrderDate(o));
+      if (!d) return;
+      var val = Number(o.orderValue) || 0;
+      if (d >= fyStart && d <= today) fyBooked += val;
+      if (d >= monthStart && d <= today) {
+        monthBooked += val;
+        self.getOrderContributions(o).forEach(function(c) {
+          var n = empName(c.employeeId, 'Not assigned');
+          monthByPerson[n] = (monthByPerson[n] || 0) + c.amount;
+        });
+      }
+      if (d >= sinceStart && d < today) {
+        recent.count++; recent.value += val;
+        recent.orders.push({ ref: o.orderId || o.poNumber || o.id, customerName: o.customerName || '', value: val,
+          isAmc: !!o.isAmcOrder, salesperson: empName(o.employeeId, o.employeeName || '') });
+      }
+    });
+    recent.orders.sort(function(a, b) { return b.value - a.value; });
+    var aop = fy ? this.getAopTargets(fy, companyId) : null;
+    var target = aop && aop.splitSet ? (Number(aop.company) || 0) : null;
+    var yearElapsedPct = Math.min(100, Math.max(0, ((today - fyStart) + DAY) / (fyEnd - fyStart) * 100));
+    var quoteRow = function(q) {
+      return { id: q.id, ref: q.quoteNumber || q.id, customerName: q.customerName || '', value: Number(q.grandTotal) || 0,
+        owner: empName(q.employeeId, q.employeeName), createdDate: q.createdDate || '', sentDate: q.lastSentDate || '' };
     };
+    var sentRecently = quotations.filter(function(q) { return inSince(q.lastSentDate); }).map(quoteRow);
+    var noReply = quotations.filter(function(q) {
+      if (q.status !== 'Sent to Customer') return false;
+      var s = dayOf(q.lastSentDate);
+      return s && (today - s) / DAY > 15;
+    }).map(function(q) { var r = quoteRow(q); r.daysSinceSent = Math.floor((today - dayOf(q.lastSentDate)) / DAY); return r; })
+      .sort(function(a, b) { return b.value - a.value; });
+    var pendingApproval = quotations.filter(function(q) { return q.status === 'Pending Approval'; }).map(quoteRow);
+    var pendingRatification = quotations.filter(function(q) { return q.status === 'Approved' && q.directorRatificationStatus === 'Pending'; }).length;
+
+    // ================= 5. AMC =================
+    var amcContracts = byCompany(this.getCollection('amcContracts'));
+    var amcRenewals = [], pmVisits = [];
+    var weekAhead = new Date(today.getTime() + 7 * DAY);
+    amcContracts.forEach(function(c) {
+      var end = dayOf(c.endDate);
+      if (end) {
+        var days = Math.round((end - today) / DAY);
+        if (days <= 60 && days >= -30) {
+          amcRenewals.push({ ref: c.contractNumber || c.id, customerName: c.customerName || '', model: c.equipmentModel || '',
+            endDate: c.endDate, daysLeft: days, value: Number(c.annualValue || c.amount) || 0 });
+        }
+        if (end < today) return; // expired contract: no more visits
+      }
+      var visits = c.pmVisits || {};
+      Object.keys(visits).forEach(function(q) {
+        var v = visits[q] || {};
+        if (v.status === 'Completed') return;
+        var vd = dayOf(v.date);
+        if (!vd || vd > weekAhead) return;
+        pmVisits.push({ ref: c.contractNumber || c.id, customerName: c.customerName || '', quarter: q, date: v.date,
+          engineer: v.engineerName || '', daysLate: vd < today ? Math.floor((today - vd) / DAY) : 0, dueInDays: vd >= today ? Math.round((vd - today) / DAY) : null });
+      });
+    });
+    amcRenewals.sort(function(a, b) { return a.daysLeft - b.daysLeft; });
+    pmVisits.sort(function(a, b) { return (b.daysLate || 0) - (a.daysLate || 0) || ((a.dueInDays || 0) - (b.dueInDays || 0)); });
+    var amcMonth = { count: 0, value: 0 };
+    revenueOrders.forEach(function(o) {
+      if (!o.isAmcOrder || !self.isOrderWon(o)) return;
+      var d = dayOf(self.getOrderDate(o));
+      if (d && d >= monthStart && d <= today) { amcMonth.count++; amcMonth.value += Number(o.orderValue) || 0; }
+    });
+
+    // ================= 6. SPARE PARTS =================
+    var parts = { month: { count: 0, value: 0 }, lastMonth: { count: 0, value: 0 }, unmarked: 0 };
+    revenueOrders.forEach(function(o) {
+      if (!self.isOrderWon(o)) return;
+      var line = self.getServiceLine(o);
+      if (line !== 'Parts' && line !== 'Unmarked') return;
+      var d = dayOf(self.getOrderDate(o));
+      if (!d) return;
+      if (line === 'Unmarked') { if (d >= monthStart && d <= today) parts.unmarked++; return; }
+      var val = Number(o.orderValue) || 0;
+      if (d >= monthStart && d <= today) { parts.month.count++; parts.month.value += val; }
+      if (d >= lastMonthStart && d <= lastMonthSameDay) { parts.lastMonth.count++; parts.lastMonth.value += val; }
+    });
+    var spareLeads = byCompany(this.getCollection('serviceLeads')).filter(function(l) {
+      var st = l.status || l.stage || '';
+      return /spare|part/i.test(l.serviceType || '') && st !== 'Lost' && st !== 'Won' && st !== 'Contract Won / Confirmed';
+    });
+    var sparesDue = spareLeads.filter(function(l) {
+      var d = dayOf(l.followUpDate || l.targetDate);
+      return d && d <= today;
+    }).map(function(l) {
+      var d = dayOf(l.followUpDate || l.targetDate);
+      return { ref: l.leadNumber || l.id, customerName: l.customerName || '', stage: l.status || l.stage || '', value: Number(l.estimatedValue) || 0,
+        dueDate: l.followUpDate || l.targetDate, daysLate: Math.floor((today - d) / DAY), owner: empName(l.employeeId, l.employeeName) };
+    }).sort(function(a, b) { return b.daysLate - a.daysLate; });
+    var partsQuotes = quotations.filter(function(q) {
+      return /service|part|spare/i.test(q.vertical || '') && self.quotationNeedsFollowUp(q.status) && q.status !== 'Draft';
+    }).map(quoteRow).sort(function(a, b) { return b.value - a.value; });
+
+    // ================= 7. SERVICE TICKETS =================
+    var tickets = byCompany(this.getCollection('serviceTickets'));
+    var ticketAge = function(t) { var c = dayOf(t.createdDate || t.createdAt); return c ? Math.max(0, Math.floor((today - c) / DAY)) : null; };
+    var sevRank = function(s) { return { 'Critical': 0, 'High': 1, 'Medium': 2, 'Low': 3 }[s] !== undefined ? { 'Critical': 0, 'High': 1, 'Medium': 2, 'Low': 3 }[s] : 4; };
     var openTickets = tickets.filter(function(t) { return t && !self.isServiceTicketResolved(t); }).map(function(t) {
+      var sla = dayOf(t.targetSlaDate);
       return { id: t.id, ref: t.ticketNumber || t.id, customerName: t.customerName || '', model: t.equipmentModel || '',
         serial: t.equipmentSerial || '', engineer: t.assignedToName || empName(t.assignedTo, ''), severity: t.severity || '',
-        status: t.status || 'Open', complaint: t.complaintCategory || t.complaintDescription || '', ageDays: ticketAge(t) };
+        status: t.status || 'Open', complaint: t.complaintCategory || t.complaintDescription || '', ageDays: ticketAge(t),
+        slaDate: t.targetSlaDate || '', slaDaysOver: sla && sla < today ? Math.floor((today - sla) / DAY) : 0 };
     }).sort(function(a, b) { return (b.ageDays || 0) - (a.ageDays || 0); });
-
+    var slaBreached = openTickets.filter(function(t) { return t.slaDaysOver > 0; }).sort(function(a, b) {
+      return sevRank(a.severity) - sevRank(b.severity) || b.slaDaysOver - a.slaDaysOver;
+    });
+    var raisedRecently = tickets.filter(function(t) { return inSince(t.createdDate || t.createdAt); }).length;
+    var resolvedRecently = tickets.filter(function(t) { return self.isServiceTicketResolved(t) && inSince(t.resolvedDate); }).length;
     var workload = {};
     openTickets.forEach(function(t) {
       var name = t.engineer || 'Not assigned';
-      var w = workload[name] || (workload[name] = { engineer: name, open: 0, over7Days: 0 });
+      var w = workload[name] || (workload[name] = { engineer: name, open: 0, over7Days: 0, slaBreached: 0 });
       w.open++;
       if ((t.ageDays || 0) > 7) w.over7Days++;
+      if (t.slaDaysOver > 0) w.slaBreached++;
     });
     var engineerWorkload = Object.keys(workload).map(function(k) { return workload[k]; }).sort(function(a, b) { return b.open - a.open; });
-
-    // Repeat defects: 2+ tickets for the same customer + model raised in
-    // the last 90 days.
     var repeatMap = {};
     tickets.forEach(function(t) {
       var age = ticketAge(t);
@@ -4391,59 +4546,100 @@ Object.assign(window.RevOpsStore, {
     });
     var repeatDefects = Object.keys(repeatMap).map(function(k) { return repeatMap[k]; })
       .filter(function(r) { return r.count >= 2; }).sort(function(a, b) { return b.count - a.count; });
+    var monthTicketTest = function(ds) { var d = self._parseAnyDate(ds); return !!d && d >= monthStart && d <= now; };
 
-    // AMC renewals: contracts ending in the next 60 days (same "Expiring
-    // Soon" rule as the AMC Contracts page) or ended in the last 30 days.
-    var amcRenewals = [];
-    byCompany(this.getCollection('amcContracts')).forEach(function(c) {
-      var end = self._parseAnyDate(c.endDate);
-      if (!end) return;
-      end.setHours(0, 0, 0, 0);
-      var days = Math.round((end - today) / DAY);
-      if (days <= 60 && days >= -30) {
-        amcRenewals.push({ id: c.id, ref: c.contractNumber || c.id, customerName: c.customerName || '', model: c.equipmentModel || '',
-          endDate: c.endDate, daysLeft: days, value: Number(c.annualValue || c.amount) || 0 });
-      }
+    // ================= EXTRAS =================
+    // Collections
+    var overdue = this.getOverdueInvoices(invoices, today);
+    var overdueByCustomer = {};
+    overdue.forEach(function(r) {
+      var c = overdueByCustomer[r.customerName] || (overdueByCustomer[r.customerName] = { customerName: r.customerName, balance: 0, invoices: 0, oldestDays: 0 });
+      c.balance += r.balance; c.invoices++;
+      if (r.daysOverdue > c.oldestDays) c.oldestDays = r.daysOverdue;
     });
-    amcRenewals.sort(function(a, b) { return a.daysLeft - b.daysLeft; });
+    var overdueCustomers = Object.keys(overdueByCustomer).map(function(k) { return overdueByCustomer[k]; }).sort(function(a, b) { return b.balance - a.balance; });
+    var ageBuckets = { d0_30: 0, d31_60: 0, d61_90: 0, d90plus: 0 };
+    overdue.forEach(function(r) {
+      if (r.daysOverdue <= 30) ageBuckets.d0_30 += r.balance; else if (r.daysOverdue <= 60) ageBuckets.d31_60 += r.balance;
+      else if (r.daysOverdue <= 90) ageBuckets.d61_90 += r.balance; else ageBuckets.d90plus += r.balance;
+    });
 
-    var monthTicketTest = function(ds) {
-      var d = self._parseAnyDate(ds);
-      return !!d && d >= monthStart && d <= now;
+    // My approvals waiting - the SAME list as the Approvals page (needs the
+    // browser's approval flags; empty when they aren't available).
+    var approvals = { total: 0, sections: [] };
+    try {
+      if (typeof window !== 'undefined' && typeof window.hasApprovalAuthority === 'function' && typeof this.getApprovalSections === 'function') {
+        (this.getApprovalSections() || []).forEach(function(s) {
+          var items = s.items || [];
+          if (!items.length) return;
+          approvals.total += items.length;
+          approvals.sections.push({ title: s.title, icon: s.icon || '✅', count: items.length,
+            rows: items.slice(0, 5).map(function(it) { try { return s.rowFn ? s.rowFn(it) : {}; } catch (e) { return {}; } }) });
+        });
+      }
+    } catch (e) { approvals.error = true; }
+
+    // Commitments due today / overdue
+    var commitments = this.filterRecordsByEmployeeCompany(this.getCollection('commitments') || [], companyId, 'employeeId')
+      .filter(function(c) {
+        if (!c || c.status === 'Completed') return false;
+        var due = String(c.datePromised || '').slice(0, 10);
+        return due && due <= todayISO;
+      }).map(function(c) {
+        var due = String(c.datePromised).slice(0, 10);
+        return { text: c.commitment || '', owner: empName(c.employeeId, c.employeeName), givenBy: c.givenByName || '', meeting: c.meetingName || '',
+          due: due, daysLate: Math.max(0, Math.floor((today - new Date(due + 'T00:00:00')) / DAY)) };
+      }).sort(function(a, b) { return b.daysLate - a.daysLate; });
+    var commitmentsByOwner = groupCount(commitments, function(c) { return c.owner; });
+
+    // Expense claims waiting
+    var expenses = this.filterRecordsByEmployeeCompany(this.getCollection('expenses') || [], companyId, 'employeeId');
+    var expGroup = function(status) {
+      var list = expenses.filter(function(x) { return x.status === status; });
+      return { count: list.length, amount: list.reduce(function(s, x) { return s + (Number(x.amount) || 0); }, 0),
+        people: groupCount(list, function(x) { return empName(x.employeeId, x.payee || x.employeeName); }).slice(0, 8) };
+    };
+    var expensesPending = { manager: expGroup('Pending Manager Approval'), director: expGroup('Pending Director Approval'),
+      tourReport: expGroup('Tour Report Pending') };
+
+    // ================= HEADLINE =================
+    var headline = {
+      bookedRecently: recent.value, bookedRecentlyCount: recent.count, sinceLabel: sinceLabel,
+      lateFollowUps: dueItems.filter(function(i) { return i.daysLate; }).length,
+      slaBreached: slaBreached.length, overdueTotal: overdue.reduce(function(s, r) { return s + r.balance; }, 0),
+      present: att.present.length, staff: att.total, myApprovals: approvals.total, newLeads: newLeads.length
     };
 
     return {
-      generatedAt: now.toISOString(),
-      todayISO: todayISO,
-      companyId: companyId,
-      overview: {
-        financialYear: fy,
-        since: { days: sinceDays, label: sinceDays === 2 ? 'Saturday + Sunday' : 'Yesterday' },
-        recentOrders: recent,
-        monthBooked: monthBooked,
-        fyBooked: fyBooked,
-        target: target,
-        targetSet: !!(aop && aop.splitSet),
-        achievedPct: achievedPct,
-        yearElapsedPct: yearElapsedPct,
+      generatedAt: now.toISOString(), todayISO: todayISO, companyId: companyId, sinceLabel: sinceLabel, financialYear: fy,
+      headline: headline,
+      attendance: att,
+      leads: { newCount: newLeads.length, newValue: newLeads.reduce(function(s, l) { return s + leadValue(l); }, 0),
+        newBySalesperson: groupCount(newLeads, function(l) { return empName(l.employeeId, l.employeeName); }),
+        newBySource: groupCount(newLeads, function(l) { return l.leadSource; }),
+        lost: lostLeads, quiet: quietLeads.slice(0, 10), quietCount: quietLeads.length,
+        stuck: { days: funnel.open.stuckDays, count: funnel.open.stuck.count, value: funnel.open.stuck.value, top: stuck.slice(0, 8) } },
+      followUps: { total: dueItems.length, late: headline.lateFollowUps, groups: followUpGroups, loggedBy: loggedBy,
+        loggedTotal: loggedBy.reduce(function(s, x) { return s + x.count; }, 0) },
+      sales: { recentOrders: recent, monthBooked: monthBooked, fyBooked: fyBooked, target: target, targetSet: !!(aop && aop.splitSet),
+        achievedPct: target ? (fyBooked / target) * 100 : null, yearElapsedPct: yearElapsedPct,
+        monthBySalesperson: Object.keys(monthByPerson).map(function(k) { return { name: k, value: monthByPerson[k] }; }).sort(function(a, b) { return b.value - a.value; }),
         openPipeline: { count: funnel.open.count, value: funnel.open.value, weightedForecast: funnel.open.weightedForecast },
-        stuckDeals: { days: funnel.open.stuckDays, count: funnel.open.stuck.count, value: funnel.open.stuck.value, top: stuck.slice(0, 5) },
-        overdue: { total: overdue.reduce(function(s, r) { return s + r.balance; }, 0), invoiceCount: overdue.length,
-          customerCount: overdueCustomers.length, topCustomers: overdueCustomers.slice(0, 5) },
-        approvals: { pendingApproval: pendingApproval.length, pendingRatification: pendingRatification }
-      },
-      sales: {
-        followUps: { total: dueItems.length, late: dueItems.filter(function(i) { return i.daysLate; }).length, groups: followUpGroups },
-        pendingApproval: pendingApproval,
-        stuckDeals: stuck.slice(0, 10)
-      },
-      service: {
-        openTickets: openTickets,
-        engineerWorkload: engineerWorkload,
-        repeatDefects: repeatDefects,
-        amcRenewals: amcRenewals,
-        monthMetrics: this.getServiceTicketScorecardMetrics(tickets, monthTicketTest, now)
-      }
+        quotesSent: sentRecently, noReply: noReply.slice(0, 10), noReplyCount: noReply.length,
+        pendingApproval: pendingApproval, pendingRatification: pendingRatification },
+      amc: { renewals: amcRenewals, pmVisits: pmVisits, month: amcMonth },
+      spares: { month: parts.month, lastMonth: parts.lastMonth, unmarkedThisMonth: parts.unmarked,
+        openLeads: spareLeads.length, leadsDue: sparesDue, quotesOpen: partsQuotes.slice(0, 10), quotesOpenCount: partsQuotes.length,
+        quotesOpenValue: partsQuotes.reduce(function(s, q) { return s + q.value; }, 0) },
+      service: { openTickets: openTickets, slaBreached: slaBreached, raisedRecently: raisedRecently, resolvedRecently: resolvedRecently,
+        engineerWorkload: engineerWorkload, repeatDefects: repeatDefects,
+        monthMetrics: this.getServiceTicketScorecardMetrics(tickets, monthTicketTest, now) },
+      collections: { total: headline.overdueTotal, invoiceCount: overdue.length, customerCount: overdueCustomers.length,
+        topCustomers: overdueCustomers.slice(0, 8), ageBuckets: ageBuckets },
+      approvals: approvals,
+      commitments: { count: commitments.length, overdue: commitments.filter(function(c) { return c.daysLate > 0; }).length,
+        items: commitments.slice(0, 10), byOwner: commitmentsByOwner },
+      expenses: expensesPending
     };
   },
 
