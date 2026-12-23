@@ -587,12 +587,14 @@ async function testCoveringLetterQuotationPdf(browser) {
     openQuoteModal('CL-1');
     var shown = !document.getElementById('quote-cover-section').classList.contains('hidden');
     var terms = document.getElementById('inp-quote-cover-terms').value;
+    var wordWarn = document.getElementById('quote-cover-word-warning');
+    var warnsWord = !wordWarn.classList.contains('hidden') && /scope\.docx/.test(wordWarn.textContent);
     closeQuoteModal();
     openQuoteModal('CL-2');
     var hiddenForSales = document.getElementById('quote-cover-section').classList.contains('hidden');
     closeQuoteModal();
     return { loaded: true, pages: res.pageCount, included: res.included, notIncluded: res.notIncluded.map(function (x) { return x.name; }),
-      prepEmail: prep.email, shown: shown, onboardHsn: /84236020/.test(terms), hiddenForSales: hiddenForSales,
+      prepEmail: prep.email, shown: shown, onboardHsn: /84236020/.test(terms), hiddenForSales: hiddenForSales, warnsWord: warnsWord,
       cv: [C.coverVerticalOf('Service and Parts'), C.coverVerticalOf('Onboard'), C.coverVerticalOf('Projects'), C.coverVerticalOf('Sales')] };
   });
   if (!r.loaded) failures.push('quotation-cover.js / pdf-lib did not load');
@@ -603,6 +605,7 @@ async function testCoveringLetterQuotationPdf(browser) {
     if (r.prepEmail !== 'clprep@adityaweighing.com') failures.push('preparer email should follow the Aditya company domain, got ' + r.prepEmail);
     if (!r.shown || !r.onboardHsn) failures.push('covering-letter box / Onboard default terms missing on the form');
     if (!r.hiddenForSales) failures.push('covering-letter box should be hidden for other verticals');
+    if (!r.warnsWord) failures.push('Word attachment on a covering-letter quotation should show the "Not inside the quotation PDF" warning');
     if (JSON.stringify(r.cv) !== '["Service and Parts","Onboard","Projects",null]') failures.push('vertical mapping wrong: ' + JSON.stringify(r.cv));
   }
   if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));
