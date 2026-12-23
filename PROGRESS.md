@@ -13,28 +13,47 @@ hashes.
 
 ## Done
 
-### Morning Briefing ("free AI agent") - ON DEMO, waiting for owner's OK (2026-12-23)
+### Morning Briefing ("free AI agent") - v2 (12 sections) BUILT, NOT YET ON DEMO (2026-12-23)
 Owner asked for AI agents for the Director, Sales Head and Technical Head,
 then for a way that costs nothing. Agreed: a built-in, rule-based Morning
 Briefing first (no AI, no new bill); paid Claude only later if wanted.
-- Built `briefing.html` + `js/briefing.js` (menu "☀️ Briefing", Admin /
-  Super Admin only). Tabs: **Business Overview** (Director: orders since
-  last working day, month + FY vs AOP target with "behind pace", overdue
-  payments by customer, open pipeline + weighted forecast, stuck > 90 days,
-  approvals), **Sales Follow-ups** (Murugan: due/late follow-ups by
-  salesperson, "Copy message" in EN/TA/HI with the record's company name,
-  WhatsApp link when a mobile exists), **Service** (Anitha = Technical
-  Head: open tickets oldest first, engineer workload, repeat defects = 2+
-  tickets same customer + model in 90 days, AMC renewals within 60 days).
-  "Copy this briefing" = text summary for a WhatsApp group. Company filter.
-  Read-only. Logic: `RevOpsStore.getMorningBriefing` (js/store.js).
-- Claude branch `7dd47a3` (CI green incl. new `testMorningBriefing`), demo
-  `686f477` (curl-checked live on the demo site). User Guide EN/TA/HI
-  section 8a. No new collection -> no rules deploy needed.
-- **NEXT**: owner checks it on the demo site (each tab; demo has little
-  data, so some boxes say "nothing due") -> "OK, publish" -> cherry-pick
-  `7dd47a3` onto origin/main (test-file conflict likely: keep only the
-  briefing test) -> check deploy + curl `briefing.html` on the live site.
+- v1 (3 tabs Overview / Sales / Service): claude `7dd47a3`, on demo as
+  `686f477`. Owner then asked to cover Attendance, Leads, Lead follow-ups,
+  Sales, AMC, Spare parts, Service tickets + my suggested extras, office
+  start **9:30** -> "Build all with 9:30".
+- **v2 = claude branch `145ab2a`, CI GREEN (run 51294722338). NOT yet
+  cherry-picked to demo, NOT on live.** One page, no tabs:
+  - Headline strip: booked yesterday, new leads, late follow-ups, tickets
+    past SLA, overdue total, present/staff, approvals for you.
+  - Sections: Attendance (present, late = punch-in after 9:30, leave, not
+    in; missed punch-out + DWM not updated on last working day) / Leads
+    (new by salesperson + source, lost yesterday with reason, quiet 30+
+    days, stuck >90) / Lead follow-ups (logged yesterday per person + due/
+    late with Copy message EN/TA/HI + WhatsApp) / Sales (yesterday, month
+    per salesperson, FY vs target pace, quotes sent yesterday, sent >15
+    days no reply, waiting approval) / AMC (PM visits missed or this week,
+    renewals 60 days, AMC booked this month) / Spare parts (Parts orders
+    this month vs same days last month, spares enquiries due, open parts
+    quotations) / Service tickets (past SLA Critical first, raised/resolved
+    yesterday, open oldest first, workload, repeat defects) / Collections
+    (overdue by customer + 0-30/31-90/90+ ageing) / My approvals (same list
+    as Approvals page) / Commitments due / Expense claims (manager,
+    Director, Tour Report pending).
+  - "My sections first" dropdown: Director -> Sales, Collections,
+    Approvals, Attendance first; Sales Head -> Follow-ups, Leads, Sales,
+    Spares; Technical Head -> Service, AMC, Spares, Attendance. First 4
+    open, rest collapsed. Guessed from Director flag / designation, then
+    remembered (`localStorage.briefingView`).
+  - "Copy this briefing" = headline + one line per section.
+  - User Guide 8a rewritten EN/TA/HI; `testMorningBriefing` extended.
+    Checked offline with scratch Playwright (every number right, phone OK).
+  - "Yesterday" = last working day (Monday: Sat + Sun). Sunday shows "no
+    attendance expected".
+- **NEXT**: (1) cherry-pick `145ab2a` onto origin/demo (fresh worktree),
+  push, curl demo; (2) owner checks the demo (demo has little data - many
+  boxes say "nothing due"); (3) on "OK, publish": cherry-pick `7dd47a3` +
+  `145ab2a` onto origin/main (test-file conflict likely: keep only the
+  briefing test), check deploy + curl `briefing.html` live.
 - Not built (ask first): daily 9 am briefing EMAIL (needs a scheduled
   Cloud Function + Cloud Shell deploy); paid-Claude connector later.
 

@@ -231,8 +231,18 @@ Other sales pages (Quotations, Orders...) only restrict role "staff".
 - Owner wanted AI agents but at ZERO running cost; agreed plan: built-in,
   rule-based `briefing.html` first (no AI, no new bill), paid Claude only
   later if the client asks for free-form questions. Users: Mr.
-  Ravichandran (Director → Overview tab), Mr. Murugan (Sales Head → Sales
-  tab), Mrs. Anitha (TECHNICAL HEAD → Service tab), owner as developer.
+  Ravichandran (Director), Mr. Murugan (Sales Head), Mrs. Anitha
+  (TECHNICAL HEAD), owner as developer. ONE page, 12 sections; each
+  person's own sections come first (`ORDER` in js/briefing.js; "My
+  sections first" dropdown). A new section = a key in `getMorningBriefing`
+  + a renderer `R.<key>` + a place in every `ORDER` list + `TITLES`.
+- Office start for "late" = **9:30** (owner 2026-12-23,
+  `RevOpsStore.BRIEFING_OFFICE_START`). "Yesterday" = last working day
+  (Mon-Sat team, so Monday = Saturday + Sunday).
+- "My approvals waiting" REUSES `getApprovalSections()` (same list as the
+  Approvals page) - never count approvals separately. Expense statuses are
+  matched as plain strings, so it works on `main` even without
+  tour-report.js.
 - Every briefing number comes from `RevOpsStore.getMorningBriefing({
   companyId })` (js/store.js), which REUSES the shared helpers (revenue
   orders, AOP targets, funnel, follow-up due rules, ticket metrics,
