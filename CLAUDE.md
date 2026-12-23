@@ -250,8 +250,17 @@ Other sales pages (Quotations, Orders...) only restrict role "staff".
   email or AI connector must call the same function, never re-compute.
 - The page is READ-ONLY (copy text / open WhatsApp / links only). Keep it
   that way: never save, approve or send from the briefing.
-- Daily 9 am briefing EMAIL is NOT built: it needs a scheduled Cloud
-  Function (manual Cloud Shell deploy) - ask the owner before building.
+- Daily briefing EMAIL (owner chose it over Telegram/WhatsApp, 2026-12-23):
+  `dailyBriefingEmail`, 10:30 am Mon-Sat IST. It must NEVER re-calculate:
+  `functions/briefing-core.js` runs js/store.js itself in a `vm` sandbox
+  (functions predeploy copies it in) and only renders email HTML (inline
+  styles - email apps ignore classes). If you add a section: add it to
+  `R` + `ORDER` in BOTH js/briefing.js and functions/briefing-core.js.
+  Collections are found automatically (`collectionsNeeded`). Recipients =
+  Employees `briefingEmail` tick. Functions are NOT auto-deployed - the
+  owner runs the deploy from Cloud Shell after every change to functions/
+  or to the briefing logic in store.js (the email uses the store.js copied
+  at deploy time).
 
 ## Saving data: saveRecord, never saveCollection (found 2026-12-11)
 

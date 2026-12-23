@@ -13,6 +13,38 @@ hashes.
 
 ## Done
 
+### Morning Briefing DAILY EMAIL 10:30 am - ON DEMO, waiting for owner's OK (2026-12-23)
+Owner compared Telegram / WhatsApp / email and chose "Daily mail by 10.30 am"
+(zero cost; WhatsApp automation costs per message, unofficial tools risk a ban).
+- Built (claude `5c6a14c`, CI green incl. new `testMorningBriefingEmail`;
+  demo `f1c2369`, curl-checked): scheduled Cloud Function
+  `dailyBriefingEmail` (`functions/daily-briefing.js`), "30 10 * * 1-6"
+  Asia/Kolkata. It runs the app's OWN js/store.js in a fake browser
+  (`functions/briefing-core.js`; firebase.json functions `predeploy` copies
+  js/store.js to `functions/_shared/store-browser.js`, gitignored) -> same
+  numbers as the page. Reads attendance/DWM for today + last working day
+  only. Sends via Gmail delegation FROM `info@measuredi.com` (assumed a
+  real mailbox - change `SENDER` if not), secret GMAIL_SERVICE_ACCOUNT_KEY.
+  Non-live project -> subject "[DEMO - test data]".
+- Recipients: Employees -> Edit -> "Morning Briefing Email" tick
+  (`briefingEmail`) + "Sections first" (`briefingView`, blank = automatic).
+  Each person gets their own approvals + order. Nobody ticked = nothing sent.
+- Checked: local Firestore-emulator run of the real job (only ticked person
+  mailed, Timestamps/`_syncFailed` handled, DEMO tag), email preview
+  screenshot, Employees tick save/reopen. Gmail send itself NOT tested
+  (no credentials here) -> first real test = step 4 below.
+- **NEXT (after owner's OK on demo)**: (1) cherry-pick `5c6a14c` onto main
+  (firebase.json conflict likely on demo only - main is nodejs22); (2) owner,
+  Cloud Shell: `cd ~/measure-di-erp && git pull && (cd functions && npm
+  install)` then `firebase deploy --only functions:dailyBriefingEmail
+  --project measure-di-erp-e79e9` (say Yes if it asks to enable Cloud
+  Scheduler); (3) on LIVE Employees tick ONLY the owner's own record;
+  (4) console.cloud.google.com -> Cloud Scheduler -> the dailyBriefingEmail
+  job -> Force run -> owner checks inbox (if nothing: Cloud Run/Functions
+  logs "[briefing-email]"); (5) then tick Director, Murugan, Anitha.
+  Not deployed to the demo Firebase project (it probably lacks the Gmail
+  secret) - only the Employees tick is visible on demo.
+
 ### Morning Briefing ("free AI agent") - v2 (12 sections) LIVE (2026-12-23)
 **Owner said "Publish the briefing to live" -> cherry-picked `7dd47a3` +
 `145ab2a` onto `main` (no conflict) = live `c69bb62`; Firebase deploy + CI
