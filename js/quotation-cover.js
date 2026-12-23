@@ -363,7 +363,14 @@
           }
           entry.included = entry.pages > 0;
         } catch (e) {
-          entry.reason = 'could not be read (' + (e && e.message || e) + ')';
+          // A PDF/photo that SHOULD be inside but isn't (download blocked -
+          // e.g. Storage bucket CORS not set - or a damaged file). The Send
+          // flow asks before sending in that case; never silently skipped.
+          entry.mergeFailed = true;
+          var msg = String(e && e.message || e);
+          entry.reason = /failed to fetch|networkerror|load failed|cors/i.test(msg)
+            ? 'could not be downloaded from storage (' + msg + ')'
+            : 'could not be read (' + msg + ')';
         }
       }
       info.push(entry);
@@ -434,6 +441,7 @@
         pageCount: N,
         included: info.filter(function (x) { return x.included; }).map(function (x) { return x.name; }),
         notIncluded: info.filter(function (x) { return !x.included; }).map(function (x) { return { name: x.name, reason: x.reason }; }),
+        mergeFailed: info.filter(function (x) { return x.mergeFailed; }).map(function (x) { return { name: x.name, reason: x.reason }; }),
         attachments: atts,
         includedAttachments: info.filter(function (x) { return x.included; }).map(function (x) { return x.att; })
       };
