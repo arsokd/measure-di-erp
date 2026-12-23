@@ -119,7 +119,26 @@ Briefing first (no AI, no new bill); paid Claude only later if wanted.
 - Not built (ask first): daily 9 am briefing EMAIL (needs a scheduled
   Cloud Function + Cloud Shell deploy); paid-Claude connector later.
 
-### Covering-letter quotation format per vertical - SAMPLES SENT, WAITING ON CLIENT (2026-12-23)
+### Covering-letter quotation - PHASE 1 BUILT, ON DEMO, waiting owner's OK for live (2026-12-29)
+Owner (urgent - client disappointed that quotations still go in the old
+format): client APPROVED the 3 samples; answers: total BEFORE GST + "GST
+18% extra"; phase 1 = PDF/JPG/PNG attachments merged, Word/Excel still sent
+separately (phase 2 = Cloud Run LibreOffice converter, owner Cloud Shell);
+add Subject/Title + Contact's Designation boxes. Built: `js/quotation-cover.js`
+(`window.QuoteCover`, pdf-lib from jsDelivr + html2canvas page images),
+wired in `js/quotations.js` (form box `#quote-cover-section` with editable
+"Terms on the letter" per vertical, View = full PDF in an iframe, Print/Export
+= download, Send = PDF uploaded to Storage then attached by URL + the separate
+copies; over 20 MB the copies already inside the PDF are dropped). Index of
+enclosed docs with page numbers on the letter page. Lead's own attachments
+are merged too. Preparer email domain follows the company (measuredi.com <->
+adityaweighing.com, same name before @ - open question (b) still: does
+everyone have an Aditya mailbox?). Firebase Storage download URLs send
+`Access-Control-Allow-Origin: *`, so NO bucket CORS step was needed.
+claude `4e4c551`+test fix, CI green; demo `4eb9c52`+test fix. User Guide
+EN/TA/HI updated. Text in the PDF is an image (not selectable), like before.
+
+#### Earlier notes (23 Dec)
 Owner sent 3 Word samples (Spares, Onboard, Project) and wants every
 quotation of those verticals to print/email in that covering-letter format,
 values auto-filled from the quotation. NOTHING BUILT YET (no code changed).
