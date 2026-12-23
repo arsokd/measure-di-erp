@@ -7434,7 +7434,9 @@ async function testQuotationMultiPagePdfContent(browser) {
   await page.evaluate(function () {
     window.RevOpsStore.saveCollection('quotations', [{
       id: 'quote_pdf_test', quoteNumber: 'QUO-PDFTEST-1', revision: 1, customerName: 'Big Deal Client Co',
-      companyId: 'company_measuredi', vertical: 'Projects', employeeId: 'E-001', employeeName: 'Test Rep',
+      // A non-covering-letter vertical: Spares/Onboard/Projects use the
+      // complete-PDF format since 2026-12-29 (testCoveringLetterQuotationPdf).
+      companyId: 'company_measuredi', vertical: 'Sales', employeeId: 'E-001', employeeName: 'Test Rep',
       items: [{ description: 'Heavy Duty Weighbridge System', hsnCode: '8423', qty: 1, unitPrice: 8000000, lineDiscountPercent: 0 }],
       grossSubtotal: 8000000, overallDiscountPercent: 0, overallDiscountAmount: 0, netSubtotal: 8000000,
       taxAmount: 1440000, grandTotal: 9440000, validityDays: 45, bankDetails: 'ICICI Bank - Current A/c: 001105029384 (IFSC: ICIC0000011, Nandanam, Chennai)',
