@@ -308,9 +308,20 @@
     var inline = att.dataUrl || att.data;
     if (inline) return dataUrlToBytes(inline);
     if (!att.url) throw new Error('no file');
-    var r = await fetch(att.url);
-    if (!r.ok) throw new Error('download failed (' + r.status + ')');
-    return new Uint8Array(await r.arrayBuffer());
+    // Up to 3 tries (weak mobile networks), 1.5 s apart. Needs the Storage
+    // bucket CORS setting (see CLAUDE.md) - without it every try fails.
+    var lastErr;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        var r = await fetch(att.url, { cache: 'no-store' });
+        if (!r.ok) throw new Error('download failed (' + r.status + ')');
+        return new Uint8Array(await r.arrayBuffer());
+      } catch (e) {
+        lastErr = e;
+        if (attempt < 2) await new Promise(function (res) { setTimeout(res, 1500); });
+      }
+    }
+    throw lastErr;
   }
 
   function kindOf(att) {
