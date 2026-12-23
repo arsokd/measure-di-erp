@@ -2340,6 +2340,12 @@ var currentEditingQuoteId = null;
             // PDF/photo documents merged in), uploaded to Storage so the
             // email function fetches it server-side like any attachment.
             coverRes = await window.QuoteCover.buildCompletePdf(q, { onProgress: function(m) { if (submitBtn) submitBtn.innerHTML = '<span>⏳ ' + escapeHtml(m) + '</span>'; } });
+            if (coverRes.mergeFailed && coverRes.mergeFailed.length) {
+              var goOn = confirm('⚠️ These PDF/photo files could NOT be put inside the quotation PDF:\n\n' +
+                coverRes.mergeFailed.map(function(x) { return '• ' + x.name + ' - ' + x.reason; }).join('\n') +
+                '\n\nThey would only go as separate attachments.\n\nOK = send anyway.  Cancel = stop (nothing is sent) and tell your admin.');
+              if (!goOn) return;
+            }
             if (submitBtn) submitBtn.innerHTML = '<span>⏳ Uploading the PDF...</span>';
             var coverFile = new File([coverRes.blob], window.QuoteCover.fileNameFor(q), { type: 'application/pdf' });
             var uploadedCover = await window.RevOpsStore.uploadAttachmentToStorage(coverFile, 'quotations');
