@@ -13,7 +13,13 @@ hashes.
 
 ## Done
 
-### Morning Briefing ("free AI agent") - v2 (12 sections) ON DEMO, waiting for owner's OK (2026-12-23)
+### Morning Briefing ("free AI agent") - v2 (12 sections) LIVE (2026-12-23)
+**Owner said "Publish the briefing to live" -> cherry-picked `7dd47a3` +
+`145ab2a` onto `main` (no conflict) = live `c69bb62`; Firebase deploy + CI
+green; curl confirms live briefing.html, briefing.js, store.js, User
+Guide.** Ask the three heads for feedback after a few mornings (numbers
+that look wrong, sections they never open, order). (Notes below written
+while it was on demo.)
 Owner asked for AI agents for the Director, Sales Head and Technical Head,
 then for a way that costs nothing. Agreed: a built-in, rule-based Morning
 Briefing first (no AI, no new bill); paid Claude only later if wanted.
@@ -49,10 +55,7 @@ Briefing first (no AI, no new bill); paid Claude only later if wanted.
     Checked offline with scratch Playwright (every number right, phone OK).
   - "Yesterday" = last working day (Monday: Sat + Sun). Sunday shows "no
     attendance expected".
-- **NEXT**: (1) done - on demo; (2) owner checks the demo (demo has little data - many
-  boxes say "nothing due"); (3) on "OK, publish": cherry-pick `7dd47a3` +
-  `145ab2a` onto origin/main (test-file conflict likely: keep only the
-  briefing test), check deploy + curl `briefing.html` live.
+- DONE: demo -> owner OK -> live (see top of this entry).
 - Not built (ask first): daily 9 am briefing EMAIL (needs a scheduled
   Cloud Function + Cloud Shell deploy); paid-Claude connector later.
 
