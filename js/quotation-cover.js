@@ -449,6 +449,7 @@
   window.QuoteCover = {
     coverVerticalOf: coverVerticalOf,
     isCoverVertical: function (v) { return !!coverVerticalOf(v); },
+    canMerge: function (att) { return kindOf(att || {}) !== 'other'; },
     defaultTermsText: defaultTermsText,
     parseTerms: parseTerms,
     preparerFor: preparerFor,

@@ -72,7 +72,25 @@ var currentEditingQuoteId = null;
         renderQuoteAttachedFilesList();
       }
 
+      // Word/Excel/other files can't go inside the covering-letter PDF yet
+      // (owner 2026-12-29: warn at attach time instead of a converter).
+      function updateQuoteCoverWordWarning() {
+        var box = document.getElementById('quote-cover-word-warning');
+        if (!box || !window.QuoteCover) return;
+        var v = document.getElementById('inp-quote-vertical').value;
+        var bad = window.QuoteCover.isCoverVertical(v)
+          ? activeQuoteAttachments.filter(function(f) { return !window.QuoteCover.canMerge(f); })
+          : [];
+        if (!bad.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+        box.innerHTML = '⚠️ <strong>Not inside the quotation PDF:</strong> ' +
+          bad.map(function(f) { return escapeHtml(f.name); }).join(', ') +
+          '<br>Only PDF and photo (JPG/PNG) files go inside the complete quotation. These will be sent as separate attachments. ' +
+          'To put it inside: open it in Word, <strong>File &rarr; Save As &rarr; PDF</strong>, attach the PDF and remove this file.';
+        box.classList.remove('hidden');
+      }
+
       function renderQuoteAttachedFilesList() {
+        updateQuoteCoverWordWarning();
         var container = document.getElementById('quote-attached-files-list');
         var countBadge = document.getElementById('quote-files-count-badge');
         if (!container) return;
@@ -1014,6 +1032,7 @@ var currentEditingQuoteId = null;
         sec.classList.toggle('hidden', !on);
         var ta = document.getElementById('inp-quote-cover-terms');
         if (on && ta && !ta.value.trim()) ta.value = window.QuoteCover.defaultTermsText(v);
+        updateQuoteCoverWordWarning();
       }
 
       function resetQuoteCoverTerms() {
