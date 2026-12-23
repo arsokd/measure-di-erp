@@ -36,6 +36,11 @@
           <p class="text-xs text-slate-400 mt-1" id="brief-subtitle">What needs attention today - worked out from the app's own data. This page only reads; nothing is saved or sent from here.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <select id="brief-view" onchange="Briefing.setView(this.value)" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" title="Which sections come first and open">
+            <option value="director">My sections first: Director</option>
+            <option value="sales">My sections first: Sales Head</option>
+            <option value="service">My sections first: Technical Head</option>
+          </select>
           <select id="brief-company-filter" onchange="Briefing.onCompanyChange()" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"></select>
           <select id="brief-lang" onchange="Briefing.setLang(this.value)" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" title="Language of the ready-made messages">
             <option value="en">Messages: English</option>
@@ -46,13 +51,7 @@
         </div>
       </div>
 
-      <div class="flex flex-wrap gap-2" id="brief-tabs">
-        <button type="button" data-tab="overview" onclick="Briefing.setTab('overview')" class="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">🏢 Business Overview</button>
-        <button type="button" data-tab="sales" onclick="Briefing.setTab('sales')" class="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">📈 Sales Follow-ups</button>
-        <button type="button" data-tab="service" onclick="Briefing.setTab('service')" class="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">🛠️ Service</button>
-      </div>
-
-      <div id="brief-content" class="space-y-6"></div>
+      <div id="brief-content" class="space-y-4"></div>
       <div id="brief-toast" class="hidden fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-[70] bg-emerald-600 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-xl"></div>
     </main>
 
