@@ -559,6 +559,57 @@ async function testMorningBriefing(browser) {
 // with an email get it; each gets their own approvals + section order;
 // customer names are escaped. (2) The Employees page tick + "Sections
 // first" choice are saved on the employee record.
+// Covering-letter quotation (owner 2026-12-29): Spares/Onboard/Projects go
+// out as ONE complete PDF (letter + attached PDF/images merged, Word sent
+// separately), other verticals keep the old format; new boxes saved.
+async function testCoveringLetterQuotationPdf(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(async function () {
+    var S = window.RevOpsStore, C = window.QuoteCover;
+    if (!S || !C || !window.PDFLib) return { loaded: false };
+    var tiny = await (async function () {
+      var d = await window.PDFLib.PDFDocument.create(); d.addPage([300, 300]); d.addPage([300, 300]);
+      var b = await d.saveAsBase64(); return 'data:application/pdf;base64,' + b;
+    })();
+    var add = function (col, recs) { S.saveCollection(col, (S.getCollection(col) || []).map(function (x) { return Object.assign({}, x); }).concat(recs)); };
+    add('employees', [{ id: 'CL-E1', employeeId: 'CL-E1', fullName: 'CL Preparer', designation: 'Manager', mobile: '90000 11111', email: 'clprep@measuredi.com' }]);
+    var base = { quoteNumber: 'QT-CL-1', revision: 1, customerName: 'CL Steel', contactPerson: 'Mr. CL', employeeId: 'CL-E1', createdDate: '29/12/2026', status: 'Approved',
+      companyId: 'company_aditya', items: [{ description: 'CL weighing system', qty: 2, unitPrice: 100000 }], grossSubtotal: 200000, netSubtotal: 190000, overallDiscountPercent: 5, taxAmount: 34200, grandTotal: 224200,
+      attachments: [{ name: 'tech.pdf', type: 'application/pdf', dataUrl: tiny }, { name: 'scope.docx', type: 'application/msword', dataUrl: 'data:application/octet-stream;base64,AAAA' }] };
+    add('quotations', [Object.assign({ id: 'CL-1', vertical: 'Onboard' }, base), Object.assign({ id: 'CL-2', vertical: 'Sales' }, base)]);
+    var q1 = S.getCollection('quotations').find(function (x) { return x.id === 'CL-1'; });
+    var res = await C.buildCompletePdf(q1);
+    var prep = C.preparerFor(q1);
+    // Form: the section shows for Onboard with default terms; new boxes save.
+    openQuoteModal('CL-1');
+    var shown = !document.getElementById('quote-cover-section').classList.contains('hidden');
+    var terms = document.getElementById('inp-quote-cover-terms').value;
+    closeQuoteModal();
+    openQuoteModal('CL-2');
+    var hiddenForSales = document.getElementById('quote-cover-section').classList.contains('hidden');
+    closeQuoteModal();
+    return { loaded: true, pages: res.pageCount, included: res.included, notIncluded: res.notIncluded.map(function (x) { return x.name; }),
+      prepEmail: prep.email, shown: shown, onboardHsn: /84236020/.test(terms), hiddenForSales: hiddenForSales,
+      cv: [C.coverVerticalOf('Service and Parts'), C.coverVerticalOf('Onboard'), C.coverVerticalOf('Projects'), C.coverVerticalOf('Sales')] };
+  });
+  if (!r.loaded) failures.push('quotation-cover.js / pdf-lib did not load');
+  else {
+    if (!(r.pages >= 5)) failures.push('complete PDF too short: ' + r.pages + ' pages (letter + 2 attached pages expected)');
+    if (JSON.stringify(r.included) !== '["tech.pdf"]') failures.push('attached PDF not merged: ' + JSON.stringify(r.included));
+    if (JSON.stringify(r.notIncluded) !== '["scope.docx"]') failures.push('Word file should be listed as sent separately: ' + JSON.stringify(r.notIncluded));
+    if (r.prepEmail !== 'clprep@adityaweighing.com') failures.push('preparer email should follow the Aditya company domain, got ' + r.prepEmail);
+    if (!r.shown || !r.onboardHsn) failures.push('covering-letter box / Onboard default terms missing on the form');
+    if (!r.hiddenForSales) failures.push('covering-letter box should be hidden for other verticals');
+    if (JSON.stringify(r.cv) !== '["Service and Parts","Onboard","Projects",null]') failures.push('vertical mapping wrong: ' + JSON.stringify(r.cv));
+  }
+  if (pageErrors.length) failures.push('page errors: ' + pageErrors.join(' | '));
+  await page.close();
+  return failures;
+}
+
 async function testMorningBriefingEmail(browser) {
   const failures = [];
   const core = await import(new URL('file://' + path.join(REPO_ROOT, 'functions', 'briefing-core.js')).href);
@@ -9191,6 +9242,7 @@ const TESTS = [
   ['Email CC clean-up: invalid/duplicate CC addresses dropped before sending', testEmailCcCleanup],
   ['Morning Briefing: 12 sections (attendance 9:30, leads, follow-ups, sales, AMC, spares, tickets, collections, approvals, commitments, expenses), per-person order, company filter, messages', testMorningBriefing],
   ['Morning Briefing EMAIL (10:30 daily): app\'s own numbers, ticked recipients only, own approvals + order, Employees tick saved', testMorningBriefingEmail],
+  ['Covering-letter quotation: Spares/Onboard/Projects = ONE complete PDF with attached PDFs merged, Word sent separately, preparer email per company', testCoveringLetterQuotationPdf],
   ['Slash Employee ID (AT/017): Send Client / sync never break on a "/" id', testSlashEmployeeIdDoesNotBreakSync],
   ['Quotations: Delete really deletes; action buttons never pushed out of view', testQuoteDeleteAndActionsVisible],
   ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],
