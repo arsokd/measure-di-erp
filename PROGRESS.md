@@ -133,7 +133,10 @@ won't work until it exists; skipped. If the app is ever opened from another
 address (custom domain, *.web.app default site), ADD it to cors.json and re-run
 the update, or merging breaks again. Safety fixes on claude + demo, NOT live yet
 (waiting owner OK): `644a040` Word warning, `7f4c6bc` Send stops and asks if a
-PDF/photo can't be merged, `b3f99d1` 3x download retry.
+PDF/photo can't be merged, `b3f99d1` 3x download retry. -> ALL THREE LIVE
+2026-12-29 (main 949246c/5e79b3a/94d6fab, deploy green, curl-checked).
+Owner: only the LIVE app matters for briefing + quotation attachments; don't
+spend effort on demo for these.
 
 ### Covering-letter quotation - cause found on QT-2026-036 (2026-12-29)
 Owner sent QT-2026-036 + its SOLIDWORKS drawing PDF: the drawing was only
