@@ -473,37 +473,54 @@ async function testMorningBriefing(browser) {
                      { id: 'bt_inv2', invoiceNumber: 'INV-BT-2', customerName: 'BT Steel', status: 'Fully Paid', grandTotal: 50000, paidAmount: 50000, dueDate: dmy(ago(40)) },
                      { id: 'bt_inv3', invoiceNumber: 'INV-BT-3', customerName: 'BT Steel', status: 'Draft', grandTotal: 70000, dueDate: dmy(ago(40)) }]);
     add('serviceTickets', [
-      { id: 'bt_t1', ticketNumber: 'ST-BT-1', customerName: 'BT Mines', equipmentModel: 'Crane Scale 10T', status: 'Open', assignedToName: 'Eng BT', createdDate: dmy(ago(12)) },
+      { id: 'bt_t1', ticketNumber: 'ST-BT-1', customerName: 'BT Mines', equipmentModel: 'Crane Scale 10T', status: 'Open', severity: 'Critical', assignedToName: 'Eng BT', createdDate: dmy(ago(12)), targetSlaDate: iso(ago(2)) },
       { id: 'bt_t2', ticketNumber: 'ST-BT-2', customerName: 'BT Mines', equipmentModel: 'Crane Scale 10T', status: 'Resolved', resolvedDate: iso(ago(20)), assignedToName: 'Eng BT', createdDate: dmy(ago(30)) }]);
-    add('amcContracts', [{ id: 'bt_amc1', contractNumber: 'AMC-BT-1', customerName: 'BT Sugar', endDate: iso(new Date(t.getTime() + 20 * 86400000)), annualValue: 90000 },
+    add('amcContracts', [{ id: 'bt_amc1', contractNumber: 'AMC-BT-1', customerName: 'BT Sugar', endDate: iso(new Date(t.getTime() + 20 * 86400000)), annualValue: 90000,
+                           pmVisits: { Q1: { status: 'Completed', date: iso(ago(90)) }, Q2: { status: 'Scheduled', date: iso(ago(4)), engineerName: 'Eng BT' } } },
                          { id: 'bt_amc2', contractNumber: 'AMC-BT-2', customerName: 'BT Far', endDate: iso(new Date(t.getTime() + 200 * 86400000)), annualValue: 1 }]);
+    // Office start 9:30 (owner 2026-12-23): 10:05 = late, 9:10 = on time.
+    var at = function (h, m) { var x = new Date(t); x.setHours(h, m, 0, 0); return x.toISOString(); };
+    add('employees', [{ id: 'BT-E2', employeeId: 'BT-E2', fullName: 'BT Early Bird', designation: 'Accounts' }]);
+    add('attendance', [{ id: 'bt_att1', employeeId: 'BT-E1', date: dmy(t), punchInTime: at(10, 5) },
+                       { id: 'bt_att2', employeeId: 'BT-E2', date: dmy(t), punchInTime: at(9, 10) }]);
+    add('commitments', [{ id: 'bt_c1', commitment: 'BT send drawing', employeeId: 'BT-E1', datePromised: iso(ago(2)), status: 'Pending' }]);
+    add('expenses', [{ id: 'bt_e1', employeeId: 'BT-E1', category: 'Travelling', status: 'Tour Report Pending', amount: 7000, date: iso(ago(2)) }]);
     var b = S.getMorningBriefing({ companyId: 'All' });
     var adi = S.getMorningBriefing({ companyId: 'company_aditya' });
-    var flat = []; b.sales.followUps.groups.forEach(function (g) { flat = flat.concat(g.items); });
+    var flat = []; b.followUps.groups.forEach(function (g) { flat = flat.concat(g.items); });
     var lead = flat.find(function (i) { return i.id === 'bt_lead1'; });
     var quote = flat.find(function (i) { return i.id === 'bt_q1'; });
+    var names = function (list) { return list.map(function (x) { return x.name; }); };
     var out = {
       loaded: true,
-      recentHasO1: b.overview.recentOrders.orders.some(function (o) { return o.ref === 'ORD-BT-1'; }),
-      recentHasO2: b.overview.recentOrders.orders.some(function (o) { return o.ref === 'ORD-BT-2'; }),
-      overdueBtSteel: (b.overview.overdue.topCustomers.find(function (c) { return c.customerName === 'BT Steel'; }) || {}).balance,
+      recentHasO1: b.sales.recentOrders.orders.some(function (o) { return o.ref === 'ORD-BT-1'; }),
+      recentHasO2: b.sales.recentOrders.orders.some(function (o) { return o.ref === 'ORD-BT-2'; }),
+      overdueBtSteel: (b.collections.topCustomers.find(function (c) { return c.customerName === 'BT Steel'; }) || {}).balance,
       leadLate: lead && lead.daysLate, quoteToday: quote && quote.daysLate, leadOwner: lead && lead.owner,
       pendingHasQ1: b.sales.pendingApproval.some(function (q) { return q.id === 'bt_q1'; }),
       openT1: b.service.openTickets.some(function (x) { return x.id === 'bt_t1'; }),
       openT2: b.service.openTickets.some(function (x) { return x.id === 'bt_t2'; }),
+      slaT1: (b.service.slaBreached.find(function (x) { return x.id === 'bt_t1'; }) || {}).slaDaysOver,
       repeat: (b.service.repeatDefects.find(function (x) { return x.customerName === 'BT Mines'; }) || {}).count,
-      amc1: b.service.amcRenewals.some(function (x) { return x.id === 'bt_amc1'; }),
-      amc2: b.service.amcRenewals.some(function (x) { return x.id === 'bt_amc2'; }),
-      adiHasLead: adi.sales.followUps.groups.some(function (g) { return g.items.some(function (i) { return i.id === 'bt_lead1'; }); }),
-      adiHasQuote: adi.sales.followUps.groups.some(function (g) { return g.items.some(function (i) { return i.id === 'bt_q1'; }); }),
+      amc1: b.amc.renewals.some(function (x) { return x.ref === 'AMC-BT-1'; }),
+      amc2: b.amc.renewals.some(function (x) { return x.ref === 'AMC-BT-2'; }),
+      pmLate: b.amc.pmVisits.filter(function (v) { return v.ref === 'AMC-BT-1'; }).map(function (v) { return v.quarter + ':' + v.daysLate; }).join(','),
+      lateNames: names(b.attendance.late), presentNames: names(b.attendance.present),
+      commitLate: (b.commitments.items.find(function (c) { return c.text === 'BT send drawing'; }) || {}).daysLate,
+      tourPending: b.expenses.tourReport.count,
+      adiHasLead: adi.followUps.groups.some(function (g) { return g.items.some(function (i) { return i.id === 'bt_lead1'; }); }),
+      adiHasQuote: adi.followUps.groups.some(function (g) { return g.items.some(function (i) { return i.id === 'bt_q1'; }); }),
       msgTa: window.Briefing._followUpMessage(lead || {}, 'ta')
     };
-    window.Briefing.setTab('sales');
+    window.Briefing.setView('sales');
+    out.salesFirst = (document.querySelector('#brief-content details') || {}).id;
     out.salesHtml = document.getElementById('brief-content').innerHTML;
-    window.Briefing.setTab('service');
-    out.serviceText = document.getElementById('brief-content').innerText;
-    window.Briefing.setTab('overview');
-    out.overviewText = document.getElementById('brief-content').innerText;
+    window.Briefing.setView('service');
+    out.serviceFirst = (document.querySelector('#brief-content details') || {}).id;
+    document.querySelectorAll('#brief-content details').forEach(function (d) { d.open = true; });
+    out.allText = document.getElementById('brief-content').innerText;
+    window.Briefing.setView('director');
+    out.directorFirst = (document.querySelector('#brief-content details') || {}).id;
     return out;
   });
   assertTrue(r.loaded, 'Morning Briefing: page loads with getMorningBriefing + Briefing', failures);
@@ -520,8 +537,16 @@ async function testMorningBriefing(browser) {
     assertTrue(r.adiHasLead && !r.adiHasQuote, 'Morning Briefing: Aditya filter keeps the Aditya lead, drops the no-company quotation', failures);
     assertTrue(/Aditya Technologies/.test(r.msgTa) && /வணக்கம்/.test(r.msgTa), 'Morning Briefing: Tamil message uses the record\'s company name', failures);
     assertTrue(r.salesHtml.indexOf('<b>X</b>') === -1 && r.salesHtml.indexOf('wa.me/919840012345') !== -1, 'Morning Briefing: names escaped, WhatsApp link with +91 number', failures);
-    assertTrue(/Open tickets/.test(r.serviceText) && /AMC contracts to renew/.test(r.serviceText), 'Morning Briefing: Service tab shows tickets + AMC renewals', failures);
-    assertTrue(/Biggest overdue payments/.test(r.overviewText), 'Morning Briefing: Overview tab shows overdue payments', failures);
+    assertEqual(r.slaT1, 2, 'Morning Briefing: open ticket 2 days past its SLA date listed', failures);
+    assertEqual(r.pmLate, 'Q2:4', 'Morning Briefing: AMC PM visit 4 days overdue listed (completed one left out)', failures);
+    assertTrue(r.lateNames.indexOf("Ravi D'Souza Test") !== -1 && r.lateNames.indexOf('BT Early Bird') === -1 && r.presentNames.indexOf('BT Early Bird') !== -1,
+      'Morning Briefing: 10:05 punch-in = late, 9:10 = on time (office start 9:30)', failures);
+    assertEqual(r.commitLate, 2, 'Morning Briefing: commitment 2 days overdue listed', failures);
+    assertTrue(r.tourPending >= 1, 'Morning Briefing: Tour Report Pending claim counted', failures);
+    assertTrue(r.directorFirst === 'brief-sec-sales' && r.salesFirst === 'brief-sec-followups' && r.serviceFirst === 'brief-sec-service',
+      'Morning Briefing: each person\'s own section comes first - got ' + [r.directorFirst, r.salesFirst, r.serviceFirst].join(','), failures);
+    ['Attendance today', 'Lead follow-ups', 'Spare parts', 'Contracts to renew', 'Past promised (SLA) date', 'Commitments due', 'Expense claims waiting', 'My approvals waiting', 'Collections']
+      .forEach(function (txt) { assertTrue(r.allText.indexOf(txt) !== -1, 'Morning Briefing: page shows "' + txt + '"', failures); });
   }
   assertTrue(pageErrors.length === 0, 'Morning Briefing: no page errors - got ' + pageErrors.join(' | '), failures);
   await page.close();
@@ -9089,7 +9114,7 @@ const TESTS = [
   ['Roadmap Weekly view: current month shows the latest week (not a future one); weekly productivity score not blank', testRoadmapWeeklyAnchor],
   ['Quotations newest first + letterhead for a re-created company record', testQuoteSortAndLetterheadByGstin],
   ['Email CC clean-up: invalid/duplicate CC addresses dropped before sending', testEmailCcCleanup],
-  ['Morning Briefing: overview / sales follow-ups / service, read-only, company filter, ready-made messages', testMorningBriefing],
+  ['Morning Briefing: 12 sections (attendance 9:30, leads, follow-ups, sales, AMC, spares, tickets, collections, approvals, commitments, expenses), per-person order, company filter, messages', testMorningBriefing],
   ['Slash Employee ID (AT/017): Send Client / sync never break on a "/" id', testSlashEmployeeIdDoesNotBreakSync],
   ['Quotations: Delete really deletes; action buttons never pushed out of view', testQuoteDeleteAndActionsVisible],
   ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],
