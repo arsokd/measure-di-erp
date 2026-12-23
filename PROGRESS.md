@@ -11,6 +11,21 @@ hashes.
 
 ---
 
+## Where things stand at end of 2026-12-29 (read this first)
+- **Live and working**: Morning Briefing page + daily 10:30 email (owner
+  received it; goes to owner + CC measuredichennai@gmail.com); covering-letter
+  quotation (one complete PDF, drawing merges after the owner set Storage
+  CORS) + 3 safeguards (Word warning, ask-before-send, retry).
+- **Waiting on owner / team**:
+  1. Tick Mr. Ravichandran, Mr. Murugan, Mrs. Anitha on Employees for the
+     briefing email (not done yet as of last check).
+  2. Team uploading PAST data (orders/invoices) - then re-check briefing
+     numbers (FY booked, salesperson, overdue).
+  3. First real covering-letter quotation send - owner to test to own email.
+  4. Do all staff have @adityaweighing.com mailboxes (Aditya quotes show them)?
+- Older open items unchanged (FDE security fixes S1-S3, backups, Director's
+  demo features, Aditya bank account, etc. - see entries below).
+
 ## Done
 
 ### Morning Briefing DAILY EMAIL 10:30 am - DEPLOYED on live (2026-12-23)

@@ -248,6 +248,12 @@ Other sales pages (Quotations, Orders...) only restrict role "staff".
   orders, AOP targets, funnel, follow-up due rules, ticket metrics,
   `getOverdueInvoices`). Add new briefing items there - a future daily
   email or AI connector must call the same function, never re-compute.
+- If the owner says briefing numbers look low/odd: first ask whether past
+  data (old orders/invoices) has been uploaded - on 2026-12-29 FY booked =
+  this month and "Not assigned" were simply missing history, not a bug.
+  Orders only count with status "Booked", a PO date and a salesperson.
+- The email always also goes to the owner (`EXTRA_TO`, not an employee -
+  don't add them as a fake employee) and is CC'd to measuredichennai@gmail.com.
 - The page is READ-ONLY (copy text / open WhatsApp / links only). Keep it
   that way: never save, approve or send from the briefing.
 - Daily briefing EMAIL (owner chose it over Telegram/WhatsApp, 2026-12-23):
@@ -359,33 +365,37 @@ resolveBankLineForCompany/populateCompanyBankSelect` (`js/store.js`) -
 never show one company's account on the other's document, never
 hard-code an account number.
 
-## Covering-letter quotations per vertical (owner decisions 2026-12-23, NOT BUILT YET)
+## Covering-letter quotations (LIVE since 2026-12-29)
 
-Owner's 3 Word samples (Spares / Onboard / Project) become the PDF format
-for quotations of verticals 'Service and Parts', 'Onboard', 'Projects';
-every other vertical keeps today's printout. Status, open questions and
-per-vertical default terms: see PROGRESS.md (waiting on the owner's
-CLIENT to confirm the samples - the owner will say what to change; don't
-build until then).
-- **One sender everywhere**: the letterhead's top Email/Phone line,
-  "Prepared By" and the signature ALL show the Quote Owner's (= the login's)
-  own email + mobile from Employees. This is a deliberate EXCEPTION to the
-  letterhead rule above (company email/phone) - owner flagged a mismatch
-  when the top line said murugan@ and the bottom said subha@. Logo,
-  address, GSTIN still come from `getCompanyLetterhead(companyId)`.
-- The sender email follows the QUOTATION's company (@measuredi.com vs
-  @adityaweighing.com), not a fixed one.
-- Technical/spec pages are custom per deal: they come from a document the
-  Lead owner attaches to the Lead or Quotation - never invent spec text.
-- PDF only (no Word download). Fix the samples' typos, don't copy them.
-- Owner wants ONE complete PDF: covering letter + EVERY attachment merged
-  in (Word/Excel converted, drawings too), attachments still also sent
-  separately. Real Word files can be slightly corrupt (owner's Spares.docx:
-  bad zip CRC) - LibreOffice refuses them, Word repairs silently; unzip +
-  re-zip fixes it. Never let one unconvertible file block a send: list it
-  "sent separately". `soffice` exists in this container for local tests.
-- Show the owner mock-up PDFs before building (they forward them to their
-  client): colour-code each value by its source - it made review easy.
+Verticals 'Service and Parts', 'Onboard', 'Projects' (`QuoteCover.
+coverVerticalOf`) go out as ONE complete PDF built in the browser by
+`js/quotation-cover.js` (`window.QuoteCover`, pdf-lib from jsDelivr +
+html2canvas page images): cover, About us, letter with enclosed-docs index,
+attached PDF/JPG/PNG pages (quotation's + its Lead's own), price, terms,
+signature. Every other vertical keeps the old printout. Owner rules:
+- **One sender everywhere**: letterhead top line, "Prepared By" and the
+  signature ALL show the Quote Owner's own email + mobile (Employees) -
+  a deliberate EXCEPTION to the company-letterhead rule. Logo, address,
+  GSTIN still from `getCompanyLetterhead`. Email domain follows the
+  QUOTATION's company (measuredi.com <-> adityaweighing.com, same name).
+- Total BEFORE GST + "GST 18% extra" (not the grand total).
+- Terms: per-vertical defaults (`defaultTermsText`), editable per quote in
+  the "Terms on the letter" box, saved as `coverTerms` ("Label: value"
+  lines, "- " = bullet). New quote fields: `subjectLine`,
+  `contactDesignation`.
+- Word/Excel can't be merged (no converter - owner chose "save as PDF in
+  Word" + a yellow warning `#quote-cover-word-warning` over a Cloud Run
+  LibreOffice converter). They go as separate attachments.
+- NEVER skip a PDF/photo silently: if one can't be downloaded/read, Send
+  stops and asks (`mergeFailed`). Downloads retry 3x. Browser download needs
+  the Storage bucket CORS setting (see "Storage downloads" below).
+- Send uploads the complete PDF to Storage and attaches it by URL (keeps the
+  function's POST small) + the separate copies (dropped if over 20 MB when
+  already inside the PDF).
+- Text in the PDF is an image (not selectable). html2canvas draws list
+  markers badly - bullets/numbers are inserted as text (`.clq-b`).
+- Owner cares about the LIVE app only for briefing + quotation attachments
+  (demo Storage bucket doesn't even exist) - don't spend effort on demo.
 
 ## Offline working (since 2026-12-14)
 
