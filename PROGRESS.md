@@ -46,6 +46,17 @@ values auto-filled from the quotation. NOTHING BUILT YET (no code changed).
   (c) total BEFORE GST + "GST 18% extra" (as in their docs) or today's
   grand total with GST?; (d) two new quotation boxes: Title/Subject and
   contact Designation.
+- **New requirement (owner, 2026-12-23): ONE complete quotation PDF** =
+  covering letter + EVERY attachment of the quotation merged in (as
+  annexures, with an index page), so anyone can see the whole quotation in
+  one file; the attachments are STILL also sent separately in the email.
+  Facts: quotations allow 10 files / 100 MB (Firebase Storage); email limit
+  25 MB (`EMAIL_ATTACHMENT_LIMIT_BYTES`) - combined PDF + separate copies
+  ~doubles the size. PDFs and images (JPG/PNG) can be merged; Word/Excel
+  can't be converted in the browser. Storage files are fetched server-side
+  for email today - merging in the browser may need a Storage CORS setting
+  (owner Cloud Shell step) or a server-side merge. Asked owner: Word/Excel
+  handling + what to do when over 25 MB.
 - Build plan once confirmed: demo first (as usual), likely pdf-lib to
   append attached PDF pages; vertical names in the app are 'Service and
   Parts', 'Onboard', 'Projects' (`normalizeVerticalClassification`).
