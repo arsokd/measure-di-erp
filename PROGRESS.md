@@ -13,7 +13,7 @@ hashes.
 
 ## Done
 
-### Morning Briefing ("free AI agent") - v2 (12 sections) BUILT, NOT YET ON DEMO (2026-12-23)
+### Morning Briefing ("free AI agent") - v2 (12 sections) ON DEMO, waiting for owner's OK (2026-12-23)
 Owner asked for AI agents for the Director, Sales Head and Technical Head,
 then for a way that costs nothing. Agreed: a built-in, rule-based Morning
 Briefing first (no AI, no new bill); paid Claude only later if wanted.
@@ -21,8 +21,8 @@ Briefing first (no AI, no new bill); paid Claude only later if wanted.
   `686f477`. Owner then asked to cover Attendance, Leads, Lead follow-ups,
   Sales, AMC, Spare parts, Service tickets + my suggested extras, office
   start **9:30** -> "Build all with 9:30".
-- **v2 = claude branch `145ab2a`, CI GREEN (run 51294722338). NOT yet
-  cherry-picked to demo, NOT on live.** One page, no tabs:
+- **v2 = claude branch `145ab2a`, CI GREEN (run 51294722338); on demo as
+  `71122bb` (curl-checked on the demo site). NOT on live.** One page, no tabs:
   - Headline strip: booked yesterday, new leads, late follow-ups, tickets
     past SLA, overdue total, present/staff, approvals for you.
   - Sections: Attendance (present, late = punch-in after 9:30, leave, not
@@ -49,8 +49,7 @@ Briefing first (no AI, no new bill); paid Claude only later if wanted.
     Checked offline with scratch Playwright (every number right, phone OK).
   - "Yesterday" = last working day (Monday: Sat + Sun). Sunday shows "no
     attendance expected".
-- **NEXT**: (1) cherry-pick `145ab2a` onto origin/demo (fresh worktree),
-  push, curl demo; (2) owner checks the demo (demo has little data - many
+- **NEXT**: (1) done - on demo; (2) owner checks the demo (demo has little data - many
   boxes say "nothing due"); (3) on "OK, publish": cherry-pick `7dd47a3` +
   `145ab2a` onto origin/main (test-file conflict likely: keep only the
   briefing test), check deploy + curl `briefing.html` live.
