@@ -342,6 +342,12 @@ build until then).
 - Technical/spec pages are custom per deal: they come from a document the
   Lead owner attaches to the Lead or Quotation - never invent spec text.
 - PDF only (no Word download). Fix the samples' typos, don't copy them.
+- Owner wants ONE complete PDF: covering letter + EVERY attachment merged
+  in (Word/Excel converted, drawings too), attachments still also sent
+  separately. Real Word files can be slightly corrupt (owner's Spares.docx:
+  bad zip CRC) - LibreOffice refuses them, Word repairs silently; unzip +
+  re-zip fixes it. Never let one unconvertible file block a send: list it
+  "sent separately". `soffice` exists in this container for local tests.
 - Show the owner mock-up PDFs before building (they forward them to their
   client): colour-code each value by its source - it made review easy.
 
