@@ -13,6 +13,37 @@ hashes.
 
 ## Done
 
+### Covering-letter quotation format per vertical - SAMPLES SENT, WAITING ON CLIENT (2026-12-23)
+Owner sent 3 Word samples (Spares, Onboard, Project) and wants every
+quotation of those verticals to print/email in that covering-letter format,
+values auto-filled from the quotation. NOTHING BUILT YET (no code changed).
+- Page order: letterhead + title + "Prepared For" (customer, Kind
+  Attention) + "Prepared By" (sender) / About the company (company-specific
+  text incl. VEI JV paragraph) / SUB + "Dear Sir" opening / technical
+  details / price table + total in words / terms table / signature.
+- Owner's answers: (1) sender = Quote Owner (= the login, same person);
+  (2) technical text is custom per deal - Lead owner ATTACHES a document on
+  the Lead or Quotation and its content goes into the technical section;
+  (3) each vertical gets default terms (Spares: 12 weeks, 100% against PI;
+  Onboard: 8 weeks, 100% advance, HSN 84236020, extra hydraulic-hose /
+  Rs 5,000/day delay lines; Projects: 8 weeks, 80% advance + 20% on
+  receipt at site, HSN 84239020), editable per quotation; (4) sender email
+  follows the quotation's company (Measure DI -> @measuredi.com, Aditya ->
+  @adityaweighing.com); (5) PDF only, no Word download; (6) other verticals
+  keep today's format; (7) fix the samples' typos.
+- I made 3 mock-up PDFs (colour-coded by data source; throwaway files, not
+  in the repo). Owner forwarded them to their CLIENT; **waiting on the
+  client's confirmation**.
+- **Still open (asked the owner, not answered yet)**: (a) attachment must
+  be PDF to be merged in (Word -> "Save as PDF") - OK?; (b) Aditya email =
+  same name before "@" + adityaweighing.com - does everyone have one?;
+  (c) total BEFORE GST + "GST 18% extra" (as in their docs) or today's
+  grand total with GST?; (d) two new quotation boxes: Title/Subject and
+  contact Designation.
+- Build plan once confirmed: demo first (as usual), likely pdf-lib to
+  append attached PDF pages; vertical names in the app are 'Service and
+  Parts', 'Onboard', 'Projects' (`normalizeVerticalClassification`).
+
 ### Quotations: Delete didn't delete + action buttons off screen - LIVE (2026-12-22)
 Owner screenshot (Subhashini, live), client called the app "not stable".
 (1) `deleteQuote` only dropped the local copy + syncAllToFirestore
