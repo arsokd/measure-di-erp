@@ -11,6 +11,7 @@
 //
 // Deploy (Cloud Functions are NOT auto-deployed): from Cloud Shell,
 //   firebase deploy --only functions:dailyBriefingEmail --project <project>
+// Every email is CC'd to CC below (measuredichennai@gmail.com).
 // firebase.json's functions "predeploy" step copies js/store.js here first.
 // Test without waiting for 10:30: Google Cloud console -> Cloud Scheduler ->
 // the "dailyBriefingEmail" job -> Force run.
@@ -26,6 +27,10 @@ import { createStore, pickRecipients, viewFor, renderEmail } from './briefing-co
 // those). Change here if the owner wants another sender.
 const SENDER = process.env.BRIEFING_SENDER_EMAIL || 'info@measuredi.com';
 const SENDER_NAME = 'K-30 Morning Briefing';
+// Every briefing email is also copied (CC) to the company's internal
+// inbox (owner 2026-12-23). Comma-separated; override with BRIEFING_CC.
+const CC = (process.env.BRIEFING_CC || 'measuredichennai@gmail.com')
+  .split(',').map((x) => x.trim()).filter(Boolean);
 const LIVE_PROJECT = 'measure-di-erp-e79e9';
 
 function projectId() {
@@ -94,6 +99,10 @@ function buildMime(to, subject, html, text) {
   return [
     'From: "' + SENDER_NAME + '" <' + SENDER + '>',
     'To: ' + to,
+    ...(function () {
+      const cc = CC.filter((x) => x.toLowerCase() !== String(to).toLowerCase());
+      return cc.length ? ['Cc: ' + cc.join(', ')] : [];
+    }()),
     'Subject: ' + encodeSubject(subject),
     'MIME-Version: 1.0',
     'Content-Type: multipart/alternative; boundary="' + boundary + '"',
