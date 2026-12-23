@@ -123,6 +123,18 @@ Briefing first (no AI, no new bill); paid Claude only later if wanted.
 - Not built (ask first): daily 9 am briefing EMAIL (needs a scheduled
   Cloud Function + Cloud Shell deploy); paid-Claude connector later.
 
+### Covering-letter quotation - drawing NOT merged on QT-2026-036 (2026-12-29)
+Owner sent QT-2026-036 + its SOLIDWORKS drawing PDF: the drawing was only
+listed "sent as a separate attachment". The PDF itself merges fine with
+pdf-lib (tested) -> the browser could not DOWNLOAD it from Storage: bucket
+CORS not set (my earlier check used a non-existent object, whose error reply
+carries Access-Control-Allow-Origin: *, real files don't). Fix: owner sets
+CORS on both buckets from Cloud Shell (`gcloud storage buckets update
+gs://<bucket> --cors-file=cors.json`, GET from the app origins). Code: Send
+now stops and asks if a PDF/photo can't be merged (claude + demo; not live
+yet, together with the Word warning `644a040`). Waiting: owner's CORS step +
+OK to publish both.
+
 ### Covering-letter quotation - PHASE 1 LIVE (main 556b4f5 + 52bbcce, deploy green, curl-checked 2026-12-29)
 Next: phase 2 Word/Excel converter (Cloud Run LibreOffice) when owner wants it; confirm Aditya mailboxes exist.
 Owner (urgent - client disappointed that quotations still go in the old

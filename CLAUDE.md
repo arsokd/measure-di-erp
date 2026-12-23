@@ -549,6 +549,16 @@ own dismiss logic.
   edit PROGRESS/CLAUDE on top of `origin/main`, never copy an older
   branch copy over it.
 
+## Storage downloads in the browser need bucket CORS (learned 2026-12-29)
+
+Code that `fetch()`es an attachment's Storage download URL in the browser
+(e.g. `js/quotation-cover.js` merging PDFs) only works if the bucket has a
+CORS config allowing the app's origins (set by the owner in Cloud Shell,
+`gcloud storage buckets update gs://<bucket> --cors-file=cors.json`, BOTH
+projects). Don't "verify" CORS with curl on a non-existent object: error
+replies carry `Access-Control-Allow-Origin: *` even when real files are
+blocked. Email sending is unaffected (the function fetches server-side).
+
 ## Checking the live Firebase site with curl
 
 `firebase.json` rewrites every unknown path to `/index.html`, so a missing
