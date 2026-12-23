@@ -57,6 +57,19 @@ values auto-filled from the quotation. NOTHING BUILT YET (no code changed).
   for email today - merging in the browser may need a Storage CORS setting
   (owner Cloud Shell step) or a server-side merge. Asked owner: Word/Excel
   handling + what to do when over 25 MB.
+- **Owner: Word attachments must be CONVERTED and included too, and
+  drawings as well.** Tested here with LibreOffice 24.2 on the owner's own
+  files: Onboard.doc (8 pages) and Project.doc (19 pages) converted well
+  (text, tables, logo, photos). Spares.docx was REFUSED ("source file could
+  not be loaded") - its zip has a bad CRC on the image (Word repairs it
+  silently); unzip + re-zip fixed it (5 pages). So the converter must
+  auto-repair, and any file that still fails is listed "sent separately -
+  could not be included" instead of blocking the send.
+  Plan proposed: a small Google Cloud Run service with LibreOffice
+  (owner deploys once from Cloud Shell; within the free tier at their
+  volume) converts Word/Excel to PDF; PDFs/images merged as-is. AutoCAD
+  DWG can't be converted with free tools -> export to PDF from AutoCAD.
+  Asked owner: drawings' file format; OK to set up the converter.
 - Build plan once confirmed: demo first (as usual), likely pdf-lib to
   append attached PDF pages; vertical names in the app are 'Service and
   Parts', 'Onboard', 'Projects' (`normalizeVerticalClassification`).
