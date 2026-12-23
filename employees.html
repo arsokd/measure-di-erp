@@ -230,6 +230,25 @@
             </label>
           </div>
 
+          <!-- Section: Morning Briefing email (owner 2026-12-23) -->
+          <div class="pt-4 border-t border-slate-200 space-y-2">
+            <h4 class="text-xs font-bold text-indigo-900 uppercase tracking-wider">Morning Briefing Email</h4>
+            <p class="text-[10px] text-slate-500">The day's ☀️ Morning Briefing is emailed to this person's email address at 10:30 am, Monday to Saturday (same numbers as the Briefing page, with their own approvals). Untick to stop it.</p>
+            <label class="flex items-center space-x-2 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+              <input type="checkbox" id="inp-briefing-email" class="w-4 h-4" />
+              <span>Send the Morning Briefing email to this person</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <label for="inp-briefing-view" class="text-[10px] font-bold text-slate-600 uppercase tracking-wider">Sections first</label>
+              <select id="inp-briefing-view" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900">
+                <option value="">Automatic (from Director tick / designation)</option>
+                <option value="director">Director</option>
+                <option value="sales">Sales Head</option>
+                <option value="service">Technical Head</option>
+              </select>
+            </div>
+          </div>
+
           <!-- Section: Payroll & Financial Master -->
           <div class="pt-4 border-t border-slate-200 space-y-4">
             <h4 class="text-xs font-bold text-indigo-900 uppercase tracking-wider">Payroll & Bank Details</h4>

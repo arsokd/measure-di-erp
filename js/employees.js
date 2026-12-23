@@ -173,6 +173,8 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('inp-is-director-ratifier').checked = false;
         document.getElementById('inp-is-final-approver').checked = false;
         document.getElementById('inp-is-finance-head').checked = false;
+        document.getElementById('inp-briefing-email').checked = false;
+        document.getElementById('inp-briefing-view').value = '';
         document.getElementById('inp-aop-target').value = 10000000;
         document.getElementById('inp-monthly-ctc').value = 75000;
         document.getElementById('inp-bank-name').value = "HDFC Bank";
@@ -229,6 +231,8 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('inp-is-final-approver').checked = !!emp.isFinalApprover;
         document.getElementById('inp-is-finance-head').checked = !!emp.isFinanceHead;
         document.getElementById('inp-can-view-all-leads').checked = !!emp.canViewAllLeads;
+        document.getElementById('inp-briefing-email').checked = emp.briefingEmail === true;
+        document.getElementById('inp-briefing-view').value = emp.briefingView || '';
         document.getElementById('inp-aop-target').value = (emp.primaryAopTarget !== undefined && emp.primaryAopTarget !== null) ? emp.primaryAopTarget : 0;
         document.getElementById('inp-monthly-ctc').value = emp.monthlyCtc || 75000;
         document.getElementById('inp-bank-name').value = emp.bankName || 'HDFC Bank';
@@ -517,6 +521,8 @@ document.addEventListener('DOMContentLoaded', function() {
           isFinalApprover: document.getElementById('inp-is-final-approver').checked,
           isFinanceHead: document.getElementById('inp-is-finance-head').checked,
           canViewAllLeads: document.getElementById('inp-can-view-all-leads').checked,
+          briefingEmail: document.getElementById('inp-briefing-email').checked,
+          briefingView: document.getElementById('inp-briefing-view').value,
           primaryAopTarget: document.getElementById('inp-aop-target').value !== "" ? Number(document.getElementById('inp-aop-target').value) : 0,
           monthlyCtc: document.getElementById('inp-monthly-ctc').value !== "" ? Number(document.getElementById('inp-monthly-ctc').value) : 75000,
           bankName: document.getElementById('inp-bank-name').value.trim(),

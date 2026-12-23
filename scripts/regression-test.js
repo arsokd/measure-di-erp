@@ -553,6 +553,81 @@ async function testMorningBriefing(browser) {
   return failures;
 }
 
+// Morning Briefing EMAIL (owner 2026-12-23: daily mail at 10:30 am).
+// (1) The server job (functions/briefing-core.js) runs the app's OWN
+// js/store.js, so its numbers match the page; only ticked, active people
+// with an email get it; each gets their own approvals + section order;
+// customer names are escaped. (2) The Employees page tick + "Sections
+// first" choice are saved on the employee record.
+async function testMorningBriefingEmail(browser) {
+  const failures = [];
+  const core = await import(new URL('file://' + path.join(REPO_ROOT, 'functions', 'briefing-core.js')).href);
+  const st = core.createStore(fs.readFileSync(path.join(REPO_ROOT, 'js', 'store.js'), 'utf8'));
+  const need = st.collectionsNeeded();
+  ['attendance', 'leads', 'quotations', 'serviceTickets', 'amcContracts', 'expenses', 'commitments', 'invoices'].forEach(function (c) {
+    assertIncludes(need, c, 'Briefing email: reads collection ' + c, failures);
+  });
+  const pad = function (n) { return String(n).padStart(2, '0'); };
+  const t = new Date();
+  const ago = function (n) { return new Date(t.getTime() - n * 86400000); };
+  const dmy = function (d) { return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear(); };
+  const employees = [
+    { id: 'BE1', employeeId: 'BE1', fullName: 'Dir Test', email: 'dir@example.com', isDirector: true, briefingEmail: true },
+    { id: 'BE2', employeeId: 'BE2', fullName: 'Tech Test', email: 'tech@example.com', designation: 'Technical Head', briefingEmail: true },
+    { id: 'BE3', employeeId: 'BE3', fullName: 'No Tick', email: 'no@example.com' },
+    { id: 'BE4', employeeId: 'BE4', fullName: 'Left', email: 'left@example.com', briefingEmail: true, isActive: false },
+    { id: 'BE5', employeeId: 'BE5', fullName: 'No Mail', email: '', briefingEmail: true }
+  ];
+  const data = {
+    employees: employees,
+    quotations: [{ id: 'bq1', quoteNumber: 'QT-BE-1', customerName: 'X', status: 'Pending Approval', grandTotal: 1000, employeeId: 'BE3', createdDate: dmy(ago(1)) }],
+    invoices: [{ id: 'bi1', invoiceNumber: 'INV-BE-1', customerName: '<b>Evil</b> Ltd', status: 'Issued', grandTotal: 300000, paidAmount: 0, dueDate: dmy(ago(100)) }]
+  };
+  st.loadData(data);
+  const recipients = core.pickRecipients(employees).map(function (e) { return e.employeeId; });
+  assertEqual(recipients, ['BE1', 'BE2'], 'Briefing email: only ticked, active people with an email get it', failures);
+  assertEqual(core.viewFor(employees[0]), 'director', 'Briefing email: Director flag -> Director order', failures);
+  assertEqual(core.viewFor(employees[1]), 'service', 'Briefing email: Technical Head designation -> Technical Head order', failures);
+  assertEqual(core.viewFor({ briefingView: 'sales', isDirector: true }), 'sales', 'Briefing email: chosen "Sections first" wins', failures);
+  const bDir = st.briefingFor(employees[0], 'All');
+  const bTech = st.briefingFor(employees[1], 'All');
+  assertTrue(bDir.approvals.total >= 1 && bTech.approvals.total === 0, 'Briefing email: each person gets their OWN approvals (Director ' + bDir.approvals.total + ', Tech ' + bTech.approvals.total + ')', failures);
+  assertEqual(bDir.collections.total, 300000, 'Briefing email: overdue total from the app\'s own rules', failures);
+  const mail = core.renderEmail(bDir, { view: 'director', name: 'Dir Test' });
+  assertTrue(mail.html.indexOf('<b>Evil</b>') === -1 && mail.html.indexOf('&lt;b&gt;Evil') !== -1, 'Briefing email: customer names escaped', failures);
+  assertTrue(mail.html.indexOf('📈 Sales') < mail.html.indexOf('💳 Collections') && mail.html.indexOf('💳 Collections') < mail.html.indexOf('🛠️ Service'), 'Briefing email: Director order (Sales, Collections ... Service)', failures);
+  assertTrue(/Morning Briefing/.test(mail.subject) && /overdue/.test(mail.subject) && mail.subject.indexOf('DEMO') === -1, 'Briefing email: subject has the key numbers, no DEMO tag on live', failures);
+  assertTrue(core.renderEmail(bDir, { view: 'director', isDemo: true }).subject.indexOf('[DEMO') === 0, 'Briefing email: demo copy is marked DEMO', failures);
+
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/employees.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    S.saveCollection('employees', (S.getCollection('employees') || []).map(function (x) { return Object.assign({}, x); })
+      .concat([{ id: 'emp_be_tick', employeeId: 'BE-TICK', fullName: 'Tick Test', email: 'tick@example.com', role: 'staff', isActive: true, status: 'Active' }]));
+    if (!document.getElementById('inp-briefing-email')) return { missing: true };
+    editEmployee('emp_be_tick');
+    var before = document.getElementById('inp-briefing-email').checked;
+    document.getElementById('inp-briefing-email').checked = true;
+    document.getElementById('inp-briefing-view').value = 'service';
+    handleSaveEmployee({ preventDefault: function () {} });
+    var saved = (S.getCollection('employees') || []).find(function (e) { return e.id === 'emp_be_tick'; }) || {};
+    editEmployee('emp_be_tick');
+    return { before: before, saved: saved.briefingEmail, view: saved.briefingView,
+      reopened: document.getElementById('inp-briefing-email').checked && document.getElementById('inp-briefing-view').value === 'service' };
+  });
+  assertTrue(!r.missing, 'Employees: "Morning Briefing email" tick is on the form', failures);
+  if (!r.missing) {
+    assertEqual(r.before, false, 'Employees: briefing email tick starts unticked', failures);
+    assertTrue(r.saved === true && r.view === 'service', 'Employees: briefing email tick + "Sections first" saved - got ' + JSON.stringify(r), failures);
+    assertTrue(r.reopened, 'Employees: tick and choice shown again when the record is reopened', failures);
+  }
+  assertTrue(pageErrors.length === 0, 'Employees: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
 // Employee ID with "/" (e.g. "AT/017", 2026-12-22): Send Client showed
 // "Invalid document reference ... userActivity/AT/017 has 3" after the
 // email had gone out - Firestore's .doc() THROWS on an id with "/", and
@@ -9115,6 +9190,7 @@ const TESTS = [
   ['Quotations newest first + letterhead for a re-created company record', testQuoteSortAndLetterheadByGstin],
   ['Email CC clean-up: invalid/duplicate CC addresses dropped before sending', testEmailCcCleanup],
   ['Morning Briefing: 12 sections (attendance 9:30, leads, follow-ups, sales, AMC, spares, tickets, collections, approvals, commitments, expenses), per-person order, company filter, messages', testMorningBriefing],
+  ['Morning Briefing EMAIL (10:30 daily): app\'s own numbers, ticked recipients only, own approvals + order, Employees tick saved', testMorningBriefingEmail],
   ['Slash Employee ID (AT/017): Send Client / sync never break on a "/" id', testSlashEmployeeIdDoesNotBreakSync],
   ['Quotations: Delete really deletes; action buttons never pushed out of view', testQuoteDeleteAndActionsVisible],
   ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],
