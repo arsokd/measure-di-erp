@@ -119,7 +119,8 @@ Briefing first (no AI, no new bill); paid Claude only later if wanted.
 - Not built (ask first): daily 9 am briefing EMAIL (needs a scheduled
   Cloud Function + Cloud Shell deploy); paid-Claude connector later.
 
-### Covering-letter quotation - PHASE 1 BUILT, ON DEMO, waiting owner's OK for live (2026-12-29)
+### Covering-letter quotation - PHASE 1 LIVE (main 556b4f5 + 52bbcce, deploy green, curl-checked 2026-12-29)
+Next: phase 2 Word/Excel converter (Cloud Run LibreOffice) when owner wants it; confirm Aditya mailboxes exist.
 Owner (urgent - client disappointed that quotations still go in the old
 format): client APPROVED the 3 samples; answers: total BEFORE GST + "GST
 18% extra"; phase 1 = PDF/JPG/PNG attachments merged, Word/Excel still sent
