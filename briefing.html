@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#982B68" />
+    <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="K-30 ERP" />
+    <script src="pwa-register.js" defer></script>
+    <title>K-30_ERP - Morning Briefing</title>
+    <link rel="stylesheet" href="/src/index.css">
+    <script src="js/error-monitor.js"></script>
+    <script src="js/report-problem.js" defer></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="js/firebase-init.js"></script>
+    <script src="js/store.js"></script>
+    <script src="js/seed-data.js"></script>
+    <script src="auth-guard.js"></script>
+  </head>
+  <body class="bg-slate-900 min-h-screen text-slate-100 font-sans antialiased">
+    <div id="navbar-container"></div>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-slate-850 p-6 rounded-2xl border border-slate-800 shadow-xl">
+        <div>
+          <h1 class="text-2xl font-black text-white flex items-center gap-2"><span>☀️</span><span>Morning Briefing</span></h1>
+          <p class="text-xs text-slate-400 mt-1" id="brief-subtitle">What needs attention today - worked out from the app's own data. This page only reads; nothing is saved or sent from here.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="brief-company-filter" onchange="Briefing.onCompanyChange()" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"></select>
+          <select id="brief-lang" onchange="Briefing.setLang(this.value)" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" title="Language of the ready-made messages">
+            <option value="en">Messages: English</option>
+            <option value="ta">Messages: தமிழ்</option>
+            <option value="hi">Messages: हिन्दी</option>
+          </select>
+          <button type="button" id="brief-copy-all" onclick="Briefing.copySummary()" class="px-4 py-2 bg-[#982B68] hover:bg-[#7d2256] text-white rounded-xl text-xs font-bold cursor-pointer">📋 Copy this briefing</button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2" id="brief-tabs">
+        <button type="button" data-tab="overview" onclick="Briefing.setTab('overview')" class="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">🏢 Business Overview</button>
+        <button type="button" data-tab="sales" onclick="Briefing.setTab('sales')" class="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">📈 Sales Follow-ups</button>
+        <button type="button" data-tab="service" onclick="Briefing.setTab('service')" class="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">🛠️ Service</button>
+      </div>
+
+      <div id="brief-content" class="space-y-6"></div>
+      <div id="brief-toast" class="hidden fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-[70] bg-emerald-600 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-xl"></div>
+    </main>
+
+    <script src="js/briefing.js"></script>
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        if (checkAuth(['super_admin', 'admin'])) Briefing.init();
+      });
+    </script>
+  </body>
+</html>
