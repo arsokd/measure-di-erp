@@ -445,6 +445,89 @@ async function testEmailCcCleanup(browser) {
   return failures;
 }
 
+// Morning Briefing (briefing.html, 2026-12-23): one read-only calculation
+// (RevOpsStore.getMorningBriefing) for the Director / Sales Head /
+// Technical Head tabs. Own test records only (the offline sample data is
+// also there, so counts are checked by our own ids).
+async function testMorningBriefing(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/briefing.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    if (!S || !S.getMorningBriefing || !window.Briefing) return { loaded: false };
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    var iso = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+    var dmy = function (d) { return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear(); };
+    var t = new Date(); var ago = function (n) { return new Date(t.getTime() - n * 86400000); };
+    var add = function (col, recs) { S.saveCollection(col, (S.getCollection(col) || []).map(function (x) { return Object.assign({}, x); }).concat(recs)); };
+    var sinceDays = t.getDay() === 1 ? 2 : 1;
+    add('employees', [{ id: 'BT-E1', employeeId: 'BT-E1', fullName: "Ravi D'Souza Test", designation: 'Sales Engineer' }]);
+    add('leads', [{ id: 'bt_lead1', leadNumber: 'LD-BT-1', customerName: "D'Souza & Sons <b>X</b>", contactPerson: 'Mr. Kumar', contactPhone: '98400 12345',
+      status: 'Qualified', followUpDate: iso(ago(3)), employeeId: 'BT-E1', estimatedValue: 2500000, productName: 'Weighbridge 60T', createdDate: iso(ago(200)), companyId: 'company_aditya' }]);
+    add('quotations', [{ id: 'bt_q1', quoteNumber: 'QT-BT-1', customerName: 'BT Cement', status: 'Pending Approval', grandTotal: 450000, employeeId: 'BT-E1', createdDate: dmy(ago(1)), followUpDate: iso(t) }]);
+    add('orders', [{ id: 'bt_o1', orderId: 'ORD-BT-1', customerName: 'BT Ports', status: 'Booked', orderValue: 1200000, poDate: iso(ago(sinceDays)), employeeId: 'BT-E1', vertical: 'Projects' },
+                   { id: 'bt_o2', orderId: 'ORD-BT-2', customerName: 'BT Old', status: 'Booked', orderValue: 999, poDate: iso(ago(sinceDays + 1)), employeeId: 'BT-E1', vertical: 'Projects' }]);
+    add('invoices', [{ id: 'bt_inv1', invoiceNumber: 'INV-BT-1', customerName: 'BT Steel', status: 'Issued', grandTotal: 300000, paidAmount: 100000, dueDate: dmy(ago(40)) },
+                     { id: 'bt_inv2', invoiceNumber: 'INV-BT-2', customerName: 'BT Steel', status: 'Fully Paid', grandTotal: 50000, paidAmount: 50000, dueDate: dmy(ago(40)) },
+                     { id: 'bt_inv3', invoiceNumber: 'INV-BT-3', customerName: 'BT Steel', status: 'Draft', grandTotal: 70000, dueDate: dmy(ago(40)) }]);
+    add('serviceTickets', [
+      { id: 'bt_t1', ticketNumber: 'ST-BT-1', customerName: 'BT Mines', equipmentModel: 'Crane Scale 10T', status: 'Open', assignedToName: 'Eng BT', createdDate: dmy(ago(12)) },
+      { id: 'bt_t2', ticketNumber: 'ST-BT-2', customerName: 'BT Mines', equipmentModel: 'Crane Scale 10T', status: 'Resolved', resolvedDate: iso(ago(20)), assignedToName: 'Eng BT', createdDate: dmy(ago(30)) }]);
+    add('amcContracts', [{ id: 'bt_amc1', contractNumber: 'AMC-BT-1', customerName: 'BT Sugar', endDate: iso(new Date(t.getTime() + 20 * 86400000)), annualValue: 90000 },
+                         { id: 'bt_amc2', contractNumber: 'AMC-BT-2', customerName: 'BT Far', endDate: iso(new Date(t.getTime() + 200 * 86400000)), annualValue: 1 }]);
+    var b = S.getMorningBriefing({ companyId: 'All' });
+    var adi = S.getMorningBriefing({ companyId: 'company_aditya' });
+    var flat = []; b.sales.followUps.groups.forEach(function (g) { flat = flat.concat(g.items); });
+    var lead = flat.find(function (i) { return i.id === 'bt_lead1'; });
+    var quote = flat.find(function (i) { return i.id === 'bt_q1'; });
+    var out = {
+      loaded: true,
+      recentHasO1: b.overview.recentOrders.orders.some(function (o) { return o.ref === 'ORD-BT-1'; }),
+      recentHasO2: b.overview.recentOrders.orders.some(function (o) { return o.ref === 'ORD-BT-2'; }),
+      overdueBtSteel: (b.overview.overdue.topCustomers.find(function (c) { return c.customerName === 'BT Steel'; }) || {}).balance,
+      leadLate: lead && lead.daysLate, quoteToday: quote && quote.daysLate, leadOwner: lead && lead.owner,
+      pendingHasQ1: b.sales.pendingApproval.some(function (q) { return q.id === 'bt_q1'; }),
+      openT1: b.service.openTickets.some(function (x) { return x.id === 'bt_t1'; }),
+      openT2: b.service.openTickets.some(function (x) { return x.id === 'bt_t2'; }),
+      repeat: (b.service.repeatDefects.find(function (x) { return x.customerName === 'BT Mines'; }) || {}).count,
+      amc1: b.service.amcRenewals.some(function (x) { return x.id === 'bt_amc1'; }),
+      amc2: b.service.amcRenewals.some(function (x) { return x.id === 'bt_amc2'; }),
+      adiHasLead: adi.sales.followUps.groups.some(function (g) { return g.items.some(function (i) { return i.id === 'bt_lead1'; }); }),
+      adiHasQuote: adi.sales.followUps.groups.some(function (g) { return g.items.some(function (i) { return i.id === 'bt_q1'; }); }),
+      msgTa: window.Briefing._followUpMessage(lead || {}, 'ta')
+    };
+    window.Briefing.setTab('sales');
+    out.salesHtml = document.getElementById('brief-content').innerHTML;
+    window.Briefing.setTab('service');
+    out.serviceText = document.getElementById('brief-content').innerText;
+    window.Briefing.setTab('overview');
+    out.overviewText = document.getElementById('brief-content').innerText;
+    return out;
+  });
+  assertTrue(r.loaded, 'Morning Briefing: page loads with getMorningBriefing + Briefing', failures);
+  if (r.loaded) {
+    assertTrue(r.recentHasO1 && !r.recentHasO2, 'Morning Briefing: "orders since last working day" has only the last working day\'s order', failures);
+    assertEqual(r.overdueBtSteel, 200000, 'Morning Briefing: overdue = issued invoice balance only (paid/draft left out)', failures);
+    assertEqual(r.leadLate, 3, 'Morning Briefing: lead follow-up 3 days late', failures);
+    assertEqual(r.quoteToday, 0, 'Morning Briefing: quotation follow-up due today', failures);
+    assertEqual(r.leadOwner, "Ravi D'Souza Test", 'Morning Briefing: salesperson name from Employees', failures);
+    assertTrue(r.pendingHasQ1, 'Morning Briefing: quotation waiting for approval listed', failures);
+    assertTrue(r.openT1 && !r.openT2, 'Morning Briefing: only unresolved tickets are open', failures);
+    assertEqual(r.repeat, 2, 'Morning Briefing: 2 tickets on the same customer + model = repeat defect', failures);
+    assertTrue(r.amc1 && !r.amc2, 'Morning Briefing: AMC ending in 20 days listed, 200 days not', failures);
+    assertTrue(r.adiHasLead && !r.adiHasQuote, 'Morning Briefing: Aditya filter keeps the Aditya lead, drops the no-company quotation', failures);
+    assertTrue(/Aditya Technologies/.test(r.msgTa) && /வணக்கம்/.test(r.msgTa), 'Morning Briefing: Tamil message uses the record\'s company name', failures);
+    assertTrue(r.salesHtml.indexOf('<b>X</b>') === -1 && r.salesHtml.indexOf('wa.me/919840012345') !== -1, 'Morning Briefing: names escaped, WhatsApp link with +91 number', failures);
+    assertTrue(/Open tickets/.test(r.serviceText) && /AMC contracts to renew/.test(r.serviceText), 'Morning Briefing: Service tab shows tickets + AMC renewals', failures);
+    assertTrue(/Biggest overdue payments/.test(r.overviewText), 'Morning Briefing: Overview tab shows overdue payments', failures);
+  }
+  assertTrue(pageErrors.length === 0, 'Morning Briefing: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
 // Employee ID with "/" (e.g. "AT/017", 2026-12-22): Send Client showed
 // "Invalid document reference ... userActivity/AT/017 has 3" after the
 // email had gone out - Firestore's .doc() THROWS on an id with "/", and
@@ -9124,6 +9207,7 @@ const TESTS = [
   ['Roadmap Weekly view: current month shows the latest week (not a future one); weekly productivity score not blank', testRoadmapWeeklyAnchor],
   ['Quotations newest first + letterhead for a re-created company record', testQuoteSortAndLetterheadByGstin],
   ['Email CC clean-up: invalid/duplicate CC addresses dropped before sending', testEmailCcCleanup],
+  ['Morning Briefing: overview / sales follow-ups / service, read-only, company filter, ready-made messages', testMorningBriefing],
   ['Slash Employee ID (AT/017): Send Client / sync never break on a "/" id', testSlashEmployeeIdDoesNotBreakSync],
   ['Quotations: Delete really deletes; action buttons never pushed out of view', testQuoteDeleteAndActionsVisible],
   ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],

@@ -2495,6 +2495,7 @@ function getRevOpsNavigationHtml(userName, userRole, employeeId, userEmail, role
       <!-- Middle: Horizontal Category Dropdown Menus (Desktop / Tablet) -->
       <nav class="hidden md:flex items-center space-x-1.5">
         ${isAdmin ? `<a href="dashboard.html" class="${currentPath === 'dashboard.html' ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#982B68] text-white shadow-xs' : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition-all'}">📊 Dashboard</a>` : ''}
+        ${isAdmin ? `<a href="briefing.html" class="${currentPath === 'briefing.html' ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#982B68] text-white shadow-xs' : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition-all'}">☀️ Briefing</a>` : ''}
         ${(typeof hasApprovalAuthority === 'function' && (hasApprovalAuthority('isPrimaryApprover') || hasApprovalAuthority('isFinanceHead') || hasApprovalAuthority('isDirector') || hasApprovalAuthority('isFinalApprover'))) ? `
           <a href="approvals.html" class="${currentPath === 'approvals.html' ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#982B68] text-white shadow-xs flex items-center gap-1.5' : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition-all flex items-center gap-1.5'}">
             <span>✅ Approvals</span>
@@ -2637,6 +2638,7 @@ function getRevOpsNavigationHtml(userName, userRole, employeeId, userEmail, role
             <div class="px-3 mb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Overview</div>
             <div class="space-y-1">
               ${renderSidebarItem("Executive Dashboard", "dashboard.html", "📊", true)}
+              ${renderSidebarItem("Morning Briefing", "briefing.html", "☀️", true)}
             </div>
           </div>
         ` : ''}
@@ -2809,6 +2811,13 @@ function getRevOpsNavigationHtml(userName, userRole, employeeId, userEmail, role
                 <a href="dashboard.html" onclick="toggleMobileNavDrawer()" class="flex items-center space-x-2.5 p-2.5 rounded-xl ${currentPath === 'dashboard.html' ? 'bg-[#982B68] text-white font-bold' : 'bg-slate-800/60 text-slate-200'}">
                   <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
                   <span class="text-xs font-bold">Executive Dashboard</span>
+                </a>
+              </div>
+            ` : ''}
+            ${isAdmin ? `
+              <div>
+                <a href="briefing.html" onclick="toggleMobileNavDrawer()" class="flex items-center space-x-2.5 p-2.5 rounded-xl ${currentPath === 'briefing.html' ? 'bg-[#982B68] text-white font-bold' : 'bg-slate-800/60 text-slate-200'}">
+                  <span>☀️</span><span class="text-xs font-bold">Morning Briefing</span>
                 </a>
               </div>
             ` : ''}
