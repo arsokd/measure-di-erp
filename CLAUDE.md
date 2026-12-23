@@ -323,6 +323,28 @@ resolveBankLineForCompany/populateCompanyBankSelect` (`js/store.js`) -
 never show one company's account on the other's document, never
 hard-code an account number.
 
+## Covering-letter quotations per vertical (owner decisions 2026-12-23, NOT BUILT YET)
+
+Owner's 3 Word samples (Spares / Onboard / Project) become the PDF format
+for quotations of verticals 'Service and Parts', 'Onboard', 'Projects';
+every other vertical keeps today's printout. Status, open questions and
+per-vertical default terms: see PROGRESS.md (waiting on the owner's
+CLIENT to confirm the samples - the owner will say what to change; don't
+build until then).
+- **One sender everywhere**: the letterhead's top Email/Phone line,
+  "Prepared By" and the signature ALL show the Quote Owner's (= the login's)
+  own email + mobile from Employees. This is a deliberate EXCEPTION to the
+  letterhead rule above (company email/phone) - owner flagged a mismatch
+  when the top line said murugan@ and the bottom said subha@. Logo,
+  address, GSTIN still come from `getCompanyLetterhead(companyId)`.
+- The sender email follows the QUOTATION's company (@measuredi.com vs
+  @adityaweighing.com), not a fixed one.
+- Technical/spec pages are custom per deal: they come from a document the
+  Lead owner attaches to the Lead or Quotation - never invent spec text.
+- PDF only (no Word download). Fix the samples' typos, don't copy them.
+- Show the owner mock-up PDFs before building (they forward them to their
+  client): colour-code each value by its source - it made review easy.
+
 ## Offline working (since 2026-12-14)
 
 - `public/sw.js` is NETWORK-FIRST on purpose (the app changes daily):
