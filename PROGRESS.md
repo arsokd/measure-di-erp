@@ -24,6 +24,12 @@ firebase-schedule-dailyBriefingEmail-us-central1 --location=us-central1
 --project=measure-di-erp-e79e9`; logs = `gcloud functions logs read
 dailyBriefingEmail --region=us-central1 --project=measure-di-erp-e79e9`.
 First real Gmail send still to be confirmed by the owner.**
+**Owner is NOT on the Employees list** (first test logged "Nobody is ticked
+... nothing sent" = the job itself works on live). Added `EXTRA_TO`
+(default the owner's own login email, Director order, no approvals) in
+functions/daily-briefing.js - always sent, CC included. Needs git pull +
+re-deploy, then the test run. Don't add the owner as a fake employee (would
+show in attendance / staff counts).
 
 **Owner said "publish email live" -> `main` `7828a1a` (cherry-pick, no conflict);
 Firebase Hosting deploy green, curl confirms the Employees tick + User Guide
