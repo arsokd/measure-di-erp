@@ -271,6 +271,8 @@ var currentEditingQuoteId = null;
         setupQuotePageFilters();
         renderQuotations();
         subscribeQuoteMasterDataLiveRefresh();
+        var coverVertSel = document.getElementById('inp-quote-vertical');
+        if (coverVertSel) coverVertSel.addEventListener('change', refreshQuoteCoverSection);
 
         // Check URL params for leadId or action=new
         var params = new URLSearchParams(window.location.search);
@@ -902,6 +904,9 @@ var currentEditingQuoteId = null;
             document.getElementById('inp-quote-lead').value = q.leadId || '';
             document.getElementById('inp-quote-customer').value = q.customerName || '';
             document.getElementById('inp-quote-contact').value = q.contactPerson || '';
+            document.getElementById('inp-quote-contact-desig').value = q.contactDesignation || '';
+            document.getElementById('inp-quote-subject-line').value = q.subjectLine || '';
+            document.getElementById('inp-quote-cover-terms').value = q.coverTerms || '';
             document.getElementById('inp-quote-email').value = q.email || '';
             document.getElementById('inp-quote-mobile').value = q.mobile || '';
             document.getElementById('inp-quote-cc').value = q.ccEmails || '';
@@ -950,6 +955,9 @@ var currentEditingQuoteId = null;
           document.getElementById('inp-parent-quote-id').value = "";
           document.getElementById('inp-quote-customer').value = "";
           document.getElementById('inp-quote-contact').value = "";
+          document.getElementById('inp-quote-contact-desig').value = "";
+          document.getElementById('inp-quote-subject-line').value = "";
+          document.getElementById('inp-quote-cover-terms').value = "";
           document.getElementById('inp-quote-email').value = "";
           document.getElementById('inp-quote-mobile').value = "";
           document.getElementById('inp-quote-cc').value = "";
@@ -992,6 +1000,28 @@ var currentEditingQuoteId = null;
         renderQuoteLineItems();
         renderQuoteAttachedFilesList();
         calculateQuoteTotals();
+        refreshQuoteCoverSection();
+      }
+
+      // Covering-letter section (Spares / Onboard / Projects only, owner
+      // 2026-12-29): shown for those verticals, terms pre-filled with the
+      // vertical's defaults when empty (editable per quotation).
+      function refreshQuoteCoverSection() {
+        var sec = document.getElementById('quote-cover-section');
+        if (!sec || !window.QuoteCover) return;
+        var v = document.getElementById('inp-quote-vertical').value;
+        var on = window.QuoteCover.isCoverVertical(v);
+        sec.classList.toggle('hidden', !on);
+        var ta = document.getElementById('inp-quote-cover-terms');
+        if (on && ta && !ta.value.trim()) ta.value = window.QuoteCover.defaultTermsText(v);
+      }
+
+      function resetQuoteCoverTerms() {
+        var v = document.getElementById('inp-quote-vertical').value;
+        var ta = document.getElementById('inp-quote-cover-terms');
+        if (!ta || !window.QuoteCover) return;
+        if (ta.value.trim() && !confirm('Replace the terms in the box with the default terms for ' + v + '?')) return;
+        ta.value = window.QuoteCover.defaultTermsText(v);
       }
 
       function closeQuoteModal() {
@@ -1149,6 +1179,8 @@ var currentEditingQuoteId = null;
           contactName = primary.name || primary.contactPerson || primary.contactName || '';
           contactEmail = primary.email || primary.emailAddress || '';
           contactMobile = primary.phone || primary.mobile || primary.contactPhone || '';
+          var desigBox = document.getElementById('inp-quote-contact-desig');
+          if (desigBox && !desigBox.value.trim() && primary.designation) desigBox.value = primary.designation;
 
           if (lead.contacts.length > 1) {
             lead.contacts.slice(1).forEach(function(c) {
@@ -1190,6 +1222,7 @@ var currentEditingQuoteId = null;
         if (vertSelect) {
           vertSelect.value = targetVertical;
         }
+        refreshQuoteCoverSection();
 
         // 3a. Industry tag - carried from the Lead's own (Project Sector /
         // Origin), still freely editable here afterwards.
@@ -1476,6 +1509,10 @@ var currentEditingQuoteId = null;
         var leadId = document.getElementById('inp-quote-lead').value;
         var customerName = document.getElementById('inp-quote-customer').value.trim();
         var contactPerson = document.getElementById('inp-quote-contact').value.trim();
+        var contactDesignation = (document.getElementById('inp-quote-contact-desig') || {}).value || '';
+        contactDesignation = contactDesignation.trim();
+        var subjectLine = ((document.getElementById('inp-quote-subject-line') || {}).value || '').trim();
+        var coverTerms = ((document.getElementById('inp-quote-cover-terms') || {}).value || '').trim();
         var email = document.getElementById('inp-quote-email').value.trim();
         var mobile = document.getElementById('inp-quote-mobile').value.trim();
         var ccEmails = document.getElementById('inp-quote-cc').value.trim();
@@ -1574,6 +1611,9 @@ var currentEditingQuoteId = null;
             companyId: companyId,
             customerName: customerName,
             contactPerson: contactPerson,
+            contactDesignation: contactDesignation,
+            subjectLine: subjectLine,
+            coverTerms: (window.QuoteCover && window.QuoteCover.isCoverVertical(vertical)) ? coverTerms : '',
             email: email,
             mobile: mobile,
             ccEmails: ccEmails,
@@ -1634,6 +1674,9 @@ var currentEditingQuoteId = null;
           if (idx >= 0) {
             quotes[idx].customerName = customerName;
             quotes[idx].contactPerson = contactPerson;
+            quotes[idx].contactDesignation = contactDesignation;
+            quotes[idx].subjectLine = subjectLine;
+            quotes[idx].coverTerms = (window.QuoteCover && window.QuoteCover.isCoverVertical(vertical)) ? coverTerms : '';
             quotes[idx].email = email;
             quotes[idx].mobile = mobile;
             quotes[idx].ccEmails = ccEmails;
@@ -1879,9 +1922,51 @@ var currentEditingQuoteId = null;
         if (!q) return;
 
         currentPrintQuoteId = quoteId;
+        var coverBox = document.getElementById('cover-pdf-preview');
+        var printArea = document.getElementById('printable-quote-area');
+        currentCoverPdf = null;
+        if (window.QuoteCover && window.QuoteCover.isCoverVertical(q.vertical) && coverBox) {
+          printArea.classList.add('hidden');
+          coverBox.classList.remove('hidden');
+          document.getElementById('printQuoteModal').classList.remove('hidden');
+          showCoverPdfPreview(q);
+          return;
+        }
+        if (coverBox) coverBox.classList.add('hidden');
+        printArea.classList.remove('hidden');
         renderPrintableQuoteArea(q);
 
         document.getElementById('printQuoteModal').classList.remove('hidden');
+      }
+
+      var currentCoverPdf = null;
+      function describeCoverNotIncluded(res) {
+        if (!res || !res.notIncluded || !res.notIncluded.length) return '';
+        return 'Not inside this PDF (they are sent as separate attachments): ' +
+          res.notIncluded.map(function(x) { return x.name + ' - ' + x.reason; }).join('; ');
+      }
+
+      async function showCoverPdfPreview(q) {
+        var status = document.getElementById('cover-pdf-status');
+        var note = document.getElementById('cover-pdf-note');
+        var frame = document.getElementById('cover-pdf-frame');
+        note.classList.add('hidden');
+        frame.removeAttribute('src');
+        status.innerText = '⏳ Building the complete quotation PDF...';
+        try {
+          var res = await window.QuoteCover.buildCompletePdf(q, { onProgress: function(m) { status.innerText = '⏳ ' + m; } });
+          if (currentPrintQuoteId !== q.id) return;
+          currentCoverPdf = { quoteId: q.id, res: res };
+          if (frame._url) URL.revokeObjectURL(frame._url);
+          frame._url = URL.createObjectURL(res.blob);
+          frame.src = frame._url;
+          status.innerText = '✅ Complete quotation PDF - ' + res.pageCount + ' pages' + (res.included.length ? ' (includes ' + res.included.length + ' attached document(s))' : '') + '. Use "Print / Export PDF" to download it.';
+          var msg = describeCoverNotIncluded(res);
+          if (msg) { note.innerText = '⚠️ ' + msg; note.classList.remove('hidden'); }
+        } catch (err) {
+          console.error('Cover PDF error:', err);
+          status.innerText = '❌ Could not build the PDF: ' + (err && err.message || err);
+        }
       }
 
       // Fills #printable-quote-area with the given quote's data. Called both
@@ -1999,6 +2084,21 @@ var currentEditingQuoteId = null;
       }
 
       function printCurrentQuoteDocument() {
+        var coverBox = document.getElementById('cover-pdf-preview');
+        if (coverBox && !coverBox.classList.contains('hidden')) {
+          if (!currentCoverPdf || currentCoverPdf.quoteId !== currentPrintQuoteId) {
+            alert('The PDF is still being prepared - please wait a moment.');
+            return;
+          }
+          var q = getQuotationsList().find(function(it) { return it.id === currentPrintQuoteId; }) || {};
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(currentCoverPdf.res.blob);
+          a.download = window.QuoteCover.fileNameFor(q);
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+          return;
+        }
         window.print();
       }
 
@@ -2213,6 +2313,20 @@ var currentEditingQuoteId = null;
           // was last previewed) and rasterize it into the actual PDF that
           // gets attached - the "Send" button can be used directly from the
           // list without ever opening the print preview first.
+          var isCover = !!(window.QuoteCover && window.QuoteCover.isCoverVertical(q.vertical));
+          var coverRes = null;
+          var pdfAttachment;
+          if (isCover) {
+            // Covering-letter format: ONE complete PDF (letter + attached
+            // PDF/photo documents merged in), uploaded to Storage so the
+            // email function fetches it server-side like any attachment.
+            coverRes = await window.QuoteCover.buildCompletePdf(q, { onProgress: function(m) { if (submitBtn) submitBtn.innerHTML = '<span>⏳ ' + escapeHtml(m) + '</span>'; } });
+            if (submitBtn) submitBtn.innerHTML = '<span>⏳ Uploading the PDF...</span>';
+            var coverFile = new File([coverRes.blob], window.QuoteCover.fileNameFor(q), { type: 'application/pdf' });
+            var uploadedCover = await window.RevOpsStore.uploadAttachmentToStorage(coverFile, 'quotations');
+            pdfAttachment = window.RevOpsStore.buildAttachmentRefForEmail(uploadedCover);
+          }
+          if (!isCover) {
           renderPrintableQuoteArea(q);
           // .innerHTML only gives the children - wrap it back in a div
           // carrying the same classes as #printable-quote-area itself
@@ -2222,7 +2336,8 @@ var currentEditingQuoteId = null;
             document.getElementById('printable-quote-area').innerHTML +
             '</div>';
           var pdfFilename = 'Quotation_' + q.quoteNumber + '_Ver' + (q.revision || 1) + '.pdf';
-          var pdfAttachment = await window.PdfGenerator.generatePdfFromHtml(pdfHtml, pdfFilename, { width: 780 });
+          pdfAttachment = await window.PdfGenerator.generatePdfFromHtml(pdfHtml, pdfFilename, { width: 780 });
+          }
 
           if (submitBtn) submitBtn.innerHTML = '<span>⏳ Preparing attachments...</span>';
           // Storage-backed attachments only carry a URL on the record - the
@@ -2233,6 +2348,25 @@ var currentEditingQuoteId = null;
           var technicalAttachments = (q.attachments || []).map(function(file) {
             return window.RevOpsStore.buildAttachmentRefForEmail(file);
           });
+          // Covering-letter format: the separate copies still go too (owner
+          // 2026-12-23), unless that pushes the email past 25 MB - then the
+          // copies already INSIDE the complete PDF are dropped (Word/Excel
+          // files, which are not inside it, always stay).
+          if (isCover && coverRes) {
+            var coverBytes = coverRes.blob.size || 0;
+            var allBytes = coverBytes + window.RevOpsStore.totalAttachmentBytes(technicalAttachments);
+            if (allBytes > window.RevOpsStore.EMAIL_ATTACHMENT_WARN_BYTES) {
+              var insideKeys = (coverRes.includedAttachments || []).map(function(x) { return x.url || x.name; });
+              var before = technicalAttachments.length;
+              technicalAttachments = (q.attachments || []).filter(function(file) {
+                return insideKeys.indexOf(file.url || file.name) === -1;
+              }).map(function(file) { return window.RevOpsStore.buildAttachmentRefForEmail(file); });
+              if (technicalAttachments.length < before) {
+                alert('The email would be over 20 MB, so the attached documents that are already INSIDE the complete quotation PDF are not sent again as separate files.');
+              }
+            }
+            pdfAttachment.size = coverBytes;
+          }
 
           var totalAttachmentBytes = window.RevOpsStore.totalAttachmentBytes(technicalAttachments) + (pdfAttachment ? window.RevOpsStore.totalAttachmentBytes([pdfAttachment]) : 0);
           if (totalAttachmentBytes > window.RevOpsStore.EMAIL_ATTACHMENT_LIMIT_BYTES) {
