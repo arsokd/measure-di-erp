@@ -14,6 +14,10 @@ hashes.
 ## Done
 
 ### Morning Briefing DAILY EMAIL 10:30 am - DEPLOYED on live (2026-12-23)
+**Briefing numbers check CLOSED (owner 2026-12-29): FY booked = this month
+and "Not assigned" are because the team has NOT uploaded past data yet (in
+progress) - not a bug. Re-check only after the upload. (Offered: a "Check
+these numbers" drill-down button on the Briefing page - not wanted now.)**
 **WORKING (2026-12-23 evening): owner re-deployed with EXTRA_TO + CC and the
 Force-run email ARRIVED (Director order, real data).** Next: owner ticks
 Ravichandran / Murugan / Anitha on Employees. Owner to sanity-check 3 numbers
