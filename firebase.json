@@ -51,7 +51,8 @@
   },
   "functions": {
     "source": "functions",
-    "runtime": "nodejs22"
+    "runtime": "nodejs22",
+    "predeploy": ["cp \"$PROJECT_DIR/js/store.js\" \"$RESOURCE_DIR/_shared/store-browser.js\""]
   },
   "firestore": {
     "rules": "firestore.rules"

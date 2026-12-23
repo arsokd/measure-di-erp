@@ -12,3 +12,6 @@ coverage/
 # Firebase emulator local secret overrides - never real secrets, never committed
 functions/.secret.local
 functions/.env.local
+
+# Copied from js/store.js by firebase.json functions predeploy (Morning Briefing email) - never edit or commit
+functions/_shared/store-browser.js
