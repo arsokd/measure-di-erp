@@ -13,7 +13,18 @@ hashes.
 
 ## Done
 
-### Morning Briefing DAILY EMAIL 10:30 am - CODE LIVE, function NOT deployed yet (2026-12-23)
+### Morning Briefing DAILY EMAIL 10:30 am - DEPLOYED on live (2026-12-23)
+**Owner ran the Cloud Shell deploy: `dailyBriefingEmail(us-central1)` created,
+"Deploy complete!" (Cloud Scheduler API auto-enabled, secret access granted).
+Then owner asked: CC measuredichennai@gmail.com on every briefing email ->
+`main` `967928e` (CC skipped when the recipient IS that address; one CC copy
+per ticked person). NEEDS a re-deploy from Cloud Shell (git pull + same deploy
+command) for the CC to take effect. Test = `gcloud scheduler jobs run
+firebase-schedule-dailyBriefingEmail-us-central1 --location=us-central1
+--project=measure-di-erp-e79e9`; logs = `gcloud functions logs read
+dailyBriefingEmail --region=us-central1 --project=measure-di-erp-e79e9`.
+First real Gmail send still to be confirmed by the owner.**
+
 **Owner said "publish email live" -> `main` `7828a1a` (cherry-pick, no conflict);
 Firebase Hosting deploy green, curl confirms the Employees tick + User Guide
 live. Sender kept info@measuredi.com. The 10:30 job runs only after the
