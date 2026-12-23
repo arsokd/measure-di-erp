@@ -13,6 +13,31 @@ hashes.
 
 ## Done
 
+### Morning Briefing ("free AI agent") - ON DEMO, waiting for owner's OK (2026-12-23)
+Owner asked for AI agents for the Director, Sales Head and Technical Head,
+then for a way that costs nothing. Agreed: a built-in, rule-based Morning
+Briefing first (no AI, no new bill); paid Claude only later if wanted.
+- Built `briefing.html` + `js/briefing.js` (menu "☀️ Briefing", Admin /
+  Super Admin only). Tabs: **Business Overview** (Director: orders since
+  last working day, month + FY vs AOP target with "behind pace", overdue
+  payments by customer, open pipeline + weighted forecast, stuck > 90 days,
+  approvals), **Sales Follow-ups** (Murugan: due/late follow-ups by
+  salesperson, "Copy message" in EN/TA/HI with the record's company name,
+  WhatsApp link when a mobile exists), **Service** (Anitha = Technical
+  Head: open tickets oldest first, engineer workload, repeat defects = 2+
+  tickets same customer + model in 90 days, AMC renewals within 60 days).
+  "Copy this briefing" = text summary for a WhatsApp group. Company filter.
+  Read-only. Logic: `RevOpsStore.getMorningBriefing` (js/store.js).
+- Claude branch `7dd47a3` (CI green incl. new `testMorningBriefing`), demo
+  `686f477` (curl-checked live on the demo site). User Guide EN/TA/HI
+  section 8a. No new collection -> no rules deploy needed.
+- **NEXT**: owner checks it on the demo site (each tab; demo has little
+  data, so some boxes say "nothing due") -> "OK, publish" -> cherry-pick
+  `7dd47a3` onto origin/main (test-file conflict likely: keep only the
+  briefing test) -> check deploy + curl `briefing.html` on the live site.
+- Not built (ask first): daily 9 am briefing EMAIL (needs a scheduled
+  Cloud Function + Cloud Shell deploy); paid-Claude connector later.
+
 ### Covering-letter quotation format per vertical - SAMPLES SENT, WAITING ON CLIENT (2026-12-23)
 Owner sent 3 Word samples (Spares, Onboard, Project) and wants every
 quotation of those verticals to print/email in that covering-letter format,

@@ -226,6 +226,23 @@ Other sales pages (Quotations, Orders...) only restrict role "staff".
   oldStage)` itself - saveRecord can't see the old stage then. Never
   invent dates for old leads.
 
+## Morning Briefing / "AI agents" (owner decision 2026-12-23)
+
+- Owner wanted AI agents but at ZERO running cost; agreed plan: built-in,
+  rule-based `briefing.html` first (no AI, no new bill), paid Claude only
+  later if the client asks for free-form questions. Users: Mr.
+  Ravichandran (Director → Overview tab), Mr. Murugan (Sales Head → Sales
+  tab), Mrs. Anitha (TECHNICAL HEAD → Service tab), owner as developer.
+- Every briefing number comes from `RevOpsStore.getMorningBriefing({
+  companyId })` (js/store.js), which REUSES the shared helpers (revenue
+  orders, AOP targets, funnel, follow-up due rules, ticket metrics,
+  `getOverdueInvoices`). Add new briefing items there - a future daily
+  email or AI connector must call the same function, never re-compute.
+- The page is READ-ONLY (copy text / open WhatsApp / links only). Keep it
+  that way: never save, approve or send from the briefing.
+- Daily 9 am briefing EMAIL is NOT built: it needs a scheduled Cloud
+  Function (manual Cloud Shell deploy) - ask the owner before building.
+
 ## Saving data: saveRecord, never saveCollection (found 2026-12-11)
 
 - `RevOpsStore.saveCollection()` is LOCAL ONLY (this browser). Any user
