@@ -50,7 +50,8 @@
   },
   "functions": {
     "source": "functions",
-    "runtime": "nodejs20"
+    "runtime": "nodejs20",
+    "predeploy": ["cp \"$PROJECT_DIR/js/store.js\" \"$RESOURCE_DIR/_shared/store-browser.js\""]
   },
   "firestore": {
     "rules": "firestore.rules"
