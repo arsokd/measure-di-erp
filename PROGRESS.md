@@ -14,6 +14,14 @@ hashes.
 ## Done
 
 ### Morning Briefing DAILY EMAIL 10:30 am - DEPLOYED on live (2026-12-23)
+**WORKING (2026-12-23 evening): owner re-deployed with EXTRA_TO + CC and the
+Force-run email ARRIVED (Director order, real data).** Next: owner ticks
+Ravichandran / Murugan / Anitha on Employees. Owner to sanity-check 3 numbers
+against the Briefing page / Executive Dashboard: FY booked Rs45 L (= this
+month's figure - are older FY orders dated?), "This month by salesperson: Not
+assigned Rs45 L" (orders with no employeeId/split - e.g. AMC lines credited by
+bookedBy name only), Rs0 overdue. Email uses the same store.js code as the page
+(date helpers are inside store.js, so the server reads DD/MM dates fine).
 **Owner ran the Cloud Shell deploy: `dailyBriefingEmail(us-central1)` created,
 "Deploy complete!" (Cloud Scheduler API auto-enabled, secret access granted).
 Then owner asked: CC measuredichennai@gmail.com on every briefing email ->
