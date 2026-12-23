@@ -31,6 +31,11 @@ const SENDER_NAME = 'K-30 Morning Briefing';
 // inbox (owner 2026-12-23). Comma-separated; override with BRIEFING_CC.
 const CC = (process.env.BRIEFING_CC || 'measuredichennai@gmail.com')
   .split(',').map((x) => x.trim()).filter(Boolean);
+// People who are NOT on the Employees list but always get the briefing
+// (owner 2026-12-23: the owner/developer). Director order, no personal
+// approvals. Comma-separated; override with BRIEFING_EXTRA_TO.
+const EXTRA_TO = (process.env.BRIEFING_EXTRA_TO || 'ars.okd@gmail.com')
+  .split(',').map((x) => x.trim()).filter(Boolean);
 const LIVE_PROJECT = 'measure-di-erp-e79e9';
 
 function projectId() {
@@ -143,6 +148,10 @@ export async function runDailyBriefing() {
   const names = st.collectionsNeeded();
   const data = await loadCollections(db, names);
   const recipients = pickRecipients(data.employees);
+  EXTRA_TO.forEach((email, i) => {
+    if (recipients.some((r) => String(r.email).trim().toLowerCase() === email.toLowerCase())) return;
+    recipients.push({ employeeId: 'extra-' + (i + 1), fullName: '', email: email, briefingView: 'director', role: 'admin' });
+  });
   if (!recipients.length) {
     console.log('[briefing-email] Nobody is ticked "Morning Briefing email" on the Employees page - nothing sent.');
     return { sent: 0, failed: 0 };
