@@ -268,6 +268,19 @@ Other sales pages (Quotations, Orders...) only restrict role "staff".
   or to the briefing logic in store.js (the email uses the store.js copied
   at deploy time).
 
+## KRAs / DWM are linked by EXACT Employee ID (found 2026-12-24)
+
+DWM fills today's plan from `kraTargets` whose `employeeId` equals the
+person's own ID (`ensureTodayRegularDwmActivities`) - no name fallback.
+Live KRAs were the seed starter KRAs under sample IDs (E-002 Murugan,
+E-004 Subhashini, E-005 Dipa...) while real staff are AT-xxx, so DWM said
+"No KRAs assigned yet" and Punch In was blocked. If a person reports an
+empty DWM though "they have KRAs", compare the ID on the DWM page with the
+ID on the KRA rows first. Fix = KRA page's Admin "not linked" box
+(`getOrphanKraGroups` / `relinkKrasToEmployee`). Never auto-move by name:
+suggestions need a FULL name match (`_namesFullyOverlap`). Any other
+collection keyed by an employee ID can have the same old-ID problem.
+
 ## Saving data: saveRecord, never saveCollection (found 2026-12-11)
 
 - `RevOpsStore.saveCollection()` is LOCAL ONLY (this browser). Any user

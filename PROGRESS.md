@@ -25,8 +25,35 @@ hashes.
   4. Do all staff have @adityaweighing.com mailboxes (Aditya quotes show them)?
 - Older open items unchanged (FDE security fixes S1-S3, backups, Director's
   demo features, Aditya bank account, etc. - see entries below).
+- **NEW (chat dated 2026-12-24 UTC)**: KRA "re-link" repair tool on DEMO,
+  waiting for the owner's OK - see the first entry below.
 
 ## Done
+
+### Empty DWM / Punch In blocked for Murugan + Dipa - repair tool ON DEMO (2026-12-24)
+Owner screenshots: Murugan (login ID **AT-003**) got "No KRAs assigned yet"
+on DWM and couldn't Punch In; same for Dipa. Cause: every live KRA is saved
+under the FIRST version's sample IDs (Murugan E-002 "Mr. Murugan V",
+Subhashini E-004, Dipa E-005, ...) - these are the seed-data starter KRAs -
+while real staff records use AT-xxx. DWM matches KRAs by exact employeeId,
+so nobody gets them. (Edit on such a KRA shows a blank Employee box = sign
+of an ID nobody has.) Probably affects most of the team.
+- Built (claude `edc9fe8` + test fix `be8e8a3`, CI GREEN; demo `f265ca0`+1,
+  curl-checked on the demo site): KRA page (Admin/Super Admin only) yellow
+  box "N KRAs are not linked to any current employee", one row per old ID
+  with a person dropdown + **Move KRAs** (re-links ID + name via saveRecord,
+  audit entry each). Person pre-selected ONLY on a full name match
+  ("Murugan V" ties Murugan Kumar / Sivakumar Murugan -> not guessed;
+  "Sivakumar Chinnayan" never suggests "Sivakumar Murugan"). Red "Not linked"
+  tag on such rows; Edit leaves Employee empty + warning. User Guide
+  EN/TA/HI; test `testOrphanKraRelink`. Code: `getOrphanKraGroups`,
+  `relinkKrasToEmployee`, `getKraRelinkDuplicates` in js/store.js.
+- Workaround meanwhile (no code): Edit each KRA -> pick the person -> Save.
+- **NEXT**: owner OKs -> cherry-pick `edc9fe8` + `be8e8a3` onto `main` (no
+  rules change needed, kraTargets already writable by admins) -> curl
+  live for "kra-orphan-panel" -> owner opens KRA page on live, moves each
+  old ID to the right person, staff press F5 on DWM before Punch In.
+  Also: this chat's claude branch was merged with main (`ebe7447`).
 
 ### Morning Briefing DAILY EMAIL 10:30 am - DEPLOYED on live (2026-12-23)
 **Briefing numbers check CLOSED (owner 2026-12-29): FY booked = this month
