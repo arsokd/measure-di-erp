@@ -2299,6 +2299,105 @@ Object.assign(window.RevOpsStore, {
     return { match: scored[0].emp, reason: 'matched' };
   },
 
+  // KRAs whose employeeId belongs to NO current employee ("orphans").
+  // Found on live 2026-12-24: the starter KRAs were written under the
+  // early sample IDs (E-002 Murugan, E-004 Subhashini...) while the real
+  // staff records use AT-xxx IDs, so DWM (exact employeeId match) found no
+  // KRAs and Punch In stayed blocked. Grouped by the old ID, each with a
+  // suggested real employee (matchEmployeeByName - conservative: a tie is
+  // returned as candidates, never guessed). Returns [] while the employee
+  // list hasn't loaded, so nothing is ever flagged by mistake.
+  getOrphanKraGroups: function() {
+    var employees = this.getCollection('employees') || [];
+    if (employees.length === 0) return [];
+    var known = {};
+    employees.forEach(function(e) { if (e && e.employeeId) known[e.employeeId] = true; });
+    var groups = {};
+    var order = [];
+    (this.getCollection('kraTargets') || []).forEach(function(k) {
+      if (!k || k.employeeId === 'E-001') return; // Business Head: excluded from KRAs everywhere
+      var oldId = k.employeeId || '';
+      if (oldId && known[oldId]) return;
+      if (!groups[oldId]) { groups[oldId] = { oldId: oldId, oldName: '', kras: [] }; order.push(oldId); }
+      groups[oldId].kras.push(k);
+      if (!groups[oldId].oldName && k.employeeName) groups[oldId].oldName = k.employeeName;
+    });
+    var self = this;
+    return order.map(function(id) {
+      var g = groups[id];
+      var m = g.oldName ? self.matchEmployeeByName(g.oldName, employees) : { match: null, reason: 'empty-name' };
+      // Stricter than the CSV importer: a single shared word is not enough
+      // ("Sivakumar Chinnayan" must NOT suggest "Sivakumar Murugan"). Every
+      // word of one of the two names must match the other; otherwise it is
+      // only listed as "Possible".
+      if (m.match && !self._namesFullyOverlap(g.oldName, m.match.fullName || '')) {
+        m = { match: null, candidates: [m.match.fullName + ' (' + m.match.employeeId + ')'] };
+      }
+      g.suggestedEmployeeId = m.match ? m.match.employeeId : '';
+      g.candidates = m.candidates || [];
+      return g;
+    });
+  },
+
+  // True when every word (3+ letters) of the shorter-worded name matches a
+  // word of the other (same rule as matchEmployeeByName: equal, 4+ letter
+  // prefix, or a one/two-letter spelling slip). "Ms. Dipa" ~ "Dipa Dutta"
+  // yes; "Sivakumar Chinnayan" ~ "Sivakumar Murugan" no.
+  _namesFullyOverlap: function(a, b) {
+    var self = this;
+    function toks(n) { return self._normalizeNameForMatch(n || '').split(' ').filter(function(t) { return t.length >= 3; }); }
+    function same(x, y) {
+      if (x === y) return true;
+      var minLen = Math.min(x.length, y.length);
+      if (minLen >= 4 && (x.indexOf(y) === 0 || y.indexOf(x) === 0)) return true;
+      if (minLen >= 6 && self._levenshteinDistance(x, y) <= (minLen >= 9 ? 2 : 1)) return true;
+      return false;
+    }
+    var ta = toks(a), tb = toks(b);
+    if (!ta.length || !tb.length) return false;
+    function allIn(p, q) { return p.every(function(x) { return q.some(function(y) { return same(x, y); }); }); }
+    return allIn(ta, tb) || allIn(tb, ta);
+  },
+
+  // Moves every KRA saved under oldEmpId to newEmpId (id + name), saved to
+  // the shared database (updateItem -> saveRecord), one audit entry each.
+  // Returns {moved, duplicates:[kraName...]} - duplicates = KRA names the
+  // target person already had in the same FY (still moved; the caller
+  // warns before calling). Today's DWM fills itself on the person's next
+  // DWM page load (ensureTodayRegularDwmActivities).
+  relinkKrasToEmployee: function(oldEmpId, newEmpId) {
+    var employees = this.getCollection('employees') || [];
+    var target = employees.find(function(e) { return e.employeeId === newEmpId; });
+    if (!target || !newEmpId || newEmpId === oldEmpId) return { moved: 0, duplicates: [] };
+    var all = this.getCollection('kraTargets') || [];
+    var toMove = all.filter(function(k) { return (k.employeeId || '') === (oldEmpId || ''); });
+    var duplicates = this.getKraRelinkDuplicates(oldEmpId, newEmpId);
+    var self = this;
+    toMove.forEach(function(k) {
+      var oldName = k.employeeName || oldEmpId;
+      self.updateItem('kraTargets', k.id, { employeeId: newEmpId, employeeName: target.fullName || newEmpId });
+      if (self.logAudit) {
+        try {
+          self.logAudit('KRA Targets', k.id, 'KRA Re-linked',
+            'KRA "' + (k.kraName || '') + '" moved from ' + oldName + ' (' + (oldEmpId || 'no ID') + ') to ' + (target.fullName || '') + ' (' + newEmpId + ')',
+            oldEmpId, newEmpId);
+        } catch (e) { /* audit is best-effort */ }
+      }
+    });
+    return { moved: toMove.length, duplicates: duplicates };
+  },
+
+  // KRA names that newEmpId already has (same FY) among oldEmpId's KRAs -
+  // moving them would give that person the same daily points twice.
+  getKraRelinkDuplicates: function(oldEmpId, newEmpId) {
+    var all = this.getCollection('kraTargets') || [];
+    function key(k) { return String(k.kraName || '').trim().toLowerCase() + '::' + (k.financialYear || ''); }
+    var existing = {};
+    all.forEach(function(k) { if (k.employeeId === newEmpId) existing[key(k)] = true; });
+    return all.filter(function(k) { return (k.employeeId || '') === (oldEmpId || '') && existing[key(k)]; })
+      .map(function(k) { return k.kraName || ''; });
+  },
+
   // Bulk-imports an "Employee Role & Target Input Form" style KRA-KPI-DWM
   // CSV (Employee Name, KRA, KPI, Unit, Data Source, Weight %, Type,
   // Lead/Lag, Rolls Up To, Annual/Half-Yearly/Quarterly/Monthly/Weekly

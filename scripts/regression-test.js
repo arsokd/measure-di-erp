@@ -682,6 +682,78 @@ async function testMorningBriefingEmail(browser) {
   return failures;
 }
 
+// KRAs under an old Employee ID (2026-12-24): live KRAs were saved under the
+// first version's sample IDs (E-002 "Mr. Murugan V") while the real staff
+// record is AT-003, so DWM found no KRAs and Punch In was blocked. The KRA
+// page lists such "orphan" KRAs for admins, suggests a person only on a
+// full name match, and "Move KRAs" re-links them so DWM fills itself.
+async function testOrphanKraRelink(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/kra-targets.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    S.saveCollection('employees', [
+      { id: 'emp_t3', employeeId: 'AT-903', fullName: 'Mr. Testmurugan Kumar', status: 'Active' },
+      { id: 'emp_t9', employeeId: 'AT-909', fullName: 'Mr. Sivatest Testmurugan', status: 'Active' },
+      { id: 'emp_t5', employeeId: 'AT-905', fullName: 'Ms. Dipatest Dutta', status: 'Active' }
+    ]);
+    S.saveCollection('kraTargets', [
+      { id: 'kra_o1', employeeId: 'E-902', employeeName: 'Mr. Testmurugan V', kraName: 'Orders', financialYear: getCurrentFinancialYear(), dailyControl: '1. Visit two customers 2. Follow up open leads' },
+      { id: 'kra_o2', employeeId: 'E-902', employeeName: 'Mr. Testmurugan V', kraName: 'Outstanding', financialYear: getCurrentFinancialYear(), dailyControl: 'Call overdue customers' },
+      { id: 'kra_o3', employeeId: 'E-905', employeeName: 'Ms. Dipatest', kraName: 'Marketing', financialYear: getCurrentFinancialYear(), dailyControl: 'Post one campaign' },
+      { id: 'kra_o4', employeeId: 'E-916', employeeName: 'Mr. Sivatest Chinnayan', kraName: 'Service', financialYear: getCurrentFinancialYear(), dailyControl: 'Close one ticket' },
+      { id: 'kra_ok', employeeId: 'AT-905', employeeName: 'Ms. Dipatest Dutta', kraName: 'Linked fine', financialYear: getCurrentFinancialYear(), dailyControl: 'Check pipeline' }
+    ]);
+    S.saveCollection('dwmActivities', []);
+    document.getElementById('kra-fy-filter').value = 'All';
+    renderKraTable();
+    var groups = S.getOrphanKraGroups();
+    var byId = {}; groups.forEach(function (g) { byId[g.oldId] = g; });
+    var out = {
+      groupIds: groups.map(function (g) { return g.oldId; }).join(','),
+      murSuggest: byId['E-902'] && byId['E-902'].suggestedEmployeeId,
+      dipaSuggest: byId['E-905'] && byId['E-905'].suggestedEmployeeId,
+      sivaSuggest: byId['E-916'] && byId['E-916'].suggestedEmployeeId,
+      panelShown: !document.getElementById('kra-orphan-panel').classList.contains('hidden'),
+      panelRows: document.querySelectorAll('#kra-orphan-panel .kra-orphan-row').length,
+      redTags: document.querySelectorAll('.kra-orphan-tag').length
+    };
+    S.ensureTodayRegularDwmActivities('AT-903', 'Mr. Testmurugan Kumar');
+    out.dwmBefore = (S.getCollection('dwmActivities') || []).filter(function (a) { return a.employeeId === 'AT-903'; }).length;
+    var res = S.relinkKrasToEmployee('E-902', 'AT-903');
+    out.moved = res.moved;
+    out.nowOwned = (S.getCollection('kraTargets') || []).filter(function (k) { return k.employeeId === 'AT-903' && k.employeeName === 'Mr. Testmurugan Kumar'; }).length;
+    S.ensureTodayRegularDwmActivities('AT-903', 'Mr. Testmurugan Kumar');
+    out.dwmAfter = (S.getCollection('dwmActivities') || []).filter(function (a) { return a.employeeId === 'AT-903'; }).length;
+    renderKraTable();
+    out.panelRowsAfter = document.querySelectorAll('#kra-orphan-panel .kra-orphan-row').length;
+    out.dupCheck = S.getKraRelinkDuplicates('E-905', 'AT-905').length;
+    editKra('kra_o3');
+    out.editEmpValue = document.getElementById('inp-kra-emp').value;
+    out.editNoteShown = !document.getElementById('inp-kra-emp-orphan-note').classList.contains('hidden');
+    closeKraModal();
+    return out;
+  });
+  assertEqual(r.groupIds, 'E-902,E-905,E-916', 'Orphan KRAs: grouped by old ID, linked KRAs not flagged', failures);
+  assertEqual(r.murSuggest, '', 'Orphan KRAs: "Testmurugan V" matches two people -> no guess', failures);
+  assertEqual(r.dipaSuggest, 'AT-905', 'Orphan KRAs: "Ms. Dipatest" -> suggested "Dipatest Dutta"', failures);
+  assertEqual(r.sivaSuggest, '', 'Orphan KRAs: "Sivatest Chinnayan" is NOT suggested as "Sivatest Testmurugan" (first name only)', failures);
+  assertTrue(r.panelShown && r.panelRows === 3, 'Orphan KRAs: admin repair box shows 3 rows - got ' + r.panelRows, failures);
+  assertEqual(r.redTags, 4, 'Orphan KRAs: red "Not linked" tag on each orphan row', failures);
+  assertEqual(r.dwmBefore, 0, 'Orphan KRAs: before the fix DWM gets nothing (the reported bug)', failures);
+  assertEqual(r.moved, 2, 'Orphan KRAs: Move re-links both KRAs', failures);
+  assertEqual(r.nowOwned, 2, 'Orphan KRAs: moved KRAs carry the real ID + name', failures);
+  assertEqual(r.dwmAfter, 3, 'Orphan KRAs: after the move DWM fills 3 daily points', failures);
+  assertEqual(r.panelRowsAfter, 2, 'Orphan KRAs: moved group leaves the repair box', failures);
+  assertEqual(r.dupCheck, 0, 'Orphan KRAs: no false duplicate warning', failures);
+  assertTrue(r.editEmpValue === '' && r.editNoteShown, 'Orphan KRAs: Edit leaves Employee empty + shows the warning', failures);
+  assertTrue(pageErrors.length === 0, 'KRA page: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
 // Employee ID with "/" (e.g. "AT/017", 2026-12-22): Send Client showed
 // "Invalid document reference ... userActivity/AT/017 has 3" after the
 // email had gone out - Firestore's .doc() THROWS on an id with "/", and
@@ -9367,6 +9439,7 @@ const TESTS = [
   ['Morning Briefing EMAIL (10:30 daily): app\'s own numbers, ticked recipients only, own approvals + order, Employees tick saved', testMorningBriefingEmail],
   ['Covering-letter quotation: Spares/Onboard/Projects = ONE complete PDF with attached PDFs merged, Word sent separately, preparer email per company', testCoveringLetterQuotationPdf],
   ['Slash Employee ID (AT/017): Send Client / sync never break on a "/" id', testSlashEmployeeIdDoesNotBreakSync],
+  ['KRAs under an old Employee ID: admin repair box, safe name suggestions, Move KRAs fills DWM', testOrphanKraRelink],
   ['Quotations: Delete really deletes; action buttons never pushed out of view', testQuoteDeleteAndActionsVisible],
   ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],
   ['Tour Report: outstation claims held until the report is written, past visits by customer', testTourReportOutstationGate],
