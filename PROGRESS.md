@@ -25,9 +25,13 @@ hashes.
   4. Do all staff have @adityaweighing.com mailboxes (Aditya quotes show them)?
 - Older open items unchanged (FDE security fixes S1-S3, backups, Director's
   demo features, Aditya bank account, etc. - see entries below).
-- **NEW (chat dated 2026-12-24 UTC)**: KRA "re-link" repair tool is LIVE
-  (`main` `277e82e`). Waiting on owner: open the KRA page on live, Move
-  each old ID's KRAs to the right person - see the first entry below.
+- **Latest chat (dated 2026-12-24 UTC) - all DONE, nothing mid-flight**:
+  (a) KRA "re-link" repair box LIVE (`main` `277e82e`); owner moved ALL old-ID
+  KRAs to the right people -> Murugan/Dipa DWM + Punch In should work. Ask
+  next time: did everyone get their daily DWM points? (b) 4 dummy quotations
+  + 6 dummy leads permanently deleted on live via Cloud Shell (see entries
+  below). Code on the claude branch not on main: only the Cloud Shell
+  delete tool + the Director's demo features.
 
 ## Done
 
