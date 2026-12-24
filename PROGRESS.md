@@ -25,12 +25,19 @@ hashes.
   4. Do all staff have @adityaweighing.com mailboxes (Aditya quotes show them)?
 - Older open items unchanged (FDE security fixes S1-S3, backups, Director's
   demo features, Aditya bank account, etc. - see entries below).
-- **NEW (chat dated 2026-12-24 UTC)**: KRA "re-link" repair tool on DEMO,
-  waiting for the owner's OK - see the first entry below.
+- **NEW (chat dated 2026-12-24 UTC)**: KRA "re-link" repair tool is LIVE
+  (`main` `277e82e`). Waiting on owner: open the KRA page on live, Move
+  each old ID's KRAs to the right person - see the first entry below.
 
 ## Done
 
-### Empty DWM / Punch In blocked for Murugan + Dipa - repair tool ON DEMO (2026-12-24)
+### Empty DWM / Punch In blocked for Murugan + Dipa - repair tool LIVE (2026-12-24)
+**Owner said "Publish to live" -> cherry-picked alone onto `main` as
+`469068c` + `277e82e`; Firebase deploy + CI green; curl confirms live
+kra-targets.html (`kra-orphan-panel`), store.js and User Guide note.
+Owner's next step: Performance -> KRAs & Target Metrics on live -> yellow
+box -> choose the person for each old ID -> Move KRAs; staff press F5 on
+DWM before Punch In. Ask afterwards: did Murugan/Dipa get their points?**
 Owner screenshots: Murugan (login ID **AT-003**) got "No KRAs assigned yet"
 on DWM and couldn't Punch In; same for Dipa. Cause: every live KRA is saved
 under the FIRST version's sample IDs (Murugan E-002 "Mr. Murugan V",
