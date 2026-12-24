@@ -11,7 +11,410 @@ hashes.
 
 ---
 
+## Where things stand at end of 2026-12-29 (read this first)
+- **Live and working**: Morning Briefing page + daily 10:30 email (owner
+  received it; goes to owner + CC measuredichennai@gmail.com); covering-letter
+  quotation (one complete PDF, drawing merges after the owner set Storage
+  CORS) + 3 safeguards (Word warning, ask-before-send, retry).
+- **Waiting on owner / team**:
+  1. Tick Mr. Ravichandran, Mr. Murugan, Mrs. Anitha on Employees for the
+     briefing email (not done yet as of last check).
+  2. Team uploading PAST data (orders/invoices) - then re-check briefing
+     numbers (FY booked, salesperson, overdue).
+  3. First real covering-letter quotation send - owner to test to own email.
+  4. Do all staff have @adityaweighing.com mailboxes (Aditya quotes show them)?
+- Older open items unchanged (FDE security fixes S1-S3, backups, Director's
+  demo features, Aditya bank account, etc. - see entries below).
+
 ## Done
+
+### Morning Briefing DAILY EMAIL 10:30 am - DEPLOYED on live (2026-12-23)
+**Briefing numbers check CLOSED (owner 2026-12-29): FY booked = this month
+and "Not assigned" are because the team has NOT uploaded past data yet (in
+progress) - not a bug. Re-check only after the upload. (Offered: a "Check
+these numbers" drill-down button on the Briefing page - not wanted now.)**
+**WORKING (2026-12-23 evening): owner re-deployed with EXTRA_TO + CC and the
+Force-run email ARRIVED (Director order, real data).** Next: owner ticks
+Ravichandran / Murugan / Anitha on Employees. Owner to sanity-check 3 numbers
+against the Briefing page / Executive Dashboard: FY booked Rs45 L (= this
+month's figure - are older FY orders dated?), "This month by salesperson: Not
+assigned Rs45 L" (orders with no employeeId/split - e.g. AMC lines credited by
+bookedBy name only), Rs0 overdue. Email uses the same store.js code as the page
+(date helpers are inside store.js, so the server reads DD/MM dates fine).
+**Owner ran the Cloud Shell deploy: `dailyBriefingEmail(us-central1)` created,
+"Deploy complete!" (Cloud Scheduler API auto-enabled, secret access granted).
+Then owner asked: CC measuredichennai@gmail.com on every briefing email ->
+`main` `967928e` (CC skipped when the recipient IS that address; one CC copy
+per ticked person). NEEDS a re-deploy from Cloud Shell (git pull + same deploy
+command) for the CC to take effect. Test = `gcloud scheduler jobs run
+firebase-schedule-dailyBriefingEmail-us-central1 --location=us-central1
+--project=measure-di-erp-e79e9`; logs = `gcloud functions logs read
+dailyBriefingEmail --region=us-central1 --project=measure-di-erp-e79e9`.
+First real Gmail send still to be confirmed by the owner.**
+**Owner is NOT on the Employees list** (first test logged "Nobody is ticked
+... nothing sent" = the job itself works on live). Added `EXTRA_TO`
+(default the owner's own login email, Director order, no approvals) in
+functions/daily-briefing.js - always sent, CC included. Needs git pull +
+re-deploy, then the test run. Don't add the owner as a fake employee (would
+show in attendance / staff counts).
+
+**Owner said "publish email live" -> `main` `7828a1a` (cherry-pick, no conflict);
+Firebase Hosting deploy green, curl confirms the Employees tick + User Guide
+live. Sender kept info@measuredi.com. The 10:30 job runs only after the
+owner's Cloud Shell deploy (steps 2-5 below).**
+Owner compared Telegram / WhatsApp / email and chose "Daily mail by 10.30 am"
+(zero cost; WhatsApp automation costs per message, unofficial tools risk a ban).
+- Built (claude `5c6a14c`, CI green incl. new `testMorningBriefingEmail`;
+  demo `f1c2369`, curl-checked): scheduled Cloud Function
+  `dailyBriefingEmail` (`functions/daily-briefing.js`), "30 10 * * 1-6"
+  Asia/Kolkata. It runs the app's OWN js/store.js in a fake browser
+  (`functions/briefing-core.js`; firebase.json functions `predeploy` copies
+  js/store.js to `functions/_shared/store-browser.js`, gitignored) -> same
+  numbers as the page. Reads attendance/DWM for today + last working day
+  only. Sends via Gmail delegation FROM `info@measuredi.com` (assumed a
+  real mailbox - change `SENDER` if not), secret GMAIL_SERVICE_ACCOUNT_KEY.
+  Non-live project -> subject "[DEMO - test data]".
+- Recipients: Employees -> Edit -> "Morning Briefing Email" tick
+  (`briefingEmail`) + "Sections first" (`briefingView`, blank = automatic).
+  Each person gets their own approvals + order. Nobody ticked = nothing sent.
+- Checked: local Firestore-emulator run of the real job (only ticked person
+  mailed, Timestamps/`_syncFailed` handled, DEMO tag), email preview
+  screenshot, Employees tick save/reopen. Gmail send itself NOT tested
+  (no credentials here) -> first real test = step 4 below.
+- **NEXT**: (1) DONE - on main; (2) owner,
+  Cloud Shell: `cd ~/measure-di-erp && git pull && (cd functions && npm
+  install)` then `firebase deploy --only functions:dailyBriefingEmail
+  --project measure-di-erp-e79e9` (say Yes if it asks to enable Cloud
+  Scheduler); (3) on LIVE Employees tick ONLY the owner's own record;
+  (4) console.cloud.google.com -> Cloud Scheduler -> the dailyBriefingEmail
+  job -> Force run -> owner checks inbox (if nothing: Cloud Run/Functions
+  logs "[briefing-email]"); (5) then tick Director, Murugan, Anitha.
+  Not deployed to the demo Firebase project (it probably lacks the Gmail
+  secret) - only the Employees tick is visible on demo.
+
+### Morning Briefing ("free AI agent") - v2 (12 sections) LIVE (2026-12-23)
+**Owner said "Publish the briefing to live" -> cherry-picked `7dd47a3` +
+`145ab2a` onto `main` (no conflict) = live `c69bb62`; Firebase deploy + CI
+green; curl confirms live briefing.html, briefing.js, store.js, User
+Guide.** Ask the three heads for feedback after a few mornings (numbers
+that look wrong, sections they never open, order). (Notes below written
+while it was on demo.)
+Owner asked for AI agents for the Director, Sales Head and Technical Head,
+then for a way that costs nothing. Agreed: a built-in, rule-based Morning
+Briefing first (no AI, no new bill); paid Claude only later if wanted.
+- v1 (3 tabs Overview / Sales / Service): claude `7dd47a3`, on demo as
+  `686f477`. Owner then asked to cover Attendance, Leads, Lead follow-ups,
+  Sales, AMC, Spare parts, Service tickets + my suggested extras, office
+  start **9:30** -> "Build all with 9:30".
+- **v2 = claude branch `145ab2a`, CI GREEN (run 51294722338); on demo as
+  `71122bb` (curl-checked on the demo site). NOT on live.** One page, no tabs:
+  - Headline strip: booked yesterday, new leads, late follow-ups, tickets
+    past SLA, overdue total, present/staff, approvals for you.
+  - Sections: Attendance (present, late = punch-in after 9:30, leave, not
+    in; missed punch-out + DWM not updated on last working day) / Leads
+    (new by salesperson + source, lost yesterday with reason, quiet 30+
+    days, stuck >90) / Lead follow-ups (logged yesterday per person + due/
+    late with Copy message EN/TA/HI + WhatsApp) / Sales (yesterday, month
+    per salesperson, FY vs target pace, quotes sent yesterday, sent >15
+    days no reply, waiting approval) / AMC (PM visits missed or this week,
+    renewals 60 days, AMC booked this month) / Spare parts (Parts orders
+    this month vs same days last month, spares enquiries due, open parts
+    quotations) / Service tickets (past SLA Critical first, raised/resolved
+    yesterday, open oldest first, workload, repeat defects) / Collections
+    (overdue by customer + 0-30/31-90/90+ ageing) / My approvals (same list
+    as Approvals page) / Commitments due / Expense claims (manager,
+    Director, Tour Report pending).
+  - "My sections first" dropdown: Director -> Sales, Collections,
+    Approvals, Attendance first; Sales Head -> Follow-ups, Leads, Sales,
+    Spares; Technical Head -> Service, AMC, Spares, Attendance. First 4
+    open, rest collapsed. Guessed from Director flag / designation, then
+    remembered (`localStorage.briefingView`).
+  - "Copy this briefing" = headline + one line per section.
+  - User Guide 8a rewritten EN/TA/HI; `testMorningBriefing` extended.
+    Checked offline with scratch Playwright (every number right, phone OK).
+  - "Yesterday" = last working day (Monday: Sat + Sun). Sunday shows "no
+    attendance expected".
+- DONE: demo -> owner OK -> live (see top of this entry).
+- Not built (ask first): daily 9 am briefing EMAIL (needs a scheduled
+  Cloud Function + Cloud Shell deploy); paid-Claude connector later.
+
+### Covering-letter quotation - drawing FIXED, owner confirmed (2026-12-29)
+Owner set CORS on the LIVE bucket from Cloud Shell (~/cors.json: GET from
+measure-di-k30-erp.web.app, measure-di-k30-erp.firebaseapp.com,
+measuredi-k30-erp-demo.netlify.app) -> "Completed 1"; QT-2026-036 View now
+shows the drawing on page 4. DEMO bucket `measure-di-erp-demo.firebasestorage.app`
+answered 404 "not found" (demo Storage probably never set up) - merging on demo
+won't work until it exists; skipped. If the app is ever opened from another
+address (custom domain, *.web.app default site), ADD it to cors.json and re-run
+the update, or merging breaks again. Safety fixes on claude + demo, NOT live yet
+(waiting owner OK): `644a040` Word warning, `7f4c6bc` Send stops and asks if a
+PDF/photo can't be merged, `b3f99d1` 3x download retry. -> ALL THREE LIVE
+2026-12-29 (main 949246c/5e79b3a/94d6fab, deploy green, curl-checked).
+Owner: only the LIVE app matters for briefing + quotation attachments; don't
+spend effort on demo for these.
+
+### Covering-letter quotation - cause found on QT-2026-036 (2026-12-29)
+Owner sent QT-2026-036 + its SOLIDWORKS drawing PDF: the drawing was only
+listed "sent as a separate attachment". The PDF itself merges fine with
+pdf-lib (tested) -> the browser could not DOWNLOAD it from Storage: bucket
+CORS not set (my earlier check used a non-existent object, whose error reply
+carries Access-Control-Allow-Origin: *, real files don't). Fix: owner sets
+CORS on both buckets from Cloud Shell (`gcloud storage buckets update
+gs://<bucket> --cors-file=cors.json`, GET from the app origins). Code: Send
+now stops and asks if a PDF/photo can't be merged (claude + demo; not live
+yet, together with the Word warning `644a040`). Waiting: owner's CORS step +
+OK to publish both.
+
+### Covering-letter quotation - PHASE 1 LIVE (main 556b4f5 + 52bbcce, deploy green, curl-checked 2026-12-29)
+Next: phase 2 Word/Excel converter (Cloud Run LibreOffice) when owner wants it; confirm Aditya mailboxes exist.
+Owner (urgent - client disappointed that quotations still go in the old
+format): client APPROVED the 3 samples; answers: total BEFORE GST + "GST
+18% extra"; phase 1 = PDF/JPG/PNG attachments merged, Word/Excel still sent
+separately (phase 2 = Cloud Run LibreOffice converter, owner Cloud Shell);
+add Subject/Title + Contact's Designation boxes. Built: `js/quotation-cover.js`
+(`window.QuoteCover`, pdf-lib from jsDelivr + html2canvas page images),
+wired in `js/quotations.js` (form box `#quote-cover-section` with editable
+"Terms on the letter" per vertical, View = full PDF in an iframe, Print/Export
+= download, Send = PDF uploaded to Storage then attached by URL + the separate
+copies; over 20 MB the copies already inside the PDF are dropped). Index of
+enclosed docs with page numbers on the letter page. Lead's own attachments
+are merged too. Preparer email domain follows the company (measuredi.com <->
+adityaweighing.com, same name before @ - open question (b) still: does
+everyone have an Aditya mailbox?). Firebase Storage download URLs send
+`Access-Control-Allow-Origin: *`, so NO bucket CORS step was needed.
+claude `4e4c551`+test fix, CI green; demo `4eb9c52`+test fix. User Guide
+EN/TA/HI updated. Text in the PDF is an image (not selectable), like before.
+
+#### Earlier notes (23 Dec)
+Owner sent 3 Word samples (Spares, Onboard, Project) and wants every
+quotation of those verticals to print/email in that covering-letter format,
+values auto-filled from the quotation. NOTHING BUILT YET (no code changed).
+- Page order: letterhead + title + "Prepared For" (customer, Kind
+  Attention) + "Prepared By" (sender) / About the company (company-specific
+  text incl. VEI JV paragraph) / SUB + "Dear Sir" opening / technical
+  details / price table + total in words / terms table / signature.
+- Owner's answers: (1) sender = Quote Owner (= the login, same person);
+  (2) technical text is custom per deal - Lead owner ATTACHES a document on
+  the Lead or Quotation and its content goes into the technical section;
+  (3) each vertical gets default terms (Spares: 12 weeks, 100% against PI;
+  Onboard: 8 weeks, 100% advance, HSN 84236020, extra hydraulic-hose /
+  Rs 5,000/day delay lines; Projects: 8 weeks, 80% advance + 20% on
+  receipt at site, HSN 84239020), editable per quotation; (4) sender email
+  follows the quotation's company (Measure DI -> @measuredi.com, Aditya ->
+  @adityaweighing.com); **owner 2026-12-23: the email must be the SAME
+  everywhere on the letter** - letterhead top line, Prepared By and the
+  signature all show the PREPARER's email + mobile (first samples had the
+  company letterhead's murugan@ email/phone on top - owner flagged the
+  mismatch; corrected samples re-sent). Owner confirmed: PHONE too = the
+  preparer's mobile, not the company number. Exception to the general
+  letterhead rule, for this covering-letter format only; (5) PDF only, no Word download; (6) other verticals
+  keep today's format; (7) fix the samples' typos.
+- I made 3 mock-up PDFs (colour-coded by data source; throwaway files, not
+  in the repo). Owner forwarded them to their CLIENT; **waiting on the
+  client's confirmation**.
+- **Still open (asked the owner, not answered yet)**: (a) attachment must
+  be PDF to be merged in (Word -> "Save as PDF") - OK?; (b) Aditya email =
+  same name before "@" + adityaweighing.com - does everyone have one?;
+  (c) total BEFORE GST + "GST 18% extra" (as in their docs) or today's
+  grand total with GST?; (d) two new quotation boxes: Title/Subject and
+  contact Designation.
+- **New requirement (owner, 2026-12-23): ONE complete quotation PDF** =
+  covering letter + EVERY attachment of the quotation merged in (as
+  annexures, with an index page), so anyone can see the whole quotation in
+  one file; the attachments are STILL also sent separately in the email.
+  Facts: quotations allow 10 files / 100 MB (Firebase Storage); email limit
+  25 MB (`EMAIL_ATTACHMENT_LIMIT_BYTES`) - combined PDF + separate copies
+  ~doubles the size. PDFs and images (JPG/PNG) can be merged; Word/Excel
+  can't be converted in the browser. Storage files are fetched server-side
+  for email today - merging in the browser may need a Storage CORS setting
+  (owner Cloud Shell step) or a server-side merge. Asked owner: Word/Excel
+  handling + what to do when over 25 MB.
+- **Owner: Word attachments must be CONVERTED and included too, and
+  drawings as well.** Tested here with LibreOffice 24.2 on the owner's own
+  files: Onboard.doc (8 pages) and Project.doc (19 pages) converted well
+  (text, tables, logo, photos). Spares.docx was REFUSED ("source file could
+  not be loaded") - its zip has a bad CRC on the image (Word repairs it
+  silently); unzip + re-zip fixed it (5 pages). So the converter must
+  auto-repair, and any file that still fails is listed "sent separately -
+  could not be included" instead of blocking the send.
+  Plan proposed: a small Google Cloud Run service with LibreOffice
+  (owner deploys once from Cloud Shell; within the free tier at their
+  volume) converts Word/Excel to PDF; PDFs/images merged as-is. AutoCAD
+  DWG can't be converted with free tools -> export to PDF from AutoCAD.
+  Asked owner: drawings' file format; OK to set up the converter.
+- Build plan once confirmed: demo first (as usual), likely pdf-lib to
+  append attached PDF pages; vertical names in the app are 'Service and
+  Parts', 'Onboard', 'Projects' (`normalizeVerticalClassification`).
+
+### Quotations: Delete didn't delete + action buttons off screen - LIVE (2026-12-22)
+Owner screenshot (Subhashini, live), client called the app "not stable".
+(1) `deleteQuote` only dropped the local copy + syncAllToFirestore
+(upload-only) -> deleted duplicate OSL QT-2026-032 kept coming back. Now
+`deleteRecord` + audit. (2) Long customer names widened the table so Send
+Client / Final Approve / Book Order / Edit / Delete slid out of view
+(scrollbar at the bottom) - looked like "re-send not working" and "no Final
+Approve". Actions column now sticky right + wrapping. Test
+`testQuoteDeleteAndActionsVisible`. Live `main` `efa020b` (owner approved),
+deploy green, curl OK. Claude `38d29fd`, demo `c96f5a1`.
+- **Owner to do**: delete QT-2026-032 again (it will now really go).
+- **DONE + LIVE same day** (`main` `54bc213`, owner said publish both;
+  demo too, CI green): the 6 `syncAllToFirestore()` calls in
+  `js/quotations.js` are now `saveQuoteToDatabase(id)` (saveRecord of that
+  one quote). Two approvals used to write ~500 docs in 21 collections, now
+  2. Only remaining caller: store.js line ~152 (check before touching).
+  **NEXT**: real-world end-to-end tests (long names, several products, "/" ids,
+  two users, phone width); staff try bigger changes on demo before live.
+
+### Employee IDs "/" -> "-" (AT/017 -> AT-017) - DONE, DATA RENAMED ON LIVE (2026-12-22)
+**DATA RENAME DONE 2026-12-22 16:37** (owner, Cloud Shell, live project):
+11 IDs AT/001,004,009,010,013,017,030,040,041,045,046 -> AT-0xx. First
+`--apply` died with DEADLINE_EXCEEDED (300s) on `quotations` (attached files
+stored inside records) after renaming employees + most sections; finished
+with the improved tool's `--ids <list> --apply` (325 records), final preview
+"WOULD CHANGE 0". AT/017 (Subhashini) had been renamed by hand on her
+employee record earlier, so her old records were only caught via `--ids`.
+Improved tool (`--ids`, pages of 25, timeout retry, per-section flush) is on
+the claude branch (`b3e8327`), NOT yet on main - bring it over with the
+next code push. **Waiting on owner**: the 11 staff log out + in on every
+device (WhatsApp message drafted); report anything missing.
+
+Owner: "change all employees id who have / ... with - immediately". App part
+LIVE (`main` `abd1674`, owner approved the push; deploy green, curl OK):
+device holding old "AT/017" switches itself to "AT-017" (auth-guard, matched
+by email); Employees form refuses "/"; bulk upload turns "/" into "-" in
+employeeId/reportsTo. Data rename = `fde/tools/fix-slash-employee-ids.mjs`
+(`main` `6319e32`), run by OWNER in Cloud Shell: plain run = PREVIEW, then
+`--apply`; `--project measure-di-erp-demo` for demo. Changes every string
+equal to / containing an old ID as a separate word + map keys, all
+collections except auditLogs; stops if a new ID is taken. Tested on a local
+emulator (firebase-tools@13 works with this Java; 14+ needs Java 25).
+- **NEXT**: guide owner: Cloud Shell `cd ~/measure-di-erp && git pull`,
+  preview, read output together, then `--apply`, then preview again (expect
+  "Nothing to do"). Optional after: the AT staff log out/in once.
+
+### Send Client popup "userActivity/AT/017 has 3" - FIXED, LIVE (2026-12-22)
+Owner screenshot: Subhashini (Employee ID **AT/017**) sending QT-2026-033 got
+"Invalid document reference ... userActivity/AT/017 has 3", modal stuck on
+"Sending...". The EMAIL HAD ALREADY GONE (error is in `syncAllToFirestore`,
+run after the send; quotations are synced before userActivity) - told owner
+not to resend. Cause: Firestore `.doc()` THROWS on an id with "/", and the
+"last active" stamp used the raw Employee ID as id. Fix (`js/store.js`):
+syncAll/retry skip "/" ids and never throw (`_skipUnsyncableId`); such staff
+keep the stamp on the device only (rule `userActivity/{employeeId}` needs
+id == Employee ID - so their Roadmap "App Usage" may read inactive); monthly
+plan ids via `firestoreSafeId`. Test `testSlashEmployeeIdDoesNotBreakSync`.
+**Owner said "Publish to live now"** -> `main` `dc7e417` (cherry-pick alone),
+deploy green, curl confirms. Claude `f77abf8` (CI green), demo `dd33518`.
+- Optional later: rules change so "AT/..." staff's activity syncs as
+  "AT-017" (needs Cloud Shell rules deploy on both projects).
+
+### Lead "+ New Product (Master List)" replaced a product line - LIVE (2026-12-22)
+**Owner said "Go ahead in updating the live app" -> cherry-picked alone onto `main` `3dd4cdf`; Firebase deploy + CI green; curl confirms live `autoFilledLeadRows`.** Owner had confirmed with the client: new, new, then a 3rd new product also wiped line 2 (old code: every quick-add overwrote the LAST line). Fixed code tested for both click orders (with/without "+ Add Product" between) - all lines kept. Ask the team to reopen the app (F5) and re-check any Lead saved with several products before today.
+Client report (owner watched it): Lead line 1 = new product, line 2 =
+existing product, then quick-adding a 3rd NEW product silently replaced
+line 2. Cause (reproduced offline): `handleSaveLeadNewProduct` put the new
+product into the first blank line, else the LAST line - and "+ Add
+Product" lines are never blank (pre-filled with the first product of the
+list), so the last line was always overwritten. Fix (`js/leads.js`): blank
+line used; a line the user picked is never touched (new line instead);
+an auto-filled, untouched last line -> confirm "OK = replace, Cancel = new
+line" (tracked in `autoFilledLeadRows`). Test inside
+`testLeadProductDropdownAndQuickAddProduct`; User Guide EN/TA/HI note.
+Claude branch `124130d`, demo `83e9fcf`, live `3dd4cdf`.
+- Earlier the same day the client had seen "Uploading · 1 waiting to
+  upload" after a quick-add; owner then said adding works. If that badge
+  ever sticks again: likely the person's SERVER role (users/{uid}) isn't
+  Admin/Super Admin while their browser role is (button shows from
+  localStorage role, productsMaster rules check the server role) -> Admin
+  re-saves them on Employees. Offered a code fix (clear message, drop the
+  stuck copy) - not built yet.
+- **Owner 2026-12-22: "From official email id quotation were sent without
+  any issues"** - Gmail sending from the @measuredi.com login works
+  (sender line not seen by Claude).
+
+### Where things stand at end of 2026-12-21 (read this first)
+- Live = `main` app code `2690010` (Service Ticket model list; Sales Funnel
+  19 Dec; CC clean-up 18 Dec). Deploy + CI green. `demo` = same + the
+  Director's 3 features (Tour Report / Knowledge Centre / Huddle), still
+  waiting for the owner's OK + production rules deploy.
+- **December one-pager made** (owner asked for a write-up of every
+  December change): private Claude Doc "K-30 ERP – What changed in
+  December 2026", https://claude.ai/artifact/SZL8pBgQrTkqyqJcWnaoMS -
+  7 sections (sales, two companies, dashboards, service/AMC, team,
+  reliability/security, waiting on owner). Owner can download PDF/Word.
+- **Waiting on owner** (unchanged): demo OK for Director's features;
+  Aditya bank account + Aditya staff on Employees; Murugan's Gmail test;
+  Super Admin list; backup restore drill; UPI prepay; order of the
+  remaining security (S2/S3) fixes; team feedback on the ticket model list.
+
+### Service Ticket "Equipment Model" = all Master Data products - LIVE (2026-12-21)
+**Owner said "Publish to live" -> cherry-picked onto `main` (`ca93cad` +
+`2690010`, no conflict); Firebase deploy + CI green; curl confirms live.**
+Ask the team for feedback.
+Owner: model list must come from Master Data, not only installed machines
+(tickets get raised for machines sold years ago). Now the list shows every
+ACTIVE product in Master Data → Products (`productsMaster`), even before a
+customer is picked; the customer's installed models (Client Equipment,
+past orders/tickets) come first marked "★ installed here"; a single
+installed model is still auto-picked. Serial box: the fake `EQ-9000-NEW`
+is gone (it made unrelated tickets look like repeat defects) → "+ Type
+serial number (not in list)..." asks for the serial off the machine.
+User Guide EN/TA/HI + regression test updated. Claude branch `3365d6f`
+(CI green), demo `329fc68` (live, curl-checked). No rules change needed.
+
+### ONE Sales Funnel card on the Executive Dashboard - LIVE (2026-12-19)
+**Owner said "build on live too" -> published ALONE (cherry-pick) to `main`
+`25ff03b` (test-file conflict: kept only the funnel test, main has no
+Tour Report/KC tests); Firebase deploy + CI green; curl confirms live
+`getSalesFunnelMetrics` + the new card.** Ask the team for feedback; the
+"Stuck > 90 days" list will be long at first (old deals count from creation).
+(Notes below written while it was on demo.)
+Owner found the two side-by-side funnels confusing (sent a screenshot +
+a React-app prompt). Found: both used the SAME leads (created in the
+period); "Live Sales Pipeline" counted the 122 Won deals as "Active Deals"
+(Pipeline Value ₹40.81 Cr included ₹16.46 Cr already won), Won bar was
+widest (width = value), Deal Age counted from creation incl. Won deals;
+the conversion funnel put every Lost lead at "Contacted" (stage of loss
+never saved) and Sales Cycle used last-edit date. Owner agreed to build it
+INSIDE the app (not a separate React app / mock data / CSV upload).
+- Built (claude `be7181c`, demo `9c2a9f0`, CI green, demo site checked):
+  one card, tabs **Open Pipeline** (default) / **Conversion**, grey
+  "what is counted" line. Open = stages 1-4 only; Order Received + Won
+  shown separately as "Booked" (owner rule Order Received = Won). Cards:
+  Open Pipeline Value, Open Deals, Avg Deal Size, Avg Deal Age, Stuck > 90
+  days (click = list), Weighted Forecast (10/30/50/80%). Conversion: reach
+  per stage, moved on / did not move on, Biggest drop, Overall
+  Conversion, Win/Loss Rate, Avg Sales Cycle (lead created -> first linked
+  order). Logic: `RevOpsStore.getSalesFunnelMetrics` (js/store.js).
+- Leads now record `stageEnteredFor/stageEnteredAt/stageDates/wonDate/
+  lostAtStage` (`_stampLeadStage`, called in saveRecord for leads +
+  advanceLeadStage + mark-lost). Only REAL changes get dates (old leads
+  just get the marker), so stage-of-loss/days-in-stage fill in over time.
+  No new collection -> no rules deploy needed.
+- Test `testSalesFunnelCard`; User Guide EN/TA/HI updated.
+- (done) Published to main as `25ff03b` - see top of this entry.
+
+### Quotation email popup: Gmail API off + bad CC - both FIXED (2026-12-18)
+Popup on sending a quotation: (1) "Gmail API has not been used in project
+805261041805" (= measure-di-erp-e79e9; the API was never switched on) ->
+owner ENABLED it (screenshot confirmed, as measuredichennai@gmail.com).
+(2) Brevo "email is not valid in cc": default CC guessed the rep's email
+from their NAME (e.g. "Murugan K." -> invalid "murugank.@measuredi.com").
+Now the rep's real email from Employees is used, and
+`BrevoMailer.cleanEmailList` (js/email-service.js) cleans CC/BCC for both
+Gmail and Brevo routes (; / spaces OK, duplicates and invalid entries
+dropped). Test `testEmailCcCleanup`. LIVE: `main` `946793a` (cherry-pick
+alone, deploy green, curl checked); demo `8f066bc`; claude `b6bf734`.
+- **Key finding**: Gmail sending has NEVER worked until now. The 15 Dec
+  "success" (owner's screenshot) was sent by Brevo - sender
+  `measuredichennai@11951435.brevosend.com`. The popup only appears when
+  BOTH routes fail, so the Gmail failure was hidden until a bad CC also
+  broke Brevo. Explained to owner.
+- **NEXT / waiting on owner**: Murugan (real login, app reopened) sends a
+  test quotation to the owner's personal email (owner asking him now).
+  Sender `murugan@measuredi.com` + in his Gmail Sent = Gmail works -> move
+  Gmail-native-sending to Done. Still `...brevosend.com` or a popup -> get
+  the popup screenshot (wait 5-10 min first: API enable propagation).
 
 ### FDE Round 2 - production-readiness review (2026-12-17) - IN PROGRESS
 Owner: app goes "very very live" for the whole team in the coming days;
@@ -35,16 +438,82 @@ plan (1 safety net, 2 security review, 3 load test on DEMO only, 4 fixes,
   tab seeds 5 fake records on live + saves locally only. S3: sheet-sync
   function has no login check; Telegram webhook no secret header; npm
   audit (1 critical/2 high, mostly server-side libs). Secrets scan clean.
-- **NEXT**: owner decides fix order (recommend S1 first, today) and
+- **S1 FIX LIVE (2026-12-17)**: code on `main` `128c016` (deploy + CI
+  green); owner ran check-user-records on LIVE (26 logins, 0 missing) and
+  deployed the rules to `measure-di-erp-e79e9` ("Deploy complete!").
+  Dashboard loads with data afterwards. Roles seen: super_admin = ars.okd,
+  ravi, measuredichennai + anitha, dipanwita, subha; murugan = admin -
+  **asked owner** whether that's intended (CLAUDE.md says only Developer,
+  Director, Murugan are Super Admin).
+- **Live database backups ON (2026-12-17)**: owner ran fde/10-safety-net.md
+  part A in Cloud Shell - daily backup (kept 7 days) + weekly every Sunday
+  (kept 14 weeks) on `measure-di-erp-e79e9`; `schedules list` shows both.
+  `backups list` = 0 items on day one (normal). **Next**: 2026-12-18 owner
+  runs `gcloud firestore backups list --project=measure-di-erp-e79e9`,
+  expects `state: READY`, then restore drill (part C), rollback drill (D),
+  billing e-mandate + budget alerts (E).
+- **Billing safety (2026-12-17, part E)**: budgets already existed - live
+  `measure-di-erp-e79e9` ₹500/month (₹47 spent by 17 Dec), demo ₹100;
+  alerts 50/90/100% actual, emailed to billing admins
+  (measuredichennai inbox). Owner added a forecasted alert on live. NO
+  spend caps (they would pause the app - never enable). Card = Mastercard
+  ••9001, no backup, UPI listed. Plan agreed: prepay ~₹1,000 by UPI
+  (Billing → Transactions → Make a payment) so no auto card charge is
+  needed - **owner will pay later**; first check Transactions for any
+  balance due / declined charge.
+- **Apostrophe fix LIVE (2026-12-17)**: owner OK'd; cherry-picked alone to
+  `main` (`332a494` + `dec7286`), deploy + CI green, curl confirms
+  `window.jsArg` live. Ask the team to tell us if the red "Something
+  didn't work" popup ever comes back.
+- (history) Apostrophe fix was built on DEMO first (claude
+  `fab868e` + test update `549d13b`, demo `3b72089`+, CI green):
+  `window.jsArg` in js/store.js; 69 handlers in 15 files now pass names as
+  `${jsArg(x)}` (no quotes around it). New test "Apostrophe in a customer
+  name..." (D'Souza & Sons "Steel" <Unit 2>). Publish = cherry-pick both
+  commits onto origin/main. No rules/Cloud Shell step needed.
+- **NEW S2 found during the live check (OLD bug, not today's change)**:
+  "Uncaught SyntaxError: missing ) after argument list" popup. Cause: 53
+  inline buttons in 13 files build `onclick="fn('${escapeHtml(name)}')"`;
+  the browser turns `&#39;` back into `'` before running it, so any
+  customer/person name with an apostrophe breaks that button (reproduced).
+  Fix plan: helper that writes the value as a JSON string
+  (`escapeHtml(JSON.stringify(v))`) at every such site; asked owner what
+  they clicked.
+- (history) S1 fix was first put on DEMO (claude `35820b7`+`56e3d79`, demo
+  `d5138ef`+, CI green): firestore.rules - only Admin creates users/{uid}
+  or changes role/employeeId/approval flags (`protectedUserFieldsUnchanged`);
+  `signedIn()` now also needs a users/{uid} record (Create Login keeps
+  Firebase public sign-up ON, so a stranger could make a login and read
+  everything - closed). auth-guard.js users-doc "self-heal" is now
+  READ-ONLY (console warning only). Emulator test 26 pass + 2 known-open
+  S2. New read-only tool `fde/tools/check-user-records.mjs` lists logins
+  WITHOUT a users record (they'd lose access). **Owner steps**: (1) Cloud
+  Shell on the demo branch: run the check for `measure-di-erp-demo`, then
+  `firebase deploy --only firestore:rules --project measure-di-erp-demo`;
+  (2) try the demo (admin + a staff login, save a lead, change a role on
+  Employees); (3) OK -> push both commits to main -> owner runs the check
+  on LIVE, admin re-saves anyone MISSING, then live rules deploy. Not
+  in "Switch Session User" mode when doing it. Storage rules still allow
+  any bare login (later step: firestore.exists check).
+- **NEXT (after S1)**: owner decides fix order for the S2s and
   answers the 4 load-test questions (team size/peak, go-live date, ~10
   test logins on DEMO, demo on Blaze + up to ~Rs 500 OK). Fixes go demo
   -> OK -> main; rules changes also need a Cloud Shell rules deploy.
 
 ### Where things stand at end of 2026-12-17 (read this first)
-- Live = `main` app code `48912fa` (bank-dropdown 2nd fix, cherry-picked
-  alone; later commits docs). `demo` = Director's 3 features + both bank
-  fixes (`ba9bb48`). Claude branch `17169b3`. CI + deploy green.
-- **Waiting on owner**: (1) team confirms the live Bank box now shows HDFC
+- Live = `main` app code: bank 2nd fix + S1 Super-Admin fix (`128c016`,
+  live rules deployed) + apostrophe fix (`332a494`/`dec7286`); later
+  commits docs only. `demo` = those + Director's 3 features. CI + deploy
+  green. Live backups ON (daily + weekly); budget alerts checked.
+- **Next session, first**: (a) owner runs `gcloud firestore backups list
+  --project=measure-di-erp-e79e9` → expect `state: READY` → restore drill
+  (fde/10-safety-net.md C) → rollback drill on demo (D); (b) UPI prepay
+  ~₹1,000 (check Transactions first); (c) owner's answer on Super Admins
+  (anitha, dipanwita, subha; Murugan is admin); (d) remaining S2/S3
+  security fixes (fde/01-security-audit.md Round 2); (e) load test on
+  DEMO needs owner answers (team size/peak, go-live date, test logins,
+  demo on Blaze).
+- **Also waiting on owner**: (1) team confirms the live Bank box now shows HDFC
   (after closing/reopening the app). If not → screenshots of Master Data →
   Companies + Company Bank Account; (2) check Tour Report / Knowledge
   Centre / Huddle on demo → OK → prod firestore.rules deploy → cherry-pick

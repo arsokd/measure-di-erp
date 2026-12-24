@@ -211,6 +211,63 @@ Other sales pages (Quotations, Orders...) only restrict role "staff".
   decides (the FY filter used to wipe the comparison period, so trend
   badges always said "New"); FY check is only the fallback.
 
+## Sales Funnel card (owner decision 2026-12-19)
+
+- Executive Dashboard has ONE "Sales Funnel" card, tabs Open Pipeline /
+  Conversion (replaced two funnels that disagreed). All its numbers come
+  from `RevOpsStore.getSalesFunnelMetrics(leads, {orders, quotations})`;
+  never re-compute funnel numbers in the page. Open pipeline = Contacted..
+  Negotiation ONLY; Order Received + Won = "booked" (never pipeline
+  value). Weighted forecast weights 10/30/50/80%.
+- Leads carry `stageEnteredFor/stageEnteredAt/stageDates/wonDate/
+  lostAtStage`, set by `_stampLeadStage` (saveRecord for 'leads'). Code
+  that changes a lead's stage IN PLACE on the cached object (like
+  `advanceLeadStage`, mark-lost) must call `_stampLeadStage(lead, null,
+  oldStage)` itself - saveRecord can't see the old stage then. Never
+  invent dates for old leads.
+
+## Morning Briefing / "AI agents" (owner decision 2026-12-23)
+
+- Owner wanted AI agents but at ZERO running cost; agreed plan: built-in,
+  rule-based `briefing.html` first (no AI, no new bill), paid Claude only
+  later if the client asks for free-form questions. Users: Mr.
+  Ravichandran (Director), Mr. Murugan (Sales Head), Mrs. Anitha
+  (TECHNICAL HEAD), owner as developer. ONE page, 12 sections; each
+  person's own sections come first (`ORDER` in js/briefing.js; "My
+  sections first" dropdown). A new section = a key in `getMorningBriefing`
+  + a renderer `R.<key>` + a place in every `ORDER` list + `TITLES`.
+- Office start for "late" = **9:30** (owner 2026-12-23,
+  `RevOpsStore.BRIEFING_OFFICE_START`). "Yesterday" = last working day
+  (Mon-Sat team, so Monday = Saturday + Sunday).
+- "My approvals waiting" REUSES `getApprovalSections()` (same list as the
+  Approvals page) - never count approvals separately. Expense statuses are
+  matched as plain strings, so it works on `main` even without
+  tour-report.js.
+- Every briefing number comes from `RevOpsStore.getMorningBriefing({
+  companyId })` (js/store.js), which REUSES the shared helpers (revenue
+  orders, AOP targets, funnel, follow-up due rules, ticket metrics,
+  `getOverdueInvoices`). Add new briefing items there - a future daily
+  email or AI connector must call the same function, never re-compute.
+- If the owner says briefing numbers look low/odd: first ask whether past
+  data (old orders/invoices) has been uploaded - on 2026-12-29 FY booked =
+  this month and "Not assigned" were simply missing history, not a bug.
+  Orders only count with status "Booked", a PO date and a salesperson.
+- The email always also goes to the owner (`EXTRA_TO`, not an employee -
+  don't add them as a fake employee) and is CC'd to measuredichennai@gmail.com.
+- The page is READ-ONLY (copy text / open WhatsApp / links only). Keep it
+  that way: never save, approve or send from the briefing.
+- Daily briefing EMAIL (owner chose it over Telegram/WhatsApp, 2026-12-23):
+  `dailyBriefingEmail`, 10:30 am Mon-Sat IST. It must NEVER re-calculate:
+  `functions/briefing-core.js` runs js/store.js itself in a `vm` sandbox
+  (functions predeploy copies it in) and only renders email HTML (inline
+  styles - email apps ignore classes). If you add a section: add it to
+  `R` + `ORDER` in BOTH js/briefing.js and functions/briefing-core.js.
+  Collections are found automatically (`collectionsNeeded`). Recipients =
+  Employees `briefingEmail` tick. Functions are NOT auto-deployed - the
+  owner runs the deploy from Cloud Shell after every change to functions/
+  or to the briefing logic in store.js (the email uses the store.js copied
+  at deploy time).
+
 ## Saving data: saveRecord, never saveCollection (found 2026-12-11)
 
 - `RevOpsStore.saveCollection()` is LOCAL ONLY (this browser). Any user
@@ -221,6 +278,24 @@ Other sales pages (Quotations, Orders...) only restrict role "staff".
   Service Leads had this bug for months (fixed `0c2b035`, with a one-time
   per-browser upload of old local records). Firestore ids can't contain
   "/" - use `RevOpsStore.firestoreSafeId()`.
+- **Employee IDs can contain "/"** (Aditya staff, e.g. "AT/017"). Never use
+  an Employee ID (or anything built from it) raw as a Firestore doc id -
+  `.doc()` THROWS synchronously, which once broke Send Client after the
+  email went out (2026-12-22). Use `firestoreSafeId()`; bulk sync loops
+  must skip such ids, never throw.
+- **Never call `syncAllToFirestore()` from a page action** (it re-uploads
+  this device's copy of EVERY collection: stale copies overwrite newer
+  data and resurrect deleted records) and never "delete" by filtering +
+  saveCollection - use `deleteRecord`. Found 2026-12-22 (quotations).
+- **Test with real-world data**: long customer names (table width at
+  ~1600px), several product lines, IDs with "/", already-sent records.
+  Tidy samples hid 3 faults the team hit on 2026-12-22.
+- **Admin-SDK data fixes on live**: read collections in small pages
+  (`orderBy(documentId()).limit(25)`), retry a timed-out page smaller,
+  flush writes per section, print progress, and make a re-run able to
+  finish a half-done job (it must not decide "nothing to do" from a
+  record the first run already changed). `quotations` holds attached
+  files inside records and timed out at 300s on 2026-12-22.
 - Never seed fake sample records when Firebase is available
   (`isFirebaseAvailable()`), only in offline mode.
 
@@ -290,6 +365,38 @@ resolveBankLineForCompany/populateCompanyBankSelect` (`js/store.js`) -
 never show one company's account on the other's document, never
 hard-code an account number.
 
+## Covering-letter quotations (LIVE since 2026-12-29)
+
+Verticals 'Service and Parts', 'Onboard', 'Projects' (`QuoteCover.
+coverVerticalOf`) go out as ONE complete PDF built in the browser by
+`js/quotation-cover.js` (`window.QuoteCover`, pdf-lib from jsDelivr +
+html2canvas page images): cover, About us, letter with enclosed-docs index,
+attached PDF/JPG/PNG pages (quotation's + its Lead's own), price, terms,
+signature. Every other vertical keeps the old printout. Owner rules:
+- **One sender everywhere**: letterhead top line, "Prepared By" and the
+  signature ALL show the Quote Owner's own email + mobile (Employees) -
+  a deliberate EXCEPTION to the company-letterhead rule. Logo, address,
+  GSTIN still from `getCompanyLetterhead`. Email domain follows the
+  QUOTATION's company (measuredi.com <-> adityaweighing.com, same name).
+- Total BEFORE GST + "GST 18% extra" (not the grand total).
+- Terms: per-vertical defaults (`defaultTermsText`), editable per quote in
+  the "Terms on the letter" box, saved as `coverTerms` ("Label: value"
+  lines, "- " = bullet). New quote fields: `subjectLine`,
+  `contactDesignation`.
+- Word/Excel can't be merged (no converter - owner chose "save as PDF in
+  Word" + a yellow warning `#quote-cover-word-warning` over a Cloud Run
+  LibreOffice converter). They go as separate attachments.
+- NEVER skip a PDF/photo silently: if one can't be downloaded/read, Send
+  stops and asks (`mergeFailed`). Downloads retry 3x. Browser download needs
+  the Storage bucket CORS setting (see "Storage downloads" below).
+- Send uploads the complete PDF to Storage and attaches it by URL (keeps the
+  function's POST small) + the separate copies (dropped if over 20 MB when
+  already inside the PDF).
+- Text in the PDF is an image (not selectable). html2canvas draws list
+  markers badly - bullets/numbers are inserted as text (`.clq-b`).
+- Owner cares about the LIVE app only for briefing + quotation attachments
+  (demo Storage bucket doesn't even exist) - don't spend effort on demo.
+
 ## Offline working (since 2026-12-14)
 
 - `public/sw.js` is NETWORK-FIRST on purpose (the app changes daily):
@@ -338,6 +445,27 @@ hard-code an account number.
   `main` push. Prefer storing on an existing record when it fits (as the
   Tour Report does) to avoid a rules change.
 
+## Service Ticket equipment lists (owner decision 2026-12-21)
+
+Raise Ticket's Equipment Model = EVERY active product in Master Data →
+Products (`productsMaster`, `buildTicketModelList` in
+`js/service-tickets.js`), never only the customer's installed machines -
+tickets are raised for machines sold years ago. Installed models
+(clientEquipmentMaster / orders / past tickets) come first with "★
+installed here". Never invent a placeholder serial (old `EQ-9000-NEW`
+made unrelated tickets look like repeat defects): unregistered serials
+are typed in (`__type_serial__` option → prompt). In tests, stub
+`window.prompt` inside the page - `newPage()` already handles dialogs,
+a second `page.on('dialog')` crashes the suite.
+
+## Write-ups for the owner (2026-12-21)
+
+When the owner asks for a summary/one-pager of changes, build it from
+PROGRESS.md + `git log origin/main --since=...` (skip Docs/PROGRESS
+commits), in plain business language, as a Claude Doc (create_from_type
+with the Docs type, then the Claude Docs connector) so they can download
+PDF/Word. Record its link in PROGRESS.md.
+
 ## Reminder popups (since 2026-12-14)
 
 Follow-ups Due, Commitments Due and Assigned Service Tickets share one
@@ -359,10 +487,33 @@ own dismiss logic.
   charge failed"). Fix = "Make a payment" (manual, OTP); service resumed
   within hours. Functions (Gmail send, password reset) depend on the same
   billing - suspect it if several server features fail at once.
+- **Budgets, backups, spend caps (set up 2026-12-17)**: budgets already
+  exist under Billing → Budgets & caps (live ₹500/month incl. a forecast
+  alert, demo ₹100; emails go to the billing admin = measuredichennai
+  inbox). Live costs only ~₹50-100/month, so the agreed card fix is to
+  PREPAY by UPI (Transactions → Make a payment), not fight the e-mandate.
+  NEVER enable a "spend cap" - it pauses services = app down for the team.
+  Firestore backups on live: daily (7d) + weekly SUN (14w), created with
+  `gcloud firestore backups schedules create` - check before re-creating
+  (`schedules list`), duplicates double the storage. Runbook + status
+  table: `fde/10-safety-net.md`.
 - **Brevo "unrecognised IP address" = Brevo's Authorized IPs blocking.**
   Cloud Functions' Google IPs change, so never just authorise one IP:
   Brevo → Settings → Security → Authorized IPs → "API keys" must stay
   **Deactivated** (turned off by owner 2026-12-15; SMTP keys also off).
+- **Which route sent an email? Read the SENDER line, never trust "it
+  arrived"** (learned 2026-12-18). Gmail route = the person's own
+  `@measuredi.com` mailbox (and it's in their Sent folder); Brevo backup =
+  `...@<id>.brevosend.com` / "Measure DI Systems & Services". The app
+  falls back to Brevo SILENTLY - the error popup only appears when BOTH
+  fail - so a broken Gmail route can hide for weeks (it did: the Gmail API
+  was never enabled in `measure-di-erp-e79e9` until 2026-12-18). Ask the
+  owner for a screenshot of the sender line when confirming Gmail works.
+- **Brevo refuses the WHOLE email if one CC/BCC address is invalid**
+  ("email is not valid in cc"). All CC/BCC go through
+  `BrevoMailer.cleanEmailList` (js/email-service.js) in both routes; never
+  build an email address by guessing from a person's name - read
+  `employees[].email`.
 - **Record dates are often DD/MM/YYYY** (e.g. quotations `createdDate`):
   never `new Date(str)` on them (Invalid Date → random sort order). Use
   `RevOpsStore._parseAnyDate()`; quotation lists sort with
@@ -379,6 +530,19 @@ own dismiss logic.
   with no GSTIN/code still broke the bank dropdown the day after the
   GSTIN fix. When a "fixed" bug comes back, reproduce the data variants
   (duplicate WITH and WITHOUT GSTIN/code) in a scratch Playwright run.
+- **Values inside inline handlers: always `${jsArg(v)}`** (js/store.js,
+  since 2026-12-17), written WITHOUT quotes around it:
+  `onclick="openX(${jsArg(name)})"`. Never `onclick="fn('${escapeHtml(
+  name)}')"` - the browser decodes `&#39;` back to `'` before running the
+  handler, so "D'Souza" broke 69 buttons ("SyntaxError: missing ) after
+  argument list"). Tests that find buttons by onclick text must expect
+  double quotes (`fn("id")`) - read `getAttribute('onclick')`, not innerHTML.
+- **Security rules (since 2026-12-17)**: only an Admin creates users/{uid}
+  or changes its role/employeeId/approval flags; a login with no users
+  record is NOT `signedIn()`. Never reintroduce a browser-side write of
+  those fields. Emulator test: `fde/tools/rules.test.js` (every line PASS;
+  OPEN = known S2 still to fix). Before a rules deploy that could lock
+  people out, the owner runs `fde/tools/check-user-records.mjs`.
 - **Searchable dropdowns (tom-select) hide an option whose value is ''**
   and just say "No results found" - so a "nothing here" message placed
   as an empty option is invisible. Put such messages in a note under the
@@ -388,9 +552,22 @@ own dismiss logic.
   2026-12-16 for the bank fix); never push the whole claude branch. Use a
   NEW worktree folder name each time - a deleted scratchpad worktree stays
   "registered" (`git worktree prune` first, or pick another path).
+  Such a cherry-pick usually conflicts in the regression-test file (demo-
+  only tests sit next to yours): keep only your own test + list entry, and
+  resolve with Read/Edit (the privacy plugin blocks Bash naming that file).
 - **This chat branch's docs can lag `main`**: `git fetch origin main` and
   edit PROGRESS/CLAUDE on top of `origin/main`, never copy an older
   branch copy over it.
+
+## Storage downloads in the browser need bucket CORS (learned 2026-12-29)
+
+Code that `fetch()`es an attachment's Storage download URL in the browser
+(e.g. `js/quotation-cover.js` merging PDFs) only works if the bucket has a
+CORS config allowing the app's origins (set by the owner in Cloud Shell,
+`gcloud storage buckets update gs://<bucket> --cors-file=cors.json`, BOTH
+projects). Don't "verify" CORS with curl on a non-existent object: error
+replies carry `Access-Control-Allow-Origin: *` even when real files are
+blocked. Email sending is unaffected (the function fetches server-side).
 
 ## Checking the live Firebase site with curl
 
