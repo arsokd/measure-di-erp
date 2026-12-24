@@ -59,6 +59,11 @@
         <!-- Populated dynamically -->
       </div>
 
+      <!-- KRAs not linked to any current employee (Admin repair, 2026-12-24) -->
+      <div id="kra-orphan-panel" class="hidden bg-amber-50 p-5 rounded-2xl border border-amber-300 space-y-3 text-xs">
+        <!-- Populated dynamically by renderOrphanKraPanel() -->
+      </div>
+
       <!-- KRA Table -->
       <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden space-y-4">
         <div class="p-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -117,6 +122,7 @@
             <select id="inp-kra-emp" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
               <!-- Populated dynamically -->
             </select>
+            <p id="inp-kra-emp-orphan-note" class="hidden mt-1 text-[11px] font-semibold text-rose-700"></p>
           </div>
 
           <div>
@@ -291,6 +297,10 @@
 
         window.RevOpsStore.populateCompanySelect('kra-company-filter');
         renderKraTable();
+        // Re-draw when the shared database delivers fresh KRAs/employees
+        // (the "not linked" box must reflect the real data, not the
+        // half-loaded first paint).
+        window.RevOpsStore.onAnySync = renderKraTable;
       }
 
       function renderKraTable() {
@@ -303,6 +313,7 @@
 
         var tbody = document.getElementById('kra-tbody');
         tbody.innerHTML = "";
+        renderOrphanKraPanel();
 
         var filtered = kras.filter(function(k) {
           if (k.employeeId === "E-001") return false; // Business Head excluded from individual KRA targets
@@ -344,6 +355,7 @@
             <td class="py-3 px-4">
               <div class="font-bold text-slate-900">${escapeHtml(empName)}</div>
               <div class="text-[10px] text-slate-500">${escapeHtml(empDesignation)} (${escapeHtml(k.employeeId)})</div>
+              ${!emp && employees.length > 0 ? `<span class="kra-orphan-tag inline-block mt-1 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold text-[9px]" title="No current employee has this ID, so this KRA never reaches anyone's DWM">⚠ Not linked to any employee</span>` : ''}
             </td>
             <td class="py-3 px-4 font-semibold text-indigo-700">${escapeHtml(k.kraName || '')}</td>
             <td class="py-3 px-4">
@@ -364,7 +376,80 @@
         });
       }
 
+      // Admin-only box above the table: KRAs saved under an Employee ID that
+      // no current employee has (e.g. old sample IDs E-002 while the real
+      // record is AT-003). Those people's DWM stays empty and Punch In is
+      // blocked. One row per old ID, suggested person pre-selected (only
+      // when the name match is certain), "Move KRAs" re-links them all.
+      function renderOrphanKraPanel() {
+        var panel = document.getElementById('kra-orphan-panel');
+        if (!panel) return;
+        if (!(window.isLeadershipOrAdmin && window.isLeadershipOrAdmin())) { panel.classList.add('hidden'); return; }
+        var groups = window.RevOpsStore.getOrphanKraGroups();
+        if (groups.length === 0) { panel.classList.add('hidden'); panel.innerHTML = ''; return; }
+        var employees = (window.RevOpsStore.getCollection('employees') || []).filter(function(e) { return e.employeeId && e.employeeId !== 'E-001'; })
+          .slice().sort(function(a, b) { return String(a.fullName || '').localeCompare(String(b.fullName || '')); });
+        var total = groups.reduce(function(s, g) { return s + g.kras.length; }, 0);
+
+        // Keep a choice the admin already made across live re-renders.
+        window._kraOrphanChoice = window._kraOrphanChoice || {};
+        var rows = groups.map(function(g, i) {
+          var selId = 'kra-orphan-target-' + i;
+          var fromNameMatch = !!g.suggestedEmployeeId;
+          if (Object.prototype.hasOwnProperty.call(window._kraOrphanChoice, g.oldId)) { g.suggestedEmployeeId = window._kraOrphanChoice[g.oldId]; fromNameMatch = false; }
+          var options = '<option value="">-- Choose the right person --</option>' + employees.map(function(e) {
+            var inactive = (e.status && String(e.status).toLowerCase() !== 'active') ? ' - inactive' : '';
+            return '<option value="' + escapeHtml(e.employeeId) + '"' + (e.employeeId === g.suggestedEmployeeId ? ' selected' : '') + '>' +
+              escapeHtml((e.fullName || e.employeeId) + ' (' + e.employeeId + ')' + inactive) + '</option>';
+          }).join('');
+          var hint = fromNameMatch
+            ? '<span class="text-emerald-700 font-semibold">Suggested by name - please check.</span>'
+            : g.suggestedEmployeeId ? '' : (g.candidates.length ? '<span class="text-amber-800">Possible: ' + escapeHtml(g.candidates.join(', ')) + '</span>' : '<span class="text-slate-500">No name match - choose the person.</span>');
+          var names = g.kras.map(function(k) { return k.kraName || '(no title)'; });
+          return `
+            <div class="kra-orphan-row bg-white rounded-xl border border-amber-200 p-3 flex flex-col lg:flex-row lg:items-center gap-3">
+              <div class="flex-1 min-w-0">
+                <div class="font-bold text-slate-900">${escapeHtml(g.oldName || 'Unknown name')} <span class="font-mono text-slate-500">(${escapeHtml(g.oldId || 'no ID')})</span> - ${g.kras.length} KRA${g.kras.length === 1 ? '' : 's'}</div>
+                <div class="text-[11px] text-slate-500 truncate" title="${escapeHtml(names.join(', '))}">${escapeHtml(names.join(', '))}</div>
+                <div class="text-[11px] mt-0.5">${hint}</div>
+              </div>
+              <div class="flex items-center gap-2">
+                <select id="${selId}" onchange="window._kraOrphanChoice[${jsArg(g.oldId)}] = this.value" class="px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold max-w-[60vw] sm:max-w-xs">${options}</select>
+                <button onclick="relinkOrphanKras(${jsArg(g.oldId)}, ${jsArg(selId)})" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-lg whitespace-nowrap">Move KRAs</button>
+              </div>
+            </div>`;
+        }).join('');
+
+        panel.innerHTML = `
+          <div>
+            <h3 class="text-sm font-bold text-amber-900">⚠ ${total} KRA${total === 1 ? ' is' : 's are'} not linked to any current employee</h3>
+            <p class="text-amber-900 mt-1">These KRAs are saved under an Employee ID that nobody has now (usually an old ID from the app's first version). The person they were meant for gets an <b>empty DWM</b> and cannot Punch In. Choose the right person for each and click <b>Move KRAs</b> - they then see their daily points the next time they open DWM.</p>
+          </div>
+          <div class="space-y-2">${rows}</div>`;
+        panel.classList.remove('hidden');
+      }
+
+      function relinkOrphanKras(oldId, selectId) {
+        var sel = document.getElementById(selectId);
+        var newId = sel ? sel.value : '';
+        if (!newId) { alert('Please choose the person these KRAs belong to.'); return; }
+        var emp = (window.RevOpsStore.getCollection('employees') || []).find(function(e) { return e.employeeId === newId; });
+        var count = (window.RevOpsStore.getCollection('kraTargets') || []).filter(function(k) { return (k.employeeId || '') === (oldId || ''); }).length;
+        var dups = window.RevOpsStore.getKraRelinkDuplicates(oldId, newId);
+        var msg = 'Move ' + count + ' KRA' + (count === 1 ? '' : 's') + ' from "' + (oldId || 'no ID') + '" to ' + (emp ? emp.fullName : newId) + ' (' + newId + ')?';
+        if (dups.length) {
+          msg += '\n\nNote: ' + (emp ? emp.fullName : newId) + ' already has KRA(s) with the same name: ' + dups.join(', ') +
+            '.\nAfter moving they will have both - delete the extra copy afterwards, or Cancel now.';
+        }
+        if (!confirm(msg)) return;
+        var res = window.RevOpsStore.relinkKrasToEmployee(oldId, newId);
+        renderKraTable();
+        alert(res.moved + ' KRA' + (res.moved === 1 ? '' : 's') + ' moved to ' + (emp ? emp.fullName : newId) + '. Ask them to open DWM again (press F5) - their daily points will be there before Punch In.');
+      }
+
       function openKraModal() {
+        var orphanNote = document.getElementById('inp-kra-emp-orphan-note');
+        if (orphanNote) orphanNote.classList.add('hidden');
         document.getElementById('kra-doc-id').value = "";
         document.getElementById('kra-modal-title').innerText = "Add KRA Target";
 
@@ -400,6 +485,18 @@
         document.getElementById('kra-modal-title').innerText = "Edit KRA Target";
 
         document.getElementById('inp-kra-emp').value = k.employeeId;
+        var orphanNote = document.getElementById('inp-kra-emp-orphan-note');
+        var empList = window.RevOpsStore.getCollection('employees') || [];
+        var linked = empList.some(function(e) { return e.employeeId === k.employeeId; });
+        if (!linked && empList.length > 0) {
+          // The saved ID belongs to nobody - leave the box empty (required)
+          // so Save forces a real person to be picked.
+          document.getElementById('inp-kra-emp').value = '';
+          orphanNote.textContent = '⚠ This KRA is saved under "' + (k.employeeName || 'unknown') + ' (' + (k.employeeId || 'no ID') + ')", which is not a current employee, so it never reaches anyone\'s DWM. Pick the right person above, then Save.';
+          orphanNote.classList.remove('hidden');
+        } else {
+          orphanNote.classList.add('hidden');
+        }
         document.getElementById('inp-kra-name').value = k.kraName;
         document.getElementById('inp-kra-dailycontrol').value = k.dailyControl || '';
         document.getElementById('inp-kra-metric').value = k.kpi || k.targetMetric || '';
