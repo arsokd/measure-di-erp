@@ -700,7 +700,7 @@ async function testOrphanKraRelink(browser) {
       { id: 'emp_t5', employeeId: 'AT-905', fullName: 'Ms. Dipatest Dutta', status: 'Active' }
     ]);
     S.saveCollection('kraTargets', [
-      { id: 'kra_o1', employeeId: 'E-902', employeeName: 'Mr. Testmurugan V', kraName: 'Orders', financialYear: getCurrentFinancialYear(), dailyControl: '1. Visit two customers 2. Follow up open leads' },
+      { id: 'kra_o1', employeeId: 'E-902', employeeName: 'Mr. Testmurugan V', kraName: 'Orders', financialYear: getCurrentFinancialYear(), dailyControl: '1. Visit two customers\n2. Follow up open leads' },
       { id: 'kra_o2', employeeId: 'E-902', employeeName: 'Mr. Testmurugan V', kraName: 'Outstanding', financialYear: getCurrentFinancialYear(), dailyControl: 'Call overdue customers' },
       { id: 'kra_o3', employeeId: 'E-905', employeeName: 'Ms. Dipatest', kraName: 'Marketing', financialYear: getCurrentFinancialYear(), dailyControl: 'Post one campaign' },
       { id: 'kra_o4', employeeId: 'E-916', employeeName: 'Mr. Sivatest Chinnayan', kraName: 'Service', financialYear: getCurrentFinancialYear(), dailyControl: 'Close one ticket' },
