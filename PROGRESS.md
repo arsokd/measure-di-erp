@@ -31,6 +31,21 @@ hashes.
 
 ## Done
 
+### Dummy quotations + leads deleted on LIVE (2026-12-24, owner via Cloud Shell)
+Owner moved all KRAs with the new repair box ("Done, all KRAs moved"), then
+asked to permanently delete dummy records. Done by the owner in Cloud Shell
+with `fde/tools/delete-dummy-records.mjs` (on the claude branch `cd9804e`,
+NOT on main - pushing it to main was refused without an explicit OK; owner
+fetched it with `git show FETCH_HEAD:...` and removed it afterwards).
+Deleted: quotations QT-2026-038 (ABC Tech), QT-2026-036 (EVONITH STEEL),
+QT-2026-035 (Rashmi Metallurgical), QT-ADI-2026-003 (ABC Infra) - one
+revision each; leads LD-2026-6048, LD-2026-1855, LD-ADI-2026-5376 and old
+uploaded leads 187/213/241 (Evonith x3). No linked orders/invoices/other
+quotations. One auditLogs entry ("Owner (Cloud Shell tool)"). Next new
+Measure DI quotation number will be QT-2026-038 again (max + 1) - expected.
+Tool: preview by default, `--apply` deletes only the listed numbers (all
+revisions), reports near-matches + linked records, reads only small fields.
+
 ### Empty DWM / Punch In blocked for Murugan + Dipa - repair tool LIVE (2026-12-24)
 **Owner said "Publish to live" -> cherry-picked alone onto `main` as
 `469068c` + `277e82e`; Firebase deploy + CI green; curl confirms live
