@@ -268,6 +268,44 @@ Other sales pages (Quotations, Orders...) only restrict role "staff".
   or to the briefing logic in store.js (the email uses the store.js copied
   at deploy time).
 
+## Deleting specific live records (owner request 2026-12-24)
+
+- I can't touch live Firestore from here. Two routes: (1) the app's own
+  tools - Quotations list Delete (Admin, per revision row; set Company
+  filter to All for ADI records) and Master Data -> "Delete Leads by
+  Number" (preview + type DELETE); both use `deleteRecord`. (2) Cloud
+  Shell `fde/tools/delete-dummy-records.mjs --quotes "..." --leads "..."`
+  (preview; `--apply` deletes; all revisions; near-matches + linked
+  orders/invoices/AMC/other quotations REPORTED, never deleted; audit
+  entry). It lives on the claude branch only: owner fetches it with
+  `git fetch origin <claude-branch> && git show FETCH_HEAD:fde/tools/
+  delete-dummy-records.mjs > delete-dummy.mjs` inside ~/measure-di-erp
+  (so firebase-admin resolves), then `rm` it. Pushing a non-doc file to
+  `main` without the owner's explicit OK is refused - don't try.
+- Before `--apply`, show the owner the customer names from the preview
+  (and flag "Sent to Customer" / names that look like real clients).
+- Quote numbers are max + 1 per prefix: deleting the highest number means
+  it gets reused by the next quotation - tell the owner.
+- Old bulk-uploaded leads have plain numbers ("187") and ids `lea_...`;
+  newer ones `LD-2026-xxxx` / `lead_...`.
+- Cloud Shell link for the owner:
+  `https://console.cloud.google.com/?project=measure-di-erp-e79e9&cloudshell=true`
+  (account measuredichennai@gmail.com). Local emulator test works with
+  `npx firebase-tools@13 emulators:exec --only firestore --project demo-test`.
+
+## KRAs / DWM are linked by EXACT Employee ID (found 2026-12-24)
+
+DWM fills today's plan from `kraTargets` whose `employeeId` equals the
+person's own ID (`ensureTodayRegularDwmActivities`) - no name fallback.
+Live KRAs were the seed starter KRAs under sample IDs (E-002 Murugan,
+E-004 Subhashini, E-005 Dipa...) while real staff are AT-xxx, so DWM said
+"No KRAs assigned yet" and Punch In was blocked. If a person reports an
+empty DWM though "they have KRAs", compare the ID on the DWM page with the
+ID on the KRA rows first. Fix = KRA page's Admin "not linked" box
+(`getOrphanKraGroups` / `relinkKrasToEmployee`). Never auto-move by name:
+suggestions need a FULL name match (`_namesFullyOverlap`). Any other
+collection keyed by an employee ID can have the same old-ID problem.
+
 ## Saving data: saveRecord, never saveCollection (found 2026-12-11)
 
 - `RevOpsStore.saveCollection()` is LOCAL ONLY (this browser). Any user

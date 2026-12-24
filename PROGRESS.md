@@ -25,8 +25,61 @@ hashes.
   4. Do all staff have @adityaweighing.com mailboxes (Aditya quotes show them)?
 - Older open items unchanged (FDE security fixes S1-S3, backups, Director's
   demo features, Aditya bank account, etc. - see entries below).
+- **Latest chat (dated 2026-12-24 UTC) - all DONE, nothing mid-flight**:
+  (a) KRA "re-link" repair box LIVE (`main` `277e82e`); owner moved ALL old-ID
+  KRAs to the right people -> Murugan/Dipa DWM + Punch In should work. Ask
+  next time: did everyone get their daily DWM points? (b) 4 dummy quotations
+  + 6 dummy leads permanently deleted on live via Cloud Shell (see entries
+  below). Code on the claude branch not on main: only the Cloud Shell
+  delete tool + the Director's demo features.
 
 ## Done
+
+### Dummy quotations + leads deleted on LIVE (2026-12-24, owner via Cloud Shell)
+Owner moved all KRAs with the new repair box ("Done, all KRAs moved"), then
+asked to permanently delete dummy records. Done by the owner in Cloud Shell
+with `fde/tools/delete-dummy-records.mjs` (on the claude branch `cd9804e`,
+NOT on main - pushing it to main was refused without an explicit OK; owner
+fetched it with `git show FETCH_HEAD:...` and removed it afterwards).
+Deleted: quotations QT-2026-038 (ABC Tech), QT-2026-036 (EVONITH STEEL),
+QT-2026-035 (Rashmi Metallurgical), QT-ADI-2026-003 (ABC Infra) - one
+revision each; leads LD-2026-6048, LD-2026-1855, LD-ADI-2026-5376 and old
+uploaded leads 187/213/241 (Evonith x3). No linked orders/invoices/other
+quotations. One auditLogs entry ("Owner (Cloud Shell tool)"). Next new
+Measure DI quotation number will be QT-2026-038 again (max + 1) - expected.
+Tool: preview by default, `--apply` deletes only the listed numbers (all
+revisions), reports near-matches + linked records, reads only small fields.
+
+### Empty DWM / Punch In blocked for Murugan + Dipa - repair tool LIVE (2026-12-24)
+**Owner said "Publish to live" -> cherry-picked alone onto `main` as
+`469068c` + `277e82e`; Firebase deploy + CI green; curl confirms live
+kra-targets.html (`kra-orphan-panel`), store.js and User Guide note.
+Owner's next step: Performance -> KRAs & Target Metrics on live -> yellow
+box -> choose the person for each old ID -> Move KRAs; staff press F5 on
+DWM before Punch In. Ask afterwards: did Murugan/Dipa get their points?**
+Owner screenshots: Murugan (login ID **AT-003**) got "No KRAs assigned yet"
+on DWM and couldn't Punch In; same for Dipa. Cause: every live KRA is saved
+under the FIRST version's sample IDs (Murugan E-002 "Mr. Murugan V",
+Subhashini E-004, Dipa E-005, ...) - these are the seed-data starter KRAs -
+while real staff records use AT-xxx. DWM matches KRAs by exact employeeId,
+so nobody gets them. (Edit on such a KRA shows a blank Employee box = sign
+of an ID nobody has.) Probably affects most of the team.
+- Built (claude `edc9fe8` + test fix `be8e8a3`, CI GREEN; demo `f265ca0`+1,
+  curl-checked on the demo site): KRA page (Admin/Super Admin only) yellow
+  box "N KRAs are not linked to any current employee", one row per old ID
+  with a person dropdown + **Move KRAs** (re-links ID + name via saveRecord,
+  audit entry each). Person pre-selected ONLY on a full name match
+  ("Murugan V" ties Murugan Kumar / Sivakumar Murugan -> not guessed;
+  "Sivakumar Chinnayan" never suggests "Sivakumar Murugan"). Red "Not linked"
+  tag on such rows; Edit leaves Employee empty + warning. User Guide
+  EN/TA/HI; test `testOrphanKraRelink`. Code: `getOrphanKraGroups`,
+  `relinkKrasToEmployee`, `getKraRelinkDuplicates` in js/store.js.
+- Workaround meanwhile (no code): Edit each KRA -> pick the person -> Save.
+- **NEXT**: owner OKs -> cherry-pick `edc9fe8` + `be8e8a3` onto `main` (no
+  rules change needed, kraTargets already writable by admins) -> curl
+  live for "kra-orphan-panel" -> owner opens KRA page on live, moves each
+  old ID to the right person, staff press F5 on DWM before Punch In.
+  Also: this chat's claude branch was merged with main (`ebe7447`).
 
 ### Morning Briefing DAILY EMAIL 10:30 am - DEPLOYED on live (2026-12-23)
 **Briefing numbers check CLOSED (owner 2026-12-29): FY booked = this month
