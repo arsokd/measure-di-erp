@@ -23,6 +23,10 @@ hashes.
      numbers (FY booked, salesperson, overdue).
   3. First real covering-letter quotation send - owner to test to own email.
   4. Do all staff have @adityaweighing.com mailboxes (Aditya quotes show them)?
+  5. NEW (25 Dec): "Revenue = booked orders" change is ON DEMO - owner checks
+     Roadmap / Reports Top Accounts / AOP Growth Pace there, then OK -> main.
+  6. Delete lead LD-ADI-2026-2032 via Cloud Shell - owner was at Step 1/2
+     (preview) of the tool; no screenshot received yet.
 - Older open items unchanged (FDE security fixes S1-S3, backups, Director's
   demo features, Aditya bank account, etc. - see entries below).
 - **Latest chat (dated 2026-12-24 UTC) - all DONE, nothing mid-flight**:
@@ -34,6 +38,26 @@ hashes.
   delete tool + the Director's demo features.
 
 ## Done
+
+### Revenue = BOOKED ORDERS everywhere (not invoices) - ON DEMO, waiting owner OK (2026-12-25 UTC)
+Measure DI team review: revenue must count when the client's confirmed order
+is entered (customised products are invoiced months later; price doesn't
+change). Owner's rules: month = **PO date**, value **before GST**, a
+**Cancelled** order drops out of every month incl. past ones. Found: main
+dashboards (Executive, AOP actuals, K-30, My Scorecard, Monthly Plan,
+Briefing) ALREADY used booked orders since 11 Dec. Still on invoices (now
+switched): Roadmap 14-Point (Trailing-12-Month, Service Revenue % = AMC
+booked / all booked, Top-10 concentration, Consultant-referred %, Export %,
+Top vertical share), AOP Growth Pace baseline, Reports -> Top Accounts.
+New helpers `getBookedRevenueOrders(companyId)` / `getOrderRevenueValue`
+(js/store.js). Kept on invoices on purpose: overdue, receivables, DSO,
+collections. Wording: payment verification = "cash received", not revenue;
+Expenses box "Invoiced So Far". User Guide EN/TA/HI; test
+`testRevenueIsBookedOrders`. claude `9732418` (CI GREEN), demo `afb9eec`
+(curl-checked). **NEXT**: owner checks demo -> OK -> cherry-pick `9732418`
+onto `main` (no rules/Functions change; the briefing email is unaffected).
+Note for owner: the numbers on those cards will JUMP (orders not yet
+invoiced now count) - expected.
 
 ### Dummy quotations + leads deleted on LIVE (2026-12-24, owner via Cloud Shell)
 Owner moved all KRAs with the new repair box ("Done, all KRAs moved"), then
