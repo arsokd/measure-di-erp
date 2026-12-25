@@ -39,7 +39,12 @@ hashes.
 
 ## Done
 
-### Lead counts disagreed (206 vs 448) - FIXED, ON DEMO, waiting owner OK (2026-12-25 UTC)
+### Lead counts disagreed (206 vs 448) - FIXED, LIVE (2026-12-25 UTC)
+**Owner said "Publish to live" -> `main` `b48a5e5` + `fa80d88` (clean
+cherry-pick); Firebase deploy + CI green; curl confirms live store.js /
+dashboard.js / leads.js. Ask owner: do both cards now match, and how many
+leads does the yellow "no readable created date" note list?** Notes below
+written while on demo.
 Owner screenshots (live, Executive Dashboard FY 2026-27): "Number of Leads"
 = 206 (Open 199, Won 2, Trashed 5) but the Sales Funnel = 440 open + 2
 booked + 6 trashed = 448. Cause: the funnel's FY check used
