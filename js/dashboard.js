@@ -513,6 +513,25 @@
         // Leads, Follow-ups, Service Tickets and Service & Spares split
         // (2026-12-11). Counted by the same RevOpsStore helpers the ₹100 Cr
         // Roadmap dashboard uses, so the two pages always agree.
+        // ONE period rule for every lead count on this page (2026-12-25:
+        // "Number of Leads" said 206 while the Sales Funnel said 448 - the
+        // funnel's FY check put every lead with a blank/unreadable created
+        // date into the current FY). Dates are read by
+        // RevOpsStore.getLeadDateKey; a lead with no date is never placed
+        // in a period (listed as "no created date" under the funnel).
+        var leadPeriodTest = function(rangeStart, rangeEnd) {
+          return function(dateStr) {
+            if (rangeStart || rangeEnd) {
+              var d = parseAppDate(dateStr);
+              if (!d) return false;
+              if (rangeStart && d < rangeStart) return false;
+              if (rangeEnd && d > rangeEnd) return false;
+              return true;
+            }
+            if (selectedFy !== 'All') return typeof getFinancialYear === 'function' && getFinancialYear(dateStr) === selectedFy;
+            return true;
+          };
+        };
         try {
           var makeInPeriod = function(rangeStart, rangeEnd) {
             return function(dateStr) {
@@ -550,25 +569,22 @@
         renderVerticalProgress(currRev.verticals, periodSalesTarget, periodServiceTarget, periodProjectsTarget, periodInfo);
 
         // Filter Leads for Pipeline Stage Chart (strictly scoped to selected reporting period date range)
+        var inCurrentLeadPeriod = leadPeriodTest(currStart, currEnd);
+        var periodIsLimited = !!(currStart || currEnd || selectedFy !== 'All');
+        var undatedLeads = [];
         var filteredLeads = rawLeads.filter(function(l) {
-          var leadDateStr = l.createdDate || l.createdAt || l.date;
-          if (selectedFy !== 'All') {
-            var lFy = typeof getFinancialYear === 'function' ? getFinancialYear(leadDateStr) : '2026-27';
-            if (lFy !== selectedFy) return false;
-          }
-          if ((currentPreset !== 'Full' || selectedFy === 'All') && (currStart || currEnd)) {
-            var d = parseAppDate(leadDateStr);
-            if (d) {
-              if (currStart && d < currStart) return false;
-              if (currEnd && d > currEnd) return false;
-            }
-          }
           if (selectedVertical !== 'All') {
             if (classifyVerticalForAopBucket(l.vertical) !== selectedVertical) return false;
           }
           if (selectedEmpId !== 'All' && l.employeeId !== selectedEmpId) return false;
-          return true;
+          var leadKey = window.RevOpsStore.getLeadDateKey(l);
+          if (!leadKey) {
+            if (periodIsLimited) { undatedLeads.push(l); return false; }
+            return true;
+          }
+          return inCurrentLeadPeriod(leadKey);
         });
+        window.dashUndatedLeads = undatedLeads;
 
         // Render Pending Follow-ups Today Widget
         renderPendingFollowups(filteredLeads);
@@ -1523,6 +1539,25 @@
         renderSalesFunnelCard();
       }
 
+      // Leads with a blank/unreadable created date can't be placed in any
+      // period, so neither the funnel nor the Number of Leads card counts
+      // them (they used to be silently counted as this FY by the funnel
+      // only). Listed here so they can be corrected - never given a date.
+      function buildUndatedLeadsNote(list) {
+        if (!list || !list.length) return '';
+        var rows = list.slice(0, 100).map(function(l) {
+          var raw = l.createdDate || l.createdAt || l.date;
+          var rawText = raw === undefined || raw === null || raw === '' ? 'blank' : (typeof raw === 'object' ? 'unreadable' : String(raw));
+          return '<li><span class="font-mono font-bold">' + funnelEsc(l.leadNumber || l.id) + '</span> - ' + funnelEsc(l.customerName || '') +
+            ' <span class="text-amber-700">(created date: ' + funnelEsc(rawText) + ')</span></li>';
+        }).join('');
+        return '<details id="funnel-undated-leads-note" class="mt-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2 text-xs text-amber-900">' +
+          '<summary class="cursor-pointer font-bold">' + list.length + ' lead(s) have no readable created date, so they are not counted in any period (here or in Number of Leads). Click to see them.</summary>' +
+          '<ul class="mt-2 space-y-0.5 max-h-48 overflow-y-auto">' + rows + '</ul>' +
+          (list.length > 100 ? '<div class="mt-1">... and ' + (list.length - 100) + ' more.</div>' : '') +
+          '</details>';
+      }
+
       function onFunnelVerticalChange() {
         renderSalesFunnelCard();
       }
@@ -1566,6 +1601,7 @@
             ' (Postponed and Trashed left out), and how far each one got. Order Received counts as Won.';
           container.innerHTML = buildConversionHtml(m);
         }
+        container.insertAdjacentHTML('beforeend', buildUndatedLeadsNote(filterFunnelLeadsByVertical(window.dashUndatedLeads || [], selectedVertical)));
         renderSalesFunnelKpis(m, mode);
         updateFunnelPills();
 
