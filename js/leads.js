@@ -949,8 +949,12 @@ var currentLeadContacts = [];
 
         var filtered = leads.filter(function(l) {
           if (selectedFy !== 'All') {
-            var leadFy = typeof getFinancialYear === 'function' ? getFinancialYear(l.createdDate || l.createdAt) : '2026-27';
-            if (leadFy !== selectedFy) return false;
+            // Same date reading as the dashboards (2026-12-25). A lead with
+            // no readable created date stays visible under every year (red
+            // "No created date" tag) so it can be found - it used to be
+            // filed silently under the current FY.
+            var leadKey = window.RevOpsStore.getLeadDateKey(l);
+            if (leadKey && typeof getFinancialYear === 'function' && getFinancialYear(leadKey) !== selectedFy) return false;
           }
           if (!canSeeAllLeads && l.employeeId !== myEmpId && l.assignedToEmployeeId !== myEmpId) return false;
           if (selectedFilterEmp !== 'All' && l.employeeId !== selectedFilterEmp) return false;
@@ -1050,7 +1054,7 @@ var currentLeadContacts = [];
           tr.innerHTML = `
             <td class="py-3 px-4">
               <div class="font-black text-indigo-400">${escapeHtml(l.leadNumber || l.id)} ${window.RevOpsStore.companyBadgeHtml(l.companyId)}</div>
-              <div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(l.createdDate || getFormattedToday())}</div>
+              ${window.RevOpsStore.getLeadDateKey(l) ? `<div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(typeof l.createdDate === 'string' && l.createdDate ? l.createdDate : window.RevOpsStore.getLeadDateKey(l))}</div>` : `<div class="text-[10px] font-bold text-rose-600 mt-0.5" title="This lead has no readable created date, so dashboards cannot count it in any period">No created date</div>`}
               <span class="inline-block mt-1 px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(l.leadSource || 'Direct')}</span>
             </td>
             <td class="py-3 px-4">
