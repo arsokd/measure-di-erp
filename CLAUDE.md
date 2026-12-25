@@ -232,6 +232,24 @@ Other sales pages (Quotations, Orders...) only restrict role "staff".
   oldStage)` itself - saveRecord can't see the old stage then. Never
   invent dates for old leads.
 
+## Lead dates and the funnel picture (learned 2026-12-25)
+
+- **Read a lead's created date ONLY with `RevOpsStore.getLeadDateKey(lead)`**
+  ('YYYY-MM-DD' or ''; handles DD/MM, DD-MM, DD.MM, ISO, Firestore
+  Timestamps). Never feed a lead date to `getFinancialYear()` to filter:
+  it returns the CURRENT FY for a blank/unreadable date, which once counted
+  ~240 undated leads as this year (card 206 vs funnel 448). An undated lead
+  is counted in NO period and listed in the funnel's yellow note; the Leads
+  page tags it "No created date" (never shows today's date for it).
+- Undated leads get dates only via Master Data -> "Fix Missing Lead Dates"
+  (owner rule: earliest real trace in 1 Apr-31 Oct 2026, else 01/04/2026),
+  saved with `createdDateEstimated:true` + `createdDateEstimateSource` and
+  shown "(est.)". Never invent dates elsewhere, never present them as real.
+- Sales Funnel is ONE continuous 6-level funnel, a different colour per
+  level, fixed shape (never value-proportional); Order Received + Won are
+  its bottom levels marked "Booked - not part of the open pipeline" (owner
+  2026-12-25). Don't go back to separate boxes.
+
 ## Morning Briefing / "AI agents" (owner decision 2026-12-23)
 
 - Owner wanted AI agents but at ZERO running cost; agreed plan: built-in,
