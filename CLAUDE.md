@@ -194,6 +194,12 @@ Other sales pages (Quotations, Orders...) only restrict role "staff".
   lines are copies: never edit/save them. Used by Executive Dashboard,
   AOP page, K-30 Rollup, My Scorecard, Monthly Plan actuals,
   `getWonOrderShareByCompany`, Roadmap Key Scorecards.
+- **Revenue is recognised at ORDER, never at invoice** (owner 2026-12-25,
+  Measure DI team): month = PO date (`getOrderDate`), value = `orderValue`
+  before GST, only Booked/Won (`isOrderWon`) so a cancelled order drops
+  out of past months too. Use `RevOpsStore.getBookedRevenueOrders(
+  companyId)` + `getOrderRevenueValue(o)`. Never sum invoice `grandTotal`
+  and call it revenue - invoices are only for collections/overdue/DSO/GST.
 - Service & Spares is split Parts / Service / AMC via
   `RevOpsStore.getServiceLine(order)`; Parts/Service come from the Order
   form's required "Parts or Service?" (`serviceLine`, Service and Parts
