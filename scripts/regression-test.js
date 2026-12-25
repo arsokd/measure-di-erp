@@ -746,6 +746,53 @@ async function testRevenueIsBookedOrders(browser) {
   return failures;
 }
 
+// Lead counts agree (2026-12-25): "Number of Leads" said 206 and the Sales
+// Funnel 448 on the same dashboard - the funnel filed every lead with a
+// blank/unreadable created date under the current FY. Now one date reading
+// (getLeadDateKey, any common format + Firestore Timestamp); undated leads
+// are counted nowhere and listed in a yellow note + "No created date" tag.
+async function testLeadCountsAgreeAndUndatedFlagged(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/dashboard.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(500);
+  await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    localStorage.removeItem('selectedCompanyFilter');
+    function mk(id, date, stage) {
+      var l = { id: id, leadNumber: id, customerName: 'LCA ' + id, stage: stage || 'Contacted', status: stage || 'Contacted', employeeId: 'E-001', vertical: 'Sales', estimatedValue: 100000 };
+      if (date !== undefined) l.createdDate = date;
+      return l;
+    }
+    var ts = mk('LCA-4'); ts.createdAt = { seconds: Math.floor(new Date(2026, 8, 5).getTime() / 1000) };
+    S.saveCollection('leads', [mk('LCA-1', '15/06/2026'), mk('LCA-2', '2026-07-10'), mk('LCA-3', '20-08-2026'), ts,
+      mk('LCA-5', ''), mk('LCA-6'), mk('LCA-7', '10/06/2025'), mk('LCA-8', '05/05/2026', 'Order Received')]);
+  });
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForTimeout(1500);
+  const r = await page.evaluate(function () {
+    var fy = document.getElementById('dash-fy-select');
+    if (fy) { fy.value = '2026-27'; if (typeof onFilterChange === 'function') onFilterChange(); }
+    var t = (document.getElementById('kpi-extra-scorecards-grid') || {}).innerText || '';
+    var i = t.indexOf('NUMBER OF');
+    var note = document.getElementById('funnel-undated-leads-note');
+    return { card: t.slice(i, i + 120), funnel: (window.masterFunnelLeads || []).map(function (l) { return l.id; }).sort(), note: note ? note.innerText : '' };
+  });
+  assertEqual(r.funnel, ['LCA-1', 'LCA-2', 'LCA-3', 'LCA-4', 'LCA-8'], 'Sales Funnel: FY 2026-27 leads only (all date formats read), undated + last-year left out', failures);
+  assertTrue(/LEADS\s*[\s\S]*?\n5\n/.test(r.card) || r.card.indexOf('\n5\n') !== -1, 'Number of Leads card = 5, same as the funnel - got ' + r.card.replace(/\n/g, ' | '), failures);
+  assertTrue(r.note.indexOf('2 lead(s) have no readable created date') !== -1 && r.note.indexOf('LCA-5') !== -1 && r.note.indexOf('LCA-6') !== -1, 'Undated leads listed in the yellow note under the funnel - got ' + r.note.replace(/\n/g, ' | '), failures);
+
+  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(1200);
+  const lt = await page.evaluate(function () { var t = document.getElementById('leads-tbody'); return t ? t.innerText : ''; });
+  assertTrue(lt.indexOf('LCA-5') !== -1 && lt.indexOf('No created date') !== -1, 'Leads page: undated lead still listed, tagged "No created date" (not today\'s date)', failures);
+
+  await page.evaluate(function () { window.RevOpsStore.saveCollection('leads', []); });
+  assertTrue(pageErrors.length === 0, 'Lead counts: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
 // KRAs under an old Employee ID (2026-12-24): live KRAs were saved under the
 // first version's sample IDs (E-002 "Mr. Murugan V") while the real staff
 // record is AT-003, so DWM found no KRAs and Punch In was blocked. The KRA
@@ -9506,6 +9553,7 @@ const TESTS = [
   ['Slash Employee ID (AT/017): Send Client / sync never break on a "/" id', testSlashEmployeeIdDoesNotBreakSync],
   ['KRAs under an old Employee ID: admin repair box, safe name suggestions, Move KRAs fills DWM', testOrphanKraRelink],
   ['Revenue = booked orders (PO date, before GST, cancelled drops out) on Roadmap, Reports Top Accounts and AOP Growth Pace - not invoices', testRevenueIsBookedOrders],
+  ['Lead counts agree: Number of Leads card = Sales Funnel; undated leads counted nowhere, listed + tagged "No created date"', testLeadCountsAgreeAndUndatedFlagged],
   ['Quotations: Delete really deletes; action buttons never pushed out of view', testQuoteDeleteAndActionsVisible],
   ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],
   ['Tour Report: outstation claims held until the report is written, past visits by customer', testTourReportOutstationGate],

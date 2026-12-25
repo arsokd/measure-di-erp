@@ -4230,6 +4230,63 @@ Object.assign(window.RevOpsStore, {
   // decision 2026-12-11) - their chasing was never recorded in the app,
   // so counting them as 0 would only drag the average down - and the
   // "based on" counts are returned so the card can say so.
+  // ONE reading of "when was this lead created" (2026-12-25): the Executive
+  // Dashboard's "Number of Leads" card said 206 while the Sales Funnel on
+  // the same page said 448 - the funnel used getFinancialYear(), which
+  // quietly treats a blank/unreadable date as the CURRENT FY, the card
+  // dropped such leads. Now every lead count reads the date here: real
+  // dates in any common format (DD/MM/YYYY, DD-MM-YYYY, YYYY-MM-DD, ISO,
+  // "15 Jun 2025", Firestore Timestamp, Date); anything else = null =
+  // "no date", which is NEVER placed in a period (never invent dates for
+  // old leads) - pages show those leads as "no created date" to fix.
+  getLeadCreatedDate: function(lead) {
+    if (!lead) return null;
+    var cands = [lead.createdDate, lead.createdAt, lead.date];
+    for (var i = 0; i < cands.length; i++) {
+      var d = this._parseFlexibleDate(cands[i]);
+      if (d) return d;
+    }
+    return null;
+  },
+  _parseFlexibleDate: function(v) {
+    if (v === null || v === undefined || v === '') return null;
+    var d = null;
+    if (v instanceof Date) d = new Date(v.getTime());
+    else if (typeof v === 'object') {
+      if (typeof v.toDate === 'function') { try { d = v.toDate(); } catch (e) { d = null; } }
+      else if (typeof v.seconds === 'number') d = new Date(v.seconds * 1000);
+      else if (typeof v._seconds === 'number') d = new Date(v._seconds * 1000);
+    } else if (typeof v === 'number') {
+      d = v > 100000000000 ? new Date(v) : null; // milliseconds only
+    } else {
+      var s = String(v).trim();
+      if (!s) return null;
+      var m = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/.exec(s);
+      var iso = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+      if (m) {
+        var yr = parseInt(m[3], 10); if (yr < 100) yr += 2000;
+        d = new Date(yr, parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+        if (d.getMonth() !== parseInt(m[2], 10) - 1) d = null; // 31/02 etc.
+      } else if (iso && s.length <= 10) {
+        d = new Date(parseInt(iso[1], 10), parseInt(iso[2], 10) - 1, parseInt(iso[3], 10));
+      } else {
+        d = new Date(s);
+      }
+    }
+    if (!d || isNaN(d.getTime())) return null;
+    var y = d.getFullYear();
+    if (y < 2000 || y > 2100) return null;
+    return d;
+  },
+  // 'YYYY-MM-DD' of the lead's created date, or '' when it has none -
+  // the form every page's inPeriod(dateStr) test already reads correctly.
+  getLeadDateKey: function(lead) {
+    var d = this.getLeadCreatedDate(lead);
+    if (!d) return '';
+    var p = function(n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  },
+
   getLeadScorecardMetrics: function(leads, quotations, inPeriod) {
     var self = this;
     var res = { total: 0, open: 0, won: 0, lost: 0, trashed: 0, winRate: null,
@@ -4237,7 +4294,10 @@ Object.assign(window.RevOpsStore, {
     var wonSum = 0, lostSum = 0;
     (leads || []).forEach(function(l) {
       if (!l) return;
-      if (inPeriod && !inPeriod(l.createdDate || l.createdAt || l.date)) return;
+      if (inPeriod) {
+        var key = self.getLeadDateKey(l);
+        if (!key || !inPeriod(key)) return;
+      }
       res.total++;
       var outcome = self.getLeadOutcome(l);
       if (outcome === 'Won') res.won++;
