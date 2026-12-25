@@ -39,6 +39,22 @@ hashes.
 
 ## Done
 
+### Fix Missing Lead Dates tool - ON DEMO, waiting owner OK (2026-12-25 UTC)
+After the lead-count fix, live showed "100 lead(s) have no readable created
+date". Owner: they came in 1 Apr - 31 Oct 2026; chose "earliest real trace"
++ fallback 01/04/2026. Built: Master Data (Admin) red box -> "Fix Missing
+Lead Dates" -> preview (lead, customer, saved now, new estimated date,
+based on) -> Confirm saves ONLY `createdDate` + `createdDateEstimated:true`
++ `createdDateEstimateSource`, one audit entry. Traces (inside the window
+only): follow-up loggedAt, stageDates/stageEnteredAt/wonDate, linked
+quotation createdDate, updatedAt (last edit - an upper bound). Leads page
+"(est.)" tag. claude `ebc1ea4`, demo
+`061fce5`, CI GREEN. **NEXT**: owner OK -> cherry-pick onto main -> owner
+opens LIVE Master Data -> Fix Missing Lead Dates -> checks preview (send
+screenshot) -> Confirm -> funnel note disappears, counts include them.
+After publishing, live funnel/card totals will rise by ~100 (mostly April
+if few traces).
+
 ### Lead counts disagreed (206 vs 448) - FIXED, LIVE (2026-12-25 UTC)
 **Owner said "Publish to live" -> `main` `b48a5e5` + `fa80d88` (clean
 cherry-pick); Firebase deploy + CI green; curl confirms live store.js /
