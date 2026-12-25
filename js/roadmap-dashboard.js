@@ -489,7 +489,32 @@ function _rmPointDefs() {
   var employees = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getCollection('employees') || [], _rmCompany);
   var activeEmployees = employees.filter(function(e) { return e.isActive !== false && e.employeeId !== 'E-001'; });
 
-  function nonCancelledInvoices() { return invoices.filter(function(inv) { return inv.status !== 'Cancelled'; }); }
+  // Revenue = BOOKED orders (owner decision 2026-12-30): a deal counts in
+  // the month of its PO date, at its value before GST, as soon as the
+  // confirmed order is entered - not when the invoice is raised months
+  // later (customised products). Same list as the Executive Dashboard
+  // (orders + AMC orders, status Booked/Won); a cancelled order drops out
+  // of every period automatically.
+  var bookedOrders = window.RevOpsStore.getBookedRevenueOrders(_rmCompany);
+  function bookedInPeriod(period, filters, opts) {
+    opts = opts || {};
+    return bookedOrders.filter(function(o) {
+      if (!_rmInPeriod(window.RevOpsStore.getOrderDate(o), period)) return false;
+      if (!_rmMatchesEmployee(o, filters)) return false;
+      if (!opts.anyVertical && !_rmMatchesVertical(o, filters)) return false;
+      return true;
+    });
+  }
+  // Value counted for one order: the whole order, or only the selected
+  // person's share of the Sales Contribution Split when filtered by person.
+  function bookedValue(o, filters) {
+    if (filters && filters.employeeId) {
+      return window.RevOpsStore.getOrderContributions(o).reduce(function(s, c) {
+        return s + (c.employeeId === filters.employeeId ? c.amount : 0);
+      }, 0);
+    }
+    return window.RevOpsStore.getOrderRevenueValue(o);
+  }
 
   return [
     // ---- Point 1: Nail down baseline & gap ----
@@ -509,17 +534,11 @@ function _rmPointDefs() {
           }
         },
         {
-          cadence: 'Quarterly', label: 'Trailing-12-Month Revenue', format: 'currency', formula: 'Sum of grandTotal on every non-cancelled invoice dated in the trailing 12 months',
+          cadence: 'Quarterly', label: 'Trailing-12-Month Revenue', format: 'currency', formula: 'Sum of booked order value (before GST) with a PO date in the trailing 12 months',
           compute: function(period, filters) {
-            var cutoff = new Date(period.end.getTime() - 365 * 86400000);
+            var window12 = { start: new Date(period.end.getTime() - 365 * 86400000), end: period.end };
             var total = 0;
-            nonCancelledInvoices().forEach(function(inv) {
-              var d = _rmParseDate(inv.invoiceDate);
-              if (!d || d < cutoff || d >= period.end) return;
-              var ord = inv.orderId ? orders.find(function(o) { return o.id === inv.orderId; }) : null;
-              if (!_rmMatchesVertical(ord || inv, filters) || !_rmMatchesEmployee(ord || inv, filters)) return;
-              total += Number(inv.grandTotal) || 0;
-            });
+            bookedInPeriod(window12, filters).forEach(function(o) { total += bookedValue(o, filters); });
             return { value: total, note: '12 months ending ' + period.label };
           }
         }
@@ -559,12 +578,15 @@ function _rmPointDefs() {
           }
         },
         {
-          cadence: 'Quarterly', label: 'Service Revenue % of Total', format: 'percent', formula: 'AMC invoiced value ÷ (Equipment invoiced value + AMC invoiced value) × 100',
+          cadence: 'Quarterly', label: 'Service Revenue % of Total', format: 'percent', formula: 'Booked AMC order value ÷ all booked order value (before GST, PO date in the period) × 100',
           compute: function(period) {
-            var amcInvoices = window.RevOpsStore.filterRecordsByCompany(window.RevOpsStore.getCollection('amcInvoices') || [], _rmCompany);
-            var equip = nonCancelledInvoices().filter(function(i) { return _rmInPeriod(i.invoiceDate, period); }).reduce(function(s, i) { return s + (Number(i.grandTotal) || 0); }, 0);
-            var service = amcInvoices.filter(function(i) { return _rmInPeriod(i.invoiceDate, period); }).reduce(function(s, i) { return s + (Number(i.grandTotal) || 0); }, 0);
-            return { value: (equip + service) > 0 ? (service / (equip + service)) * 100 : 0, note: formatINR(service) + ' service of ' + formatINR(equip + service) };
+            var total = 0, service = 0;
+            bookedInPeriod(period, {}).forEach(function(o) {
+              var v = window.RevOpsStore.getOrderRevenueValue(o);
+              total += v;
+              if (o.isAmcOrder) service += v;
+            });
+            return { value: total > 0 ? (service / total) * 100 : 0, note: formatINR(service) + ' AMC of ' + formatINR(total) };
           }
         }
       ],
@@ -586,15 +608,12 @@ function _rmPointDefs() {
           }
         },
         {
-          cadence: 'Monthly', label: 'Revenue Concentration (Top 10)', format: 'percent', formula: 'Invoiced value from the top 10 customers by revenue ÷ total invoiced value × 100',
+          cadence: 'Monthly', label: 'Revenue Concentration (Top 10)', format: 'percent', formula: 'Booked order value from the top 10 customers ÷ total booked order value (before GST) × 100',
           compute: function(period, filters) {
             var byCustomer = {};
-            nonCancelledInvoices().forEach(function(inv) {
-              if (!_rmInPeriod(inv.invoiceDate, period)) return;
-              var ord = inv.orderId ? orders.find(function(o) { return o.id === inv.orderId; }) : null;
-              if (!_rmMatchesEmployee(ord || inv, filters) || !_rmMatchesVertical(ord || inv, filters)) return;
-              var name = inv.customerName || 'Unknown';
-              byCustomer[name] = (byCustomer[name] || 0) + (Number(inv.grandTotal) || 0);
+            bookedInPeriod(period, filters).forEach(function(o) {
+              var name = String(o.customerName || 'Unknown').trim() || 'Unknown';
+              byCustomer[name] = (byCustomer[name] || 0) + bookedValue(o, filters);
             });
             var vals = Object.keys(byCustomer).map(function(k) { return byCustomer[k]; }).sort(function(a, b) { return b - a; });
             var total = vals.reduce(function(s, v) { return s + v; }, 0);
@@ -733,16 +752,13 @@ function _rmPointDefs() {
       title: 'Consultant Network (Steel, Cement, Copper, Aluminium, Zinc, Power)',
       metrics: [
         {
-          cadence: 'Monthly', label: 'Consultant-Referred Revenue %', format: 'percent', formula: 'Invoiced value of Orders with a Referred By consultant set ÷ total invoiced value × 100',
+          cadence: 'Monthly', label: 'Consultant-Referred Revenue %', format: 'percent', formula: 'Booked value of Orders with a Referred By consultant set ÷ total booked order value (before GST) × 100',
           compute: function(period, filters) {
             var revFromConsultants = 0, totalRev = 0;
-            nonCancelledInvoices().forEach(function(inv) {
-              if (!_rmInPeriod(inv.invoiceDate, period)) return;
-              var ord = inv.orderId ? orders.find(function(o) { return o.id === inv.orderId; }) : null;
-              if (!_rmMatchesEmployee(ord || inv, filters) || !_rmMatchesVertical(ord || inv, filters)) return;
-              var val = Number(inv.grandTotal) || 0;
+            bookedInPeriod(period, filters).forEach(function(o) {
+              var val = bookedValue(o, filters);
               totalRev += val;
-              if (((ord && ord.referredBy) || '').trim() !== '') revFromConsultants += val;
+              if (String(o.referredBy || '').trim() !== '') revFromConsultants += val;
             });
             return { value: totalRev > 0 ? (revFromConsultants / totalRev) * 100 : 0, note: formatINR(revFromConsultants) + ' of ' + formatINR(totalRev) };
           }
@@ -772,16 +788,13 @@ function _rmPointDefs() {
       title: 'Export Revenue',
       metrics: [
         {
-          cadence: 'Monthly', label: 'Export Revenue %', format: 'percent', formula: 'Invoiced value in a non-INR currency ÷ total invoiced value × 100',
+          cadence: 'Monthly', label: 'Export Revenue %', format: 'percent', formula: 'Booked order value in a non-INR currency ÷ total booked order value (before GST) × 100',
           compute: function(period, filters) {
             var exportRev = 0, totalRev = 0;
-            nonCancelledInvoices().forEach(function(inv) {
-              if (!_rmInPeriod(inv.invoiceDate, period)) return;
-              var ord = inv.orderId ? orders.find(function(o) { return o.id === inv.orderId; }) : null;
-              if (!_rmMatchesEmployee(ord || inv, filters) || !_rmMatchesVertical(ord || inv, filters)) return;
-              var val = Number(inv.grandTotal) || 0;
+            bookedInPeriod(period, filters).forEach(function(o) {
+              var val = bookedValue(o, filters);
               totalRev += val;
-              if (((ord && ord.currency) || inv.currency || 'INR') !== 'INR') exportRev += val;
+              if ((o.currency || 'INR') !== 'INR') exportRev += val;
             });
             var enquiries = leads.filter(function(l) { return _rmInPeriod(l.createdDate, period) && (l.currency || 'INR') !== 'INR' && _rmMatchesEmployee(l, filters) && _rmMatchesVertical(l, filters); }).length;
             return { value: totalRev > 0 ? (exportRev / totalRev) * 100 : 0, note: enquiries + ' export enquir(ies) this period' };
@@ -796,19 +809,16 @@ function _rmPointDefs() {
       title: 'Product Lines & OEM',
       metrics: [
         {
-          cadence: 'Monthly', label: 'Top Vertical Revenue Share', format: 'percent', formula: 'Invoiced value of the single largest Vertical this period ÷ total invoiced value × 100',
+          cadence: 'Monthly', label: 'Top Vertical Revenue Share', format: 'percent', formula: 'Booked order value of the single largest Vertical this period ÷ total booked order value (before GST) × 100',
           compute: function(period, filters) {
             var byVertical = {};
-            nonCancelledInvoices().forEach(function(inv) {
-              if (!_rmInPeriod(inv.invoiceDate, period)) return;
-              var ord = inv.orderId ? orders.find(function(o) { return o.id === inv.orderId; }) : null;
-              if (!_rmMatchesEmployee(ord || inv, filters)) return;
-              var v = (ord && ord.vertical) || 'Unspecified';
+            bookedInPeriod(period, filters, { anyVertical: true }).forEach(function(o) {
+              var v = o.vertical || 'Unspecified';
               if (filters.vertical && v !== filters.vertical) return;
-              byVertical[v] = (byVertical[v] || 0) + (Number(inv.grandTotal) || 0);
+              byVertical[v] = (byVertical[v] || 0) + bookedValue(o, filters);
             });
             var vals = Object.keys(byVertical);
-            if (vals.length === 0) return { value: null, note: 'No invoiced revenue this period' };
+            if (vals.length === 0) return { value: null, note: 'No booked orders this period' };
             var total = vals.reduce(function(s, k) { return s + byVertical[k]; }, 0);
             var top = vals.sort(function(a, b) { return byVertical[b] - byVertical[a]; })[0];
             return { value: total > 0 ? (byVertical[top] / total) * 100 : 0, note: top + ': ' + formatINR(byVertical[top]) };

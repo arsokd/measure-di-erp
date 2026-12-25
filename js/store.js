@@ -3975,6 +3975,28 @@ Object.assign(window.RevOpsStore, {
     return orders.concat(amcLines);
   },
 
+  // ============ REVENUE = BOOKED ORDERS (owner decision 2026-12-30) ============
+  // Revenue is recognised when the client's confirmed order is entered,
+  // NOT when the invoice is raised (products are customised; invoicing can
+  // be months later, the price does not change). Rules:
+  //  - month = the order's PO date (getOrderDate),
+  //  - value = order value BEFORE GST (orderValue),
+  //  - only status Booked/Won (isOrderWon) - a cancelled order drops out of
+  //    every period, past months included, automatically.
+  // Every "revenue" number in the app must come from these two helpers
+  // (or getRevenueOrders + isOrderWon). Invoices are still used for
+  // collections / overdue / receivables / GST - those are not "revenue".
+  getBookedRevenueOrders: function(companyId) {
+    var self = this;
+    var list = this.getRevenueOrders();
+    if (companyId) list = this.filterRecordsByCompany(list, companyId);
+    return list.filter(function(o) { return self.isOrderWon(o); });
+  },
+  getOrderRevenueValue: function(order) {
+    if (!order) return 0;
+    return Number(order.orderValue || order.value) || 0;
+  },
+
   // Which Service & Spares revenue line an order belongs to: 'AMC' (an
   // AMC Order), 'Parts' or 'Service' (picked on the Order form / the
   // Orders bulk template's serviceLine column), 'Unmarked' (a Service and
