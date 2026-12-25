@@ -794,6 +794,62 @@ async function testLeadCountsAgreeAndUndatedFlagged(browser) {
   return failures;
 }
 
+// Fix Missing Lead Dates (2026-12-25, owner: undated leads came in between
+// 1 Apr and 31 Oct 2026): Master Data tool previews an ESTIMATED date per
+// lead = earliest real trace inside the window (follow-up, quotation, last
+// edit), else 01/04/2026; Confirm saves only createdDate + estimated flags,
+// leaves dated leads alone, writes one audit entry; Leads page shows (est.).
+async function testFixMissingLeadDates(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  page.removeAllListeners('dialog');
+  page.on('dialog', async function (d) { await d.accept().catch(function () {}); });
+  await page.goto(BASE_URL + '/master-data.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(500);
+  await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    S.saveCollection('leads', [
+      { id: 'fx1', leadNumber: 'FX-1', customerName: 'FX Followup', createdDate: '', followUpHistory: [{ loggedAt: '2026-08-12T10:00:00Z' }, { loggedAt: '2026-07-03T10:00:00Z' }], updatedAt: '2026-12-01T00:00:00Z' },
+      { id: 'fx2', leadNumber: 'FX-2', customerName: 'FX Quote' },
+      { id: 'fx3', leadNumber: 'FX-3', customerName: 'FX Late Edit', updatedAt: '2026-12-20T00:00:00Z' },
+      { id: 'fx4', leadNumber: 'FX-4', customerName: 'FX Window Edit', updatedAt: '2026-09-15T08:00:00Z' },
+      { id: 'fx5', leadNumber: 'FX-5', customerName: 'FX Dated', createdDate: '10/05/2026' }
+    ]);
+    S.saveCollection('quotations', [{ id: 'fxq1', leadId: 'fx2', quoteNumber: 'QT-FX', createdDate: '21/06/2026', items: [] }]);
+  });
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForTimeout(800);
+  await page.evaluate(function () { openFixLeadDatesModal(); });
+  const preview = await page.locator('#fix-lead-dates-tbody').innerText();
+  assertTrue(/FX-1[\s\S]*03\/07\/2026[\s\S]*first follow-up/.test(preview), 'Fix dates preview: FX-1 = its EARLIEST follow-up (03/07/2026)', failures);
+  assertTrue(/FX-2[\s\S]*21\/06\/2026[\s\S]*first quotation/.test(preview), 'Fix dates preview: FX-2 = its quotation date', failures);
+  assertTrue(/FX-3[\s\S]*01\/04\/2026[\s\S]*fallback/.test(preview), 'Fix dates preview: FX-3 (only trace outside the window) = fallback 01/04/2026', failures);
+  assertTrue(/FX-4[\s\S]*15\/09\/2026/.test(preview), 'Fix dates preview: FX-4 = its edit date inside the window', failures);
+  assertTrue(preview.indexOf('FX-5') === -1, 'Fix dates preview: an already dated lead is not listed', failures);
+  const savedBefore = await page.evaluate(function () { return window.RevOpsStore.getCollection('leads').filter(function (l) { return l.createdDateEstimated; }).length; });
+  assertEqual(savedBefore, 0, 'Fix dates: nothing saved before Confirm', failures);
+  await page.click('#btn-apply-fix-lead-dates');
+  await page.waitForTimeout(300);
+  const after = await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    var by = {}; S.getCollection('leads').forEach(function (l) { by[l.id] = { d: l.createdDate, est: !!l.createdDateEstimated }; });
+    return { by: by, left: S.buildLeadDateFixPlan().length, audit: (S.getCollection('auditLogs') || []).filter(function (a) { return /Created Date Estimated/.test(JSON.stringify(a)); }).length };
+  });
+  assertEqual(after.by.fx1, { d: '03/07/2026', est: true }, 'Fix dates: FX-1 saved + marked estimated', failures);
+  assertEqual(after.by.fx3, { d: '01/04/2026', est: true }, 'Fix dates: FX-3 saved with fallback', failures);
+  assertEqual(after.by.fx5, { d: '10/05/2026', est: false }, 'Fix dates: dated lead untouched', failures);
+  assertEqual(after.left, 0, 'Fix dates: nothing left to fix afterwards', failures);
+  assertEqual(after.audit, 1, 'Fix dates: one Audit Trail entry', failures);
+  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(1000);
+  const lt = await page.evaluate(function () { var t = document.getElementById('leads-tbody'); return t ? t.innerText : ''; });
+  assertTrue(/03\/07\/2026 \(est\.\)/.test(lt), 'Leads page: estimated date shown with "(est.)"', failures);
+  await page.evaluate(function () { window.RevOpsStore.saveCollection('leads', []); window.RevOpsStore.saveCollection('quotations', []); });
+  assertTrue(pageErrors.length === 0, 'Fix dates: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
 // KRAs under an old Employee ID (2026-12-24): live KRAs were saved under the
 // first version's sample IDs (E-002 "Mr. Murugan V") while the real staff
 // record is AT-003, so DWM found no KRAs and Punch In was blocked. The KRA
@@ -9555,6 +9611,7 @@ const TESTS = [
   ['KRAs under an old Employee ID: admin repair box, safe name suggestions, Move KRAs fills DWM', testOrphanKraRelink],
   ['Revenue = booked orders (PO date, before GST, cancelled drops out) on Roadmap, Reports Top Accounts and AOP Growth Pace - not invoices', testRevenueIsBookedOrders],
   ['Lead counts agree: Number of Leads card = Sales Funnel; undated leads counted nowhere, listed + tagged "No created date"', testLeadCountsAgreeAndUndatedFlagged],
+  ['Fix Missing Lead Dates: preview of estimated dates (earliest trace in 1 Apr-31 Oct 2026, else 01/04/2026), Confirm saves + audit, (est.) tag', testFixMissingLeadDates],
   ['Quotations: Delete really deletes; action buttons never pushed out of view', testQuoteDeleteAndActionsVisible],
   ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],
   ['Tour Report: outstation claims held until the report is written, past visits by customer', testTourReportOutstationGate],

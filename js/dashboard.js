@@ -1555,6 +1555,7 @@
           '<summary class="cursor-pointer font-bold">' + list.length + ' lead(s) have no readable created date, so they are not counted in any period (here or in Number of Leads). Click to see them.</summary>' +
           '<ul class="mt-2 space-y-0.5 max-h-48 overflow-y-auto">' + rows + '</ul>' +
           (list.length > 100 ? '<div class="mt-1">... and ' + (list.length - 100) + ' more.</div>' : '') +
+          '<div class="mt-2 font-semibold">Admin: Master Data &rarr; Fix Missing Lead Dates gives them estimated dates (with a preview first).</div>' +
           '</details>';
       }
 
