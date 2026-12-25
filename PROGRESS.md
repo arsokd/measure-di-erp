@@ -39,6 +39,25 @@ hashes.
 
 ## Done
 
+### Lead counts disagreed (206 vs 448) - FIXED, ON DEMO, waiting owner OK (2026-12-25 UTC)
+Owner screenshots (live, Executive Dashboard FY 2026-27): "Number of Leads"
+= 206 (Open 199, Won 2, Trashed 5) but the Sales Funnel = 440 open + 2
+booked + 6 trashed = 448. Cause: the funnel's FY check used
+`getFinancialYear()`, which returns the CURRENT FY ('2026-27') for a
+blank/unreadable date, so ~240 leads with no readable created date (very
+likely old bulk uploads - the Leads page even showed them with TODAY's
+date) were counted as this year; the card dropped them. Fix: one date
+reading `RevOpsStore.getLeadCreatedDate / getLeadDateKey` (DD/MM/YYYY,
+DD-MM-YYYY, YYYY-MM-DD, ISO, Firestore Timestamp) for the card, funnel,
+Roadmap lead scorecards and Leads page FY filter; undated leads counted in
+NO period, listed in a yellow note under the funnel
+(`#funnel-undated-leads-note`), red "No created date" tag on Leads page
+(still listed under every FY). Expect live: both cards ~206, note ~240.
+claude `ae3fde5` + test fix `66098d4` (CI GREEN), demo `c84f3f0`+`66098d4`.
+**NEXT**: owner OK -> cherry-pick both onto main. Then decide how to fix
+the undated leads' dates (need the real dates - from the original upload
+sheet? never invent) - created date is NOT editable on the lead form.
+
 ### Revenue = BOOKED ORDERS everywhere (not invoices) - LIVE (2026-12-25 UTC)
 **Owner said "Publish to live" -> cherry-picked alone onto `main` as
 `a978e7f` (no conflict); Firebase deploy + CI green; curl confirms live
