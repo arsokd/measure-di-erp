@@ -39,6 +39,15 @@ hashes.
 
 ## Done
 
+### Sales Funnel = one continuous funnel - ON DEMO, waiting owner OK (2026-12-25 UTC)
+Owner: funnel looked "split" (4 separate trapezoids + 2 booked boxes);
+wanted a real funnel, different colour per level. Both tabs now draw ONE
+continuous 6-level funnel (`funnelSliceHtml`, `FUNNEL_LEVEL_WIDTHS` in
+js/dashboard.js), colours blue/violet/cyan/amber/magenta/green; Order
+Received + Won are the bottom 2 levels labelled "Booked - not part of the
+open pipeline". Numbers unchanged. Phones: side details hidden. claude
+`27dbfab`, demo `7ab9fbd`, CI GREEN. NEXT: owner OK -> cherry-pick to main.
+
 ### Fix Missing Lead Dates tool - LIVE, owner to run it (2026-12-25 UTC)
 **Owner said "Publish to live" -> `main` `2ad7c8c`; Firebase deploy + CI
 green; curl confirms live master-data.html + store.js. Owner still has to
