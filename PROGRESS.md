@@ -11,7 +11,20 @@ hashes.
 
 ---
 
-## Where things stand at end of 2026-12-29 (read this first)
+## Latest chat (2026-12-25 UTC) - all DONE and LIVE, nothing mid-flight
+In plain words: (1) revenue now counts when the ORDER is booked (PO date,
+before GST, cancelled orders drop out) on every page; (2) "Number of Leads"
+and the Sales Funnel now agree (one shared lead-date reading); (3) new
+Master Data tool "Fix Missing Lead Dates" - owner RAN it on live, ~100
+undated leads got ESTIMATED dates (shown "(est.)"); (4) Sales Funnel is
+now one continuous 6-colour funnel; (5) lead LD-ADI-2026-2032 deleted via
+Cloud Shell. Wrote the owner a client-friendly explanation of the funnel.
+Ask next time: does the team agree with the revenue numbers (item 5
+below)? Funnel shows 464 of 477 open deals still at "Contacted" and 213
+stuck > 90 days - a sales-process issue to raise with the team, not a bug.
+No new bugs found and left open.
+
+## Where things stood at end of 2026-12-29 (read this first)
 - **Live and working**: Morning Briefing page + daily 10:30 email (owner
   received it; goes to owner + CC measuredichennai@gmail.com); covering-letter
   quotation (one complete PDF, drawing merges after the owner set Storage
@@ -51,15 +64,13 @@ continuous 6-level funnel (`funnelSliceHtml`, `FUNNEL_LEVEL_WIDTHS` in
 js/dashboard.js), colours blue/violet/cyan/amber/magenta/green; Order
 Received + Won are the bottom 2 levels labelled "Booked - not part of the
 open pipeline". Numbers unchanged. Phones: side details hidden. claude
-`27dbfab`, demo `7ab9fbd`, CI GREEN. NEXT: owner OK -> cherry-pick to main.
+`27dbfab`, demo `7ab9fbd`, CI GREEN.
 
 ### Fix Missing Lead Dates tool - LIVE AND RUN by owner (2026-12-25 UTC)
 **Owner confirmed they ran it on live (dates fixed). Their next funnel
 screenshot had no undated-leads note: 477 open + 2 booked + 7 trashed.
 Those ~100 leads carry `createdDateEstimated:true` (Leads page "(est.)").**
-**Owner said "Publish to live" -> `main` `2ad7c8c`; Firebase deploy + CI
-green; curl confirms live master-data.html + store.js. Owner still has to
-RUN it (preview screenshot first, then Confirm).**
+Published: `main` `2ad7c8c`; Firebase deploy + CI green.
 After the lead-count fix, live showed "100 lead(s) have no readable created
 date". Owner: they came in 1 Apr - 31 Oct 2026; chose "earliest real trace"
 + fallback 01/04/2026. Built: Master Data (Admin) red box -> "Fix Missing
@@ -69,18 +80,14 @@ based on) -> Confirm saves ONLY `createdDate` + `createdDateEstimated:true`
 only): follow-up loggedAt, stageDates/stageEnteredAt/wonDate, linked
 quotation createdDate, updatedAt (last edit - an upper bound). Leads page
 "(est.)" tag. claude `ebc1ea4`, demo
-`061fce5`, CI GREEN. **NEXT**: owner OK -> cherry-pick onto main -> owner
-opens LIVE Master Data -> Fix Missing Lead Dates -> checks preview (send
-screenshot) -> Confirm -> funnel note disappears, counts include them.
-After publishing, live funnel/card totals will rise by ~100 (mostly April
-if few traces).
+`061fce5`, CI GREEN. Leads with no trace got 01/04/2026, so April's
+lead count looks high - tell the client if asked.
 
 ### Lead counts disagreed (206 vs 448) - FIXED, LIVE (2026-12-25 UTC)
 **Owner said "Publish to live" -> `main` `b48a5e5` + `fa80d88` (clean
 cherry-pick); Firebase deploy + CI green; curl confirms live store.js /
-dashboard.js / leads.js. Ask owner: do both cards now match, and how many
-leads does the yellow "no readable created date" note list?** Notes below
-written while on demo.
+dashboard.js / leads.js. The note then listed 100 undated leads (fixed by
+the tool above).** Notes below written while on demo.
 Owner screenshots (live, Executive Dashboard FY 2026-27): "Number of Leads"
 = 206 (Open 199, Won 2, Trashed 5) but the Sales Funnel = 440 open + 2
 booked + 6 trashed = 448. Cause: the funnel's FY check used
