@@ -39,7 +39,10 @@ hashes.
 
 ## Done
 
-### Fix Missing Lead Dates tool - ON DEMO, waiting owner OK (2026-12-25 UTC)
+### Fix Missing Lead Dates tool - LIVE, owner to run it (2026-12-25 UTC)
+**Owner said "Publish to live" -> `main` `2ad7c8c`; Firebase deploy + CI
+green; curl confirms live master-data.html + store.js. Owner still has to
+RUN it (preview screenshot first, then Confirm).**
 After the lead-count fix, live showed "100 lead(s) have no readable created
 date". Owner: they came in 1 Apr - 31 Oct 2026; chose "earliest real trace"
 + fallback 01/04/2026. Built: Master Data (Admin) red box -> "Fix Missing
