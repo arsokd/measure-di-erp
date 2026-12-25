@@ -5,19 +5,20 @@ document.addEventListener('DOMContentLoaded', function() {
         }
       });
 
-      // Trailing-12-month revenue = sum of non-cancelled Invoice grandTotal
-      // over the last 365 days - the same baseline Focus Point 1's Quarterly
-      // metric reads off the K-30 Rollup Report, computed fresh here rather
-      // than imported from it so this card works standalone.
+      // Trailing-12-month revenue = booked order value (before GST) with a
+      // PO date in the last 365 days (owner decision 2026-12-30: revenue
+      // counts at order acceptance, not at invoicing) - same rule as the
+      // Roadmap dashboard's Trailing-12-Month card. All companies (the
+      // ₹100 Cr goal is for the group).
       function computeTrailing12MonthRevenue() {
-        var invoices = window.RevOpsStore.getCollection('invoices') || [];
+        var store = window.RevOpsStore;
         var cutoff = new Date();
         cutoff.setDate(cutoff.getDate() - 365);
-        return invoices.reduce(function(sum, inv) {
-          if (inv.status === 'Cancelled') return sum;
-          var d = inv.invoiceDate ? new Date(inv.invoiceDate) : null;
-          if (!d || isNaN(d.getTime()) || d < cutoff) return sum;
-          return sum + (Number(inv.grandTotal) || 0);
+        var now = new Date();
+        return store.getBookedRevenueOrders('All').reduce(function(sum, o) {
+          var d = store._parseAnyDate(store.getOrderDate(o));
+          if (!d || isNaN(d.getTime()) || d < cutoff || d > now) return sum;
+          return sum + store.getOrderRevenueValue(o);
         }, 0);
       }
 
@@ -36,7 +37,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         var baseline = computeTrailing12MonthRevenue();
         if (baseline <= 0) {
-          display.innerText = 'No invoiced revenue yet to calculate from';
+          display.innerText = 'No booked orders in the last 12 months to calculate from';
           return;
         }
 
