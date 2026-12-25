@@ -23,8 +23,8 @@ hashes.
      numbers (FY booked, salesperson, overdue).
   3. First real covering-letter quotation send - owner to test to own email.
   4. Do all staff have @adityaweighing.com mailboxes (Aditya quotes show them)?
-  5. NEW (25 Dec): "Revenue = booked orders" change is ON DEMO - owner checks
-     Roadmap / Reports Top Accounts / AOP Growth Pace there, then OK -> main.
+  5. NEW (25 Dec): "Revenue = booked orders" is LIVE (`main` a978e7f) - ask
+     the team whether Roadmap / Top Accounts / Growth Pace look right.
   6. Delete lead LD-ADI-2026-2032 via Cloud Shell - owner was at Step 1/2
      (preview) of the tool; no screenshot received yet.
 - Older open items unchanged (FDE security fixes S1-S3, backups, Director's
@@ -39,7 +39,12 @@ hashes.
 
 ## Done
 
-### Revenue = BOOKED ORDERS everywhere (not invoices) - ON DEMO, waiting owner OK (2026-12-25 UTC)
+### Revenue = BOOKED ORDERS everywhere (not invoices) - LIVE (2026-12-25 UTC)
+**Owner said "Publish to live" -> cherry-picked alone onto `main` as
+`a978e7f` (no conflict); Firebase deploy + CI green; curl confirms live
+store.js / reports / AOP / roadmap / User Guide. Ask the team: do the
+Roadmap / Top Accounts / Growth Pace numbers look right? (They jump up -
+un-invoiced orders now count.)** Notes below written while on demo.
 Measure DI team review: revenue must count when the client's confirmed order
 is entered (customised products are invoiced months later; price doesn't
 change). Owner's rules: month = **PO date**, value **before GST**, a
