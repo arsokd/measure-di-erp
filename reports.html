@@ -173,7 +173,7 @@
       <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden space-y-4">
         <div class="p-6 border-b border-slate-200">
           <h2 class="text-lg font-bold text-slate-900">Top Accounts &amp; Revenue Concentration</h2>
-          <p class="text-xs text-slate-500">Top-10 customers by invoiced revenue (all non-cancelled Invoices, all time) and what share of total revenue they represent</p>
+          <p class="text-xs text-slate-500">Top-10 customers by booked revenue (all Booked orders incl. AMC, value before GST, all time) and what share of total revenue they represent</p>
         </div>
         <div class="p-6" id="reports-topaccounts-summary"></div>
         <div class="overflow-x-auto">
@@ -182,8 +182,8 @@
               <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <th class="py-3 px-4">Rank</th>
                 <th class="py-3 px-4">Customer</th>
-                <th class="py-3 px-4 text-right">Invoiced Revenue (Rs.)</th>
-                <th class="py-3 px-4 text-right">Invoice Count</th>
+                <th class="py-3 px-4 text-right">Booked Revenue (Rs.)</th>
+                <th class="py-3 px-4 text-right">Order Count</th>
                 <th class="py-3 px-4 text-right">% of Total</th>
               </tr>
             </thead>
@@ -429,12 +429,13 @@
 
       // ============ Focus Point 3: Top Accounts & Revenue Concentration ============
       function renderTopAccountsReport() {
-        var invoices = (window.RevOpsStore.getCollection('invoices') || []).filter(function(inv) { return inv.status !== 'Cancelled'; });
+        // Revenue = booked orders (owner decision 2026-12-30), not invoices.
+        var store = window.RevOpsStore;
         var byCustomer = {};
-        invoices.forEach(function(inv) {
-          var name = inv.customerName || 'Unknown';
+        store.getBookedRevenueOrders('All').forEach(function(o) {
+          var name = String(o.customerName || 'Unknown').trim() || 'Unknown';
           if (!byCustomer[name]) byCustomer[name] = { revenue: 0, count: 0 };
-          byCustomer[name].revenue += Number(inv.grandTotal) || 0;
+          byCustomer[name].revenue += store.getOrderRevenueValue(o);
           byCustomer[name].count += 1;
         });
         var totalRevenue = Object.keys(byCustomer).reduce(function(s, k) { return s + byCustomer[k].revenue; }, 0);
@@ -447,7 +448,7 @@
 
         document.getElementById('reports-topaccounts-summary').innerHTML =
           '<div class="text-2xl font-black text-slate-900">' + concentrationPct + '%</div>' +
-          '<div class="text-xs text-slate-500">of all invoiced revenue (' + formatINR(totalRevenue) + ') comes from these Top-10 accounts</div>';
+          '<div class="text-xs text-slate-500">of all booked revenue (' + formatINR(totalRevenue) + ') comes from these Top-10 accounts</div>';
 
         document.getElementById('reports-topaccounts-tbody').innerHTML = top10.map(function(c, i) {
           var pct = totalRevenue > 0 ? ((c.revenue / totalRevenue) * 100).toFixed(1) : '0.0';
@@ -458,7 +459,7 @@
             '<td class="py-2 px-4 text-right">' + c.count + '</td>' +
             '<td class="py-2 px-4 text-right">' + pct + '%</td>' +
             '</tr>';
-        }).join('') || '<tr><td colspan="5" class="py-6 px-4 text-center text-slate-400">No invoiced revenue yet.</td></tr>';
+        }).join('') || '<tr><td colspan="5" class="py-6 px-4 text-center text-slate-400">No booked orders yet.</td></tr>';
       }
 
       // ============ Focus Point 5: New-Hire Ramp Time ============

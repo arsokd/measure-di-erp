@@ -682,6 +682,70 @@ async function testMorningBriefingEmail(browser) {
   return failures;
 }
 
+// Revenue = BOOKED orders (owner decision 2026-12-30): revenue counts when the
+// confirmed order is entered (PO date month, value before GST), not when the
+// invoice is raised; a Cancelled order drops out. The Roadmap cards, Reports
+// Top Accounts and AOP Growth Pace used to add up invoice grandTotals.
+async function testRevenueIsBookedOrders(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/roadmap-dashboard.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(500);
+  await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    localStorage.removeItem('selectedCompanyFilter');
+    var t = new Date();
+    var d = new Date(t.getFullYear(), t.getMonth(), 2).toISOString().slice(0, 10);
+    S.saveCollection('orders', [
+      { id: 'rb_o1', customerName: 'RB Alpha Steel', status: 'Booked', poDate: d, orderValue: 1000000, vertical: 'Sales', employeeId: 'E-001', referredBy: 'RB Consultant', currency: 'INR' },
+      { id: 'rb_o2', customerName: 'RB Beta Cement', status: 'Booked', poDate: d, orderValue: 500000, vertical: 'Projects', employeeId: 'E-001', currency: 'USD', companyId: 'company_aditya' },
+      { id: 'rb_o3', customerName: 'RB Gamma Power', status: 'Cancelled', poDate: d, orderValue: 9000000, vertical: 'Sales', employeeId: 'E-001' }
+    ]);
+    S.saveCollection('amcOrders', [{ id: 'rb_a1', customerName: 'RB Alpha Steel', status: 'Active', startDate: d, amount: 250000 }]);
+    S.saveCollection('invoices', [{ id: 'rb_i1', customerName: 'RB Zeta Invoice Only', status: 'Issued', invoiceDate: d, grandTotal: 7777777 }]);
+    S.saveCollection('amcInvoices', []);
+  });
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForTimeout(800);
+  const rm = await page.evaluate(function () {
+    var t = new Date();
+    var period = { start: new Date(t.getFullYear(), t.getMonth(), 1), end: new Date(t.getFullYear(), t.getMonth() + 1, 1), label: 'this month', yearMonth: '' };
+    var out = {};
+    _rmPointDefs().forEach(function (p) {
+      (p.metrics || []).forEach(function (m) {
+        if (!/Trailing-12|Service Revenue %|Concentration|Consultant-Referred|Export Revenue|Top Vertical/.test(m.label)) return;
+        out[m.label] = m.compute(period, { employeeId: '', vertical: '' });
+      });
+    });
+    return out;
+  });
+  // Booked: 10 L + 5 L + 2.5 L AMC = 17.5 L; cancelled 90 L and the 77.8 L invoice ignored.
+  assertEqual(rm['Trailing-12-Month Revenue'] && rm['Trailing-12-Month Revenue'].value, 1750000, 'Roadmap Trailing-12-Month = booked orders + AMC, cancelled and invoices ignored', failures);
+  assertEqual(Math.round(rm['Service Revenue % of Total'].value * 10) / 10, 14.3, 'Roadmap Service Revenue % = AMC booked / all booked', failures);
+  assertEqual(Math.round(rm['Consultant-Referred Revenue %'].value * 10) / 10, 57.1, 'Roadmap Consultant-Referred % from booked orders', failures);
+  assertEqual(Math.round(rm['Export Revenue %'].value * 10) / 10, 28.6, 'Roadmap Export % from booked orders (USD order)', failures);
+  assertEqual(Math.round(rm['Top Vertical Revenue Share'].value * 10) / 10, 57.1, 'Roadmap Top Vertical share from booked orders', failures);
+  assertEqual(Math.round(rm['Revenue Concentration (Top 10)'].value), 100, 'Roadmap Top-10 concentration from booked orders', failures);
+
+  await page.goto(BASE_URL + '/reports.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(1000);
+  const rep = await page.locator('#reports-topaccounts-tbody').innerText();
+  assertTrue(rep.indexOf('RB Alpha Steel') !== -1 && rep.indexOf('12.50 L') !== -1, 'Reports Top Accounts: Alpha = order 10 L + AMC 2.5 L - got ' + rep.replace(/\s+/g, ' ').slice(0, 200), failures);
+  assertTrue(rep.indexOf('RB Gamma Power') === -1 && rep.indexOf('RB Zeta Invoice Only') === -1, 'Reports Top Accounts: cancelled order and invoice-only customer not listed', failures);
+
+  await page.goto(BASE_URL + '/aop-targets.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(600);
+  const base = await page.evaluate(function () { return computeTrailing12MonthRevenue(); });
+  assertEqual(base, 1750000, 'AOP Growth Pace baseline = booked orders of the last 12 months', failures);
+
+  await page.evaluate(function () {
+    ['orders', 'amcOrders', 'invoices'].forEach(function (c) { window.RevOpsStore.saveCollection(c, []); });
+  });
+  assertTrue(pageErrors.length === 0, 'Revenue = booked orders: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
 // KRAs under an old Employee ID (2026-12-24): live KRAs were saved under the
 // first version's sample IDs (E-002 "Mr. Murugan V") while the real staff
 // record is AT-003, so DWM found no KRAs and Punch In was blocked. The KRA
@@ -9441,6 +9505,7 @@ const TESTS = [
   ['Covering-letter quotation: Spares/Onboard/Projects = ONE complete PDF with attached PDFs merged, Word sent separately, preparer email per company', testCoveringLetterQuotationPdf],
   ['Slash Employee ID (AT/017): Send Client / sync never break on a "/" id', testSlashEmployeeIdDoesNotBreakSync],
   ['KRAs under an old Employee ID: admin repair box, safe name suggestions, Move KRAs fills DWM', testOrphanKraRelink],
+  ['Revenue = booked orders (PO date, before GST, cancelled drops out) on Roadmap, Reports Top Accounts and AOP Growth Pace - not invoices', testRevenueIsBookedOrders],
   ['Quotations: Delete really deletes; action buttons never pushed out of view', testQuoteDeleteAndActionsVisible],
   ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],
   ['Tour Report: outstation claims held until the report is written, past visits by customer', testTourReportOutstationGate],
