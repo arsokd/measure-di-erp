@@ -4284,6 +4284,77 @@ Object.assign(window.RevOpsStore, {
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
   },
 
+  // ============ FIX MISSING LEAD DATES (owner request 2026-12-25) ============
+  // ~100 live leads have no readable created date, so no period counts
+  // them. Owner: they came in between 1 Apr 2026 and 31 Oct 2026; give
+  // each the EARLIEST REAL TRACE it has inside that window (first logged
+  // follow-up, stage dates, first linked quotation, last edit), else the
+  // fallback 1 Apr 2026. The date is an ESTIMATE and is marked so on the
+  // lead (createdDateEstimated + createdDateEstimateSource) - never shown
+  // as a real date. Preview first (buildLeadDateFixPlan), then
+  // applyLeadDateFixPlan saves ONLY those fields via updateItem/saveRecord.
+  LEAD_DATE_FIX_WINDOW: { from: '2026-04-01', to: '2026-10-31', fallback: '2026-04-01' },
+  getUndatedLeads: function() {
+    var self = this;
+    return (this.getCollection('leads') || []).filter(function(l) { return l && !self.getLeadCreatedDate(l); });
+  },
+  proposeLeadCreatedDate: function(lead, quotations, win) {
+    var self = this;
+    win = win || this.LEAD_DATE_FIX_WINDOW;
+    var from = this._parseFlexibleDate(win.from), to = this._parseFlexibleDate(win.to);
+    to = new Date(to.getFullYear(), to.getMonth(), to.getDate(), 23, 59, 59);
+    var traces = [];
+    function add(v, label) {
+      var d = self._parseFlexibleDate(v);
+      if (d && d >= from && d <= to) traces.push({ d: d, label: label });
+    }
+    (lead.followUpHistory || []).forEach(function(f) { add(f && (f.loggedAt || f.timestamp || f.date), 'first follow-up'); });
+    var sd = lead.stageDates || {};
+    Object.keys(sd).forEach(function(k) { add(sd[k], 'stage "' + k + '" date'); });
+    add(lead.stageEnteredAt, 'stage date');
+    add(lead.wonDate, 'won date');
+    (quotations || []).forEach(function(q) {
+      if (q && q.leadId && (q.leadId === lead.id || q.leadId === lead.leadNumber)) add(q.createdDate || q.createdAt, 'first quotation ' + (q.quoteNumber || ''));
+    });
+    add(lead.updatedAt, 'last edit');
+    traces.sort(function(a, b) { return a.d - b.d; });
+    if (traces.length) return { date: traces[0].d, source: traces[0].label.trim() };
+    return { date: this._parseFlexibleDate(win.fallback), source: 'no trace - fallback date' };
+  },
+  buildLeadDateFixPlan: function(win) {
+    var self = this;
+    var quotations = this.getCollection('quotations') || [];
+    var p = function(n) { return (n < 10 ? '0' : '') + n; };
+    return this.getUndatedLeads().map(function(l) {
+      var prop = self.proposeLeadCreatedDate(l, quotations, win);
+      var d = prop.date;
+      return { id: l.id, leadNumber: l.leadNumber || l.id, customerName: l.customerName || '',
+        oldValue: l.createdDate === undefined ? '' : l.createdDate,
+        newDate: p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear(), source: prop.source };
+    });
+  },
+  applyLeadDateFixPlan: function(rows) {
+    var self = this;
+    var done = [];
+    (rows || []).forEach(function(r) {
+      var lead = (self.getCollection('leads') || []).find(function(l) { return l.id === r.id; });
+      if (!lead || self.getLeadCreatedDate(lead)) return; // dated meanwhile - leave it
+      self.updateItem('leads', r.id, {
+        createdDate: r.newDate,
+        createdDateEstimated: true,
+        createdDateEstimateSource: r.source + ' (estimated ' + getFormattedToday() + ', owner rule: 1 Apr - 31 Oct 2026)'
+      });
+      done.push(r.leadNumber + ' -> ' + r.newDate);
+    });
+    if (this.logAudit && done.length) {
+      try {
+        this.logAudit('Leads', done.length + ' leads', 'Created Date Estimated',
+          'Missing created dates filled with ESTIMATED dates (earliest real trace between 1 Apr and 31 Oct 2026, else 01/04/2026): ' + done.join(', '), null, null);
+      } catch (e) { /* audit is best-effort */ }
+    }
+    return { fixed: done.length };
+  },
+
   getLeadScorecardMetrics: function(leads, quotations, inPeriod) {
     var self = this;
     var res = { total: 0, open: 0, won: 0, lost: 0, trashed: 0, winRate: null,

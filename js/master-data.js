@@ -1505,6 +1505,44 @@ var activeMasterTab = 'products';
       return raw.split(/[\n,]/).map(function(s) { return s.trim(); }).filter(Boolean);
     }
 
+    // ---- Fix Missing Lead Dates (2026-12-25) ----
+    var fixLeadDatesPlan = [];
+    function openFixLeadDatesModal() {
+      if (!canEditMasterData()) { alert("Only Super Admin or Admin can change lead dates."); return; }
+      fixLeadDatesPlan = window.RevOpsStore.buildLeadDateFixPlan();
+      var esc = typeof escapeHtml === 'function' ? escapeHtml : function(v) { return String(v); };
+      var fallbacks = fixLeadDatesPlan.filter(function(r) { return r.source.indexOf('fallback') !== -1; }).length;
+      document.getElementById('fix-lead-dates-summary').innerHTML = fixLeadDatesPlan.length === 0
+        ? 'Every lead already has a readable Created Date - nothing to fix.'
+        : '<strong>' + fixLeadDatesPlan.length + '</strong> lead(s) have no readable Created Date. <strong>' + (fixLeadDatesPlan.length - fallbacks) + '</strong> get the date of their earliest real trace; <strong>' + fallbacks + '</strong> have no trace and get <strong>01/04/2026</strong>. Every date is marked "estimated" on the lead. Nothing is saved until you click Confirm.';
+      document.getElementById('fix-lead-dates-tbody').innerHTML = fixLeadDatesPlan.map(function(r) {
+        var oldText = r.oldValue === '' ? 'blank' : (typeof r.oldValue === 'object' ? 'unreadable' : String(r.oldValue));
+        return '<tr><td class="py-1.5 px-3 font-mono font-bold">' + esc(r.leadNumber) + '</td><td class="py-1.5 px-3">' + esc(r.customerName) +
+          '</td><td class="py-1.5 px-3 text-rose-300">' + esc(oldText) + '</td><td class="py-1.5 px-3 font-bold text-amber-300">' + esc(r.newDate) +
+          '</td><td class="py-1.5 px-3 text-slate-400">' + esc(r.source) + '</td></tr>';
+      }).join('');
+      var btn = document.getElementById('btn-apply-fix-lead-dates');
+      btn.classList.toggle('hidden', fixLeadDatesPlan.length === 0);
+      btn.disabled = false;
+      document.getElementById('fix-lead-dates-result').classList.add('hidden');
+      document.getElementById('fix-lead-dates-modal').classList.remove('hidden');
+    }
+    function closeFixLeadDatesModal() {
+      document.getElementById('fix-lead-dates-modal').classList.add('hidden');
+    }
+    function applyFixLeadDates() {
+      if (!fixLeadDatesPlan.length) return;
+      if (!confirm('Save ESTIMATED created dates on ' + fixLeadDatesPlan.length + ' lead(s)?')) return;
+      var btn = document.getElementById('btn-apply-fix-lead-dates');
+      btn.disabled = true;
+      var res = window.RevOpsStore.applyLeadDateFixPlan(fixLeadDatesPlan);
+      var out = document.getElementById('fix-lead-dates-result');
+      out.textContent = 'Done: ' + res.fixed + ' lead(s) now have an estimated Created Date. Dashboards count them from now on.';
+      out.classList.remove('hidden');
+      btn.classList.add('hidden');
+      fixLeadDatesPlan = [];
+    }
+
     function openDeleteLeadsByNumberModal() {
       if (!canEditMasterData()) {
         alert("Only Super Admin or Admin can delete data.");

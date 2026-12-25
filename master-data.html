@@ -92,6 +92,19 @@
           <span>Delete Leads by Number…</span>
         </button>
       </div>
+      <div class="flex items-start justify-between gap-4 flex-wrap border-t border-rose-900/50 pt-3">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-calendar-plus text-amber-300"></i>
+            <h3 class="text-sm font-black text-amber-200 uppercase tracking-wider">Fix Missing Lead Dates</h3>
+          </div>
+          <p class="text-xs text-amber-100/80 max-w-2xl">Leads with no readable Created Date are counted in no period. This gives each one an <strong>estimated</strong> date between 1 Apr 2026 and 31 Oct 2026 - its earliest real trace (first follow-up, first quotation, last edit), else 01/04/2026 - marked "estimated" on the lead. Shows a full preview first.</p>
+        </div>
+        <button onclick="openFixLeadDatesModal()" class="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer shrink-0">
+          <i class="fa-solid fa-calendar-check"></i>
+          <span>Fix Missing Lead Dates…</span>
+        </button>
+      </div>
     </div>
 
     <!-- Master Data Selector Tabs & Metrics Bar (10 Master Categories) -->
@@ -532,6 +545,30 @@
             <i class="fa-solid fa-cloud-arrow-up"></i>
             <span>Import Records Now</span>
           </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Fix Missing Lead Dates (2026-12-25) -->
+  <div id="fix-lead-dates-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-slate-900 w-full max-w-3xl rounded-2xl shadow-2xl border border-amber-700/60 overflow-hidden my-8">
+      <div class="px-6 py-4 bg-amber-950/40 border-b border-amber-900/60 flex items-center justify-between">
+        <h3 class="text-base font-bold text-amber-200 flex items-center gap-2"><i class="fa-solid fa-calendar-plus"></i><span>Fix Missing Lead Dates - preview</span></h3>
+        <button type="button" onclick="closeFixLeadDatesModal()" class="text-slate-400 hover:text-white text-xl font-bold p-1">&times;</button>
+      </div>
+      <div class="p-6 space-y-4">
+        <p class="text-xs text-slate-300" id="fix-lead-dates-summary"></p>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl max-h-80 overflow-y-auto">
+          <table class="w-full text-left text-[11px]">
+            <thead class="sticky top-0 bg-slate-900 text-slate-400 uppercase"><tr><th class="py-2 px-3">Lead</th><th class="py-2 px-3">Customer</th><th class="py-2 px-3">Saved date now</th><th class="py-2 px-3">New (estimated)</th><th class="py-2 px-3">Based on</th></tr></thead>
+            <tbody id="fix-lead-dates-tbody" class="divide-y divide-slate-800 text-slate-300"></tbody>
+          </table>
+        </div>
+        <p id="fix-lead-dates-result" class="hidden text-sm font-bold text-emerald-400"></p>
+        <div class="flex items-center justify-end space-x-3 pt-2">
+          <button type="button" onclick="closeFixLeadDatesModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl cursor-pointer">Close</button>
+          <button type="button" id="btn-apply-fix-lead-dates" onclick="applyFixLeadDates()" class="px-5 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs font-black rounded-xl cursor-pointer flex items-center gap-2"><i class="fa-solid fa-check"></i><span>Confirm - save these dates</span></button>
         </div>
       </div>
     </div>

@@ -1054,7 +1054,7 @@ var currentLeadContacts = [];
           tr.innerHTML = `
             <td class="py-3 px-4">
               <div class="font-black text-indigo-400">${escapeHtml(l.leadNumber || l.id)} ${window.RevOpsStore.companyBadgeHtml(l.companyId)}</div>
-              ${window.RevOpsStore.getLeadDateKey(l) ? `<div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(typeof l.createdDate === 'string' && l.createdDate ? l.createdDate : window.RevOpsStore.getLeadDateKey(l))}</div>` : `<div class="text-[10px] font-bold text-rose-600 mt-0.5" title="This lead has no readable created date, so dashboards cannot count it in any period">No created date</div>`}
+              ${window.RevOpsStore.getLeadDateKey(l) ? `<div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(typeof l.createdDate === 'string' && l.createdDate ? l.createdDate : window.RevOpsStore.getLeadDateKey(l))}${l.createdDateEstimated ? ` <span class="text-amber-400 font-bold" title="${escapeHtml(l.createdDateEstimateSource || 'Estimated date')}">(est.)</span>` : ''}</div>` : `<div class="text-[10px] font-bold text-rose-600 mt-0.5" title="This lead has no readable created date, so dashboards cannot count it in any period">No created date</div>`}
               <span class="inline-block mt-1 px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(l.leadSource || 'Direct')}</span>
             </td>
             <td class="py-3 px-4">
