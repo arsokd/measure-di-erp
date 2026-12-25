@@ -776,7 +776,8 @@ async function testLeadCountsAgreeAndUndatedFlagged(browser) {
     var t = (document.getElementById('kpi-extra-scorecards-grid') || {}).innerText || '';
     var i = t.indexOf('NUMBER OF');
     var note = document.getElementById('funnel-undated-leads-note');
-    return { card: t.slice(i, i + 120), funnel: (window.masterFunnelLeads || []).map(function (l) { return l.id; }).sort(), note: note ? note.innerText : '' };
+    // textContent: the note is a folded <details>, innerText skips the list.
+    return { card: t.slice(i, i + 120), funnel: (window.masterFunnelLeads || []).map(function (l) { return l.id; }).sort(), note: note ? note.textContent : '' };
   });
   assertEqual(r.funnel, ['LCA-1', 'LCA-2', 'LCA-3', 'LCA-4', 'LCA-8'], 'Sales Funnel: FY 2026-27 leads only (all date formats read), undated + last-year left out', failures);
   assertTrue(/LEADS\s*[\s\S]*?\n5\n/.test(r.card) || r.card.indexOf('\n5\n') !== -1, 'Number of Leads card = 5, same as the funnel - got ' + r.card.replace(/\n/g, ' | '), failures);
