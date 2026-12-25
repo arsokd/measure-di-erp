@@ -25,8 +25,8 @@ hashes.
   4. Do all staff have @adityaweighing.com mailboxes (Aditya quotes show them)?
   5. NEW (25 Dec): "Revenue = booked orders" is LIVE (`main` a978e7f) - ask
      the team whether Roadmap / Top Accounts / Growth Pace look right.
-  6. Delete lead LD-ADI-2026-2032 via Cloud Shell - owner was at Step 1/2
-     (preview) of the tool; no screenshot received yet.
+  6. DONE 2026-12-25: owner says lead LD-ADI-2026-2032 is deleted (done
+     themselves; screenshot not seen here).
 - Older open items unchanged (FDE security fixes S1-S3, backups, Director's
   demo features, Aditya bank account, etc. - see entries below).
 - **Latest chat (dated 2026-12-24 UTC) - all DONE, nothing mid-flight**:
