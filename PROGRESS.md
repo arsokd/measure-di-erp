@@ -50,7 +50,10 @@ Received + Won are the bottom 2 levels labelled "Booked - not part of the
 open pipeline". Numbers unchanged. Phones: side details hidden. claude
 `27dbfab`, demo `7ab9fbd`, CI GREEN. NEXT: owner OK -> cherry-pick to main.
 
-### Fix Missing Lead Dates tool - LIVE, owner to run it (2026-12-25 UTC)
+### Fix Missing Lead Dates tool - LIVE AND RUN by owner (2026-12-25 UTC)
+**Owner confirmed they ran it on live (dates fixed). Their next funnel
+screenshot had no undated-leads note: 477 open + 2 booked + 7 trashed.
+Those ~100 leads carry `createdDateEstimated:true` (Leads page "(est.)").**
 **Owner said "Publish to live" -> `main` `2ad7c8c`; Firebase deploy + CI
 green; curl confirms live master-data.html + store.js. Owner still has to
 RUN it (preview screenshot first, then Confirm).**
