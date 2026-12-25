@@ -39,7 +39,9 @@ hashes.
 
 ## Done
 
-### Sales Funnel = one continuous funnel - ON DEMO, waiting owner OK (2026-12-25 UTC)
+### Sales Funnel = one continuous funnel - LIVE (2026-12-25 UTC)
+**Owner said "Publish to live" -> `main` `fcd041f`; Firebase deploy + CI
+green; curl confirms live js/dashboard.js.**
 Owner: funnel looked "split" (4 separate trapezoids + 2 booked boxes);
 wanted a real funnel, different colour per level. Both tabs now draw ONE
 continuous 6-level funnel (`funnelSliceHtml`, `FUNNEL_LEVEL_WIDTHS` in
