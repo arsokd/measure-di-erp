@@ -1481,7 +1481,22 @@
       window.salesFunnelMetrics = null;
       window.selectedFunnelStage = null;
 
-      var FUNNEL_STAGE_COLORS = ['#2563EB', '#4F46E5', '#0284C7', '#D97706', '#0D9488', '#16A34A'];
+      // One clearly different colour per level (owner 2026-12-25): blue,
+      // violet, cyan, amber, magenta, green.
+      var FUNNEL_STAGE_COLORS = ['#2563EB', '#7C3AED', '#0891B2', '#D97706', '#DB2777', '#16A34A'];
+      // ONE continuous funnel (owner 2026-12-25: "make it a real funnel, not
+      // split"): 6 levels, each slice's bottom edge = the next slice's top
+      // edge, no gaps. Fixed shape (never value-proportional, so a big stage
+      // can't balloon it).
+      var FUNNEL_LEVEL_WIDTHS = [100, 88, 77, 66, 56, 47, 40];
+      function funnelSliceHtml(i, innerHtml, opts) {
+        opts = opts || {};
+        var top = FUNNEL_LEVEL_WIDTHS[i], bot = FUNNEL_LEVEL_WIDTHS[i + 1];
+        var l1 = (100 - top) / 2, r1 = 100 - l1, l2 = (100 - bot) / 2, r2 = 100 - l2;
+        var poly = 'polygon(' + l1 + '% 0, ' + r1 + '% 0, ' + r2 + '% 100%, ' + l2 + '% 100%)';
+        return '<div class="funnel-slice relative text-white text-center flex flex-col justify-center min-h-[58px] h-full px-2 transition-all ' + (opts.selected ? 'brightness-110' : 'group-hover:brightness-110') + '"' +
+          ' style="background:' + FUNNEL_STAGE_COLORS[i] + '; clip-path:' + poly + '; -webkit-clip-path:' + poly + ';' + (opts.selected ? ' box-shadow: inset 0 -4px 0 rgba(255,255,255,0.85);' : '') + '">' + innerHtml + '</div>';
+      }
 
       function funnelEsc(v) {
         return (typeof escapeHtml === 'function') ? escapeHtml(v == null ? '' : String(v)) : String(v == null ? '' : v);
@@ -1595,7 +1610,7 @@
         var note = document.getElementById('funnel-definition-note');
         if (mode === 'open') {
           if (note) note.innerHTML = '<strong>Open Pipeline</strong> = deals still being worked (stages 1-4) among leads created in <strong>' + funnelEsc(periodLabel) + '</strong>' + funnelEsc(vertText) +
-            '. Order Received and Won are <strong>booked</strong> and shown separately below, not counted as pipeline. Lost, Postponed and Trashed are left out.';
+            '. The bottom two levels, Order Received and Won, are <strong>booked</strong> - shown in the funnel but not counted in Open Pipeline value. Lost, Postponed and Trashed are left out.';
           container.innerHTML = buildOpenPipelineHtml(m);
         } else {
           if (note) note.innerHTML = '<strong>Conversion</strong> = all <strong>' + m.cohort.total + '</strong> leads created in <strong>' + funnelEsc(periodLabel) + '</strong>' + funnelEsc(vertText) +
@@ -1612,46 +1627,38 @@
       }
 
       function buildOpenPipelineHtml(m) {
-        var html = '';
+        var html = '<div class="funnel-continuous">';
         var maxVal = 0;
         m.open.stages.forEach(function(s) { if (s.value > maxVal) maxVal = s.value; });
-        m.open.stages.forEach(function(s, i) {
-          var barW = 100 - i * 12; // fixed funnel shape: never balloons
-          var share = m.open.value > 0 ? (s.value / m.open.value) * 100 : 0;
-          var shareW = maxVal > 0 ? Math.max(2, Math.round((s.value / maxVal) * 100)) : 0;
-          var days = s.avgDaysInStage === null ? '-' : s.avgDaysInStage + ' days';
-          var tip = s.name + ': ' + s.count + ' deal' + (s.count !== 1 ? 's' : '') + ', ' + formatINR(s.value) + ' (' + share.toFixed(1) + '% of open value). Average ' + days + ' in this stage. Click to see the deals.';
-          html += `
-            <div class="funnel-row grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_17rem] gap-2 items-center cursor-pointer group" data-stage="${i}" onclick="onFunnelStageClick(${i})" title="${funnelEsc(tip)}">
-              <div class="flex justify-center">
-                <div class="relative text-white text-center py-2.5 px-6 shadow-sm group-hover:brightness-110 transition-all ${window.selectedFunnelStage === i ? 'ring-4 ring-indigo-300' : ''}" style="width:${barW}%; background:${FUNNEL_STAGE_COLORS[i]}; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 14px 100%);">
-                  <div class="text-[11px] font-black tracking-wider uppercase">${i + 1}. ${funnelEsc(s.name)}</div>
-                  <div class="text-sm font-extrabold tabular-nums">${formatINR(s.value)} &bull; ${s.count} deal${s.count !== 1 ? 's' : ''}</div>
-                </div>
-              </div>
-              <div class="text-xs text-slate-600 space-y-1 tabular-nums">
-                <div class="flex justify-between gap-2"><span>Share of open value</span><span class="font-bold text-slate-900">${share.toFixed(1)}%</span></div>
+        var b = m.booked;
+        var levels = m.open.stages.map(function(s) { return { name: s.name, value: s.value, count: s.count, days: s.avgDaysInStage, open: true }; })
+          .concat([{ name: 'Order Received', value: b.orderReceived.value, count: b.orderReceived.count, booked: true },
+                   { name: 'Won', value: b.won.value, count: b.won.count, booked: true }]);
+        levels.forEach(function(s, i) {
+          var sel = window.selectedFunnelStage === i;
+          var label = `<div class="text-[10px] md:text-[11px] font-black tracking-wider uppercase leading-tight">${i + 1}. ${funnelEsc(s.name)}</div>
+                  <div class="text-xs md:text-sm font-extrabold tabular-nums leading-tight">${formatINR(s.value)} &bull; ${s.count} deal${s.count !== 1 ? 's' : ''}</div>`;
+          var right, tip;
+          if (s.open) {
+            var share = m.open.value > 0 ? (s.value / m.open.value) * 100 : 0;
+            var shareW = maxVal > 0 ? Math.max(2, Math.round((s.value / maxVal) * 100)) : 0;
+            var days = s.days === null || s.days === undefined ? '-' : s.days + ' days';
+            tip = s.name + ': ' + s.count + ' deal' + (s.count !== 1 ? 's' : '') + ', ' + formatINR(s.value) + ' (' + share.toFixed(1) + '% of open value). Average ' + days + ' in this stage. Click to see the deals.';
+            right = `<div class="flex justify-between gap-2"><span>Share of open value</span><span class="font-bold text-slate-900">${share.toFixed(1)}%</span></div>
                 <div class="h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full rounded-full" style="width:${shareW}%; background:${FUNNEL_STAGE_COLORS[i]}"></div></div>
-                <div class="flex justify-between gap-2"><span>Avg time in this stage</span><span class="font-bold ${s.avgDaysInStage !== null && s.avgDaysInStage > m.open.stuckDays ? 'text-rose-700' : 'text-slate-900'}">${days}</span></div>
-              </div>
+                <div class="flex justify-between gap-2"><span>Avg time in this stage</span><span class="font-bold ${s.days !== null && s.days !== undefined && s.days > m.open.stuckDays ? 'text-rose-700' : 'text-slate-900'}">${days}</span></div>`;
+          } else {
+            tip = s.name + ': ' + s.count + ' booked deal' + (s.count !== 1 ? 's' : '') + ', ' + formatINR(s.value) + '. Booked - not counted in Open Pipeline value. Click to see the deals.';
+            right = `<span class="inline-block text-[10px] font-black uppercase tracking-wider rounded px-1.5 py-0.5 border" style="color:${FUNNEL_STAGE_COLORS[i]}; border-color:${FUNNEL_STAGE_COLORS[i]}">Booked</span>
+                <div class="text-slate-500">Booked - not part of the open pipeline</div>`;
+          }
+          html += `
+            <div class="funnel-row grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_17rem] gap-x-3 items-stretch cursor-pointer group" data-stage="${i}" onclick="onFunnelStageClick(${i})" title="${funnelEsc(tip)}">
+              ${funnelSliceHtml(i, label, { selected: sel })}
+              <div class="hidden md:block self-center text-xs text-slate-600 space-y-1 tabular-nums py-1 ${sel ? 'font-semibold' : ''}">${right}</div>
             </div>`;
         });
-
-        // Booked (Order Received + Won): its own strip, never part of the funnel shape
-        var b = m.booked;
-        html += `
-          <div class="pt-2">
-            <div class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider mb-1.5">Booked - not part of the open pipeline</div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              ${[4, 5].map(function(idx) {
-                var part = idx === 4 ? b.orderReceived : b.won;
-                return `<button type="button" onclick="onFunnelStageClick(${idx})" class="text-left rounded-xl px-4 py-2.5 text-white shadow-sm hover:brightness-110 ${window.selectedFunnelStage === idx ? 'ring-4 ring-emerald-200' : ''}" style="background:${FUNNEL_STAGE_COLORS[idx]}">
-                  <div class="text-[11px] font-black tracking-wider uppercase">${idx + 1}. ${idx === 4 ? 'Order Received' : 'Won'}</div>
-                  <div class="text-sm font-extrabold tabular-nums">${formatINR(part.value)} &bull; ${part.count} deal${part.count !== 1 ? 's' : ''}</div>
-                </button>`;
-              }).join('')}
-            </div>
-          </div>`;
+        html += '</div>';
 
         var left = [];
         if (m.lost.count) left.push(`<button type="button" onclick="onFunnelStageClick('lost')" class="underline decoration-dotted hover:text-slate-800">Lost ${m.lost.count} (${formatINR(m.lost.value)})</button>`);
@@ -1669,7 +1676,7 @@
               <p class="text-xs text-slate-500">Pick a wider period or another vertical.</p>
             </div>`;
         }
-        var html = '';
+        var html = '<div class="funnel-continuous">';
         m.stages.forEach(function(name, i) {
           var pct = (c.reached[i] / c.total) * 100;
           var barW = Math.max(28, Math.round(pct)); // reached counts only go down, so the shape can't widen
@@ -1689,16 +1696,13 @@
           }
           var tip = name + ': ' + c.reached[i] + ' of ' + c.total + ' leads got this far (' + pct.toFixed(1) + '%).';
           html += `
-            <div class="funnel-row grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_17rem] gap-2 items-center ${isBottleneck ? 'bg-amber-50/70 rounded-xl' : ''}" title="${funnelEsc(tip)}">
-              <div class="flex justify-center">
-                <div class="text-white text-center py-2 px-6 shadow-sm" style="width:${barW}%; background:${FUNNEL_STAGE_COLORS[i]}; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 12px 100%);">
-                  <div class="text-[11px] font-black tracking-wider uppercase">${funnelEsc(name)}</div>
-                  <div class="text-sm font-extrabold tabular-nums">${c.reached[i]} deal${c.reached[i] !== 1 ? 's' : ''} (${pct.toFixed(1)}%)</div>
-                </div>
-              </div>
-              <div class="text-xs text-slate-600 space-y-0.5 tabular-nums px-1">${right}</div>
+            <div class="funnel-row grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_17rem] gap-x-3 items-stretch ${isBottleneck ? 'bg-amber-50/70 rounded-xl' : ''}" title="${funnelEsc(tip)}">
+              ${funnelSliceHtml(i, `<div class="text-[10px] md:text-[11px] font-black tracking-wider uppercase leading-tight">${funnelEsc(name)}</div>
+                  <div class="text-xs md:text-sm font-extrabold tabular-nums leading-tight">${c.reached[i]} deal${c.reached[i] !== 1 ? 's' : ''} (${pct.toFixed(1)}%)</div>`)}
+              <div class="hidden md:block self-center text-xs text-slate-600 space-y-0.5 tabular-nums px-1 py-1">${right}</div>
             </div>`;
         });
+        html += '</div>';
         if (m.lost.stageUnknown) {
           html += `<div class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
               ${m.lost.stageUnknown} lost lead${m.lost.stageUnknown !== 1 ? 's were' : ' was'} marked Lost before the app started recording the stage it was lost at (19 Dec 2026), so ${m.lost.stageUnknown !== 1 ? 'they are' : 'it is'} counted as dropped after Contacted. Real stage-by-stage losses will show more accurately as new deals are closed.
