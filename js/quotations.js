@@ -289,6 +289,20 @@ var currentEditingQuoteId = null;
         setupQuotePageFilters();
         renderQuotations();
         subscribeQuoteMasterDataLiveRefresh();
+        // Quotations saved offline carry a provisional number - confirm or
+        // renumber them once online (after the first sync has arrived).
+        var confirmOfflineQuoteNumbers = function() {
+          window.RevOpsStore.confirmProvisionalNumbers('quotations', 'quoteNumber', function(num) {
+            return String(num).replace(/\d+$/, '');
+          }).then(function(changes) {
+            if (!changes.length) return;
+            renderQuotations();
+            alert('While you were offline, someone else used the same quotation number:\n' +
+              changes.map(function(c) { return c.from + ' is now ' + c.to; }).join('\n'));
+          });
+        };
+        setTimeout(confirmOfflineQuoteNumbers, 8000);
+        window.addEventListener('online', function() { setTimeout(confirmOfflineQuoteNumbers, 8000); });
         var coverVertSel = document.getElementById('inp-quote-vertical');
         if (coverVertSel) coverVertSel.addEventListener('change', refreshQuoteCoverSection);
 
@@ -1598,6 +1612,7 @@ var currentEditingQuoteId = null;
         var isSelfExempt = hasApprovalAuthority('isPrimaryApprover');
         var status = isSelfExempt ? "Approved" : "Pending Approval";
         var requiredApproverRole = "none";
+        var newQuoteClaim = null; // set below only for a brand-new quotation
 
         var quotes = getQuotationsList();
 
@@ -1610,7 +1625,8 @@ var currentEditingQuoteId = null;
           // independent, non-interleaved sequence.
           var qCompany = window.RevOpsStore.getCompanyById(companyId);
           var qCode = qCompany && qCompany.numberCode && qCompany.numberCode !== 'MDI' ? qCompany.numberCode : null;
-          var qPrefix = qCode ? 'QT-' + qCode + '-2026-' : 'QT-2026-';
+          var qYr = window.RevOpsStore.docNumberYear();
+          var qPrefix = qCode ? 'QT-' + qCode + '-' + qYr + '-' : 'QT-' + qYr + '-';
           var qMaxNum = 0;
           quotes.forEach(function(q) {
             if (q.quoteNumber && q.quoteNumber.indexOf(qPrefix) === 0) {
@@ -1620,6 +1636,10 @@ var currentEditingQuoteId = null;
           });
           var qNumStr = qPrefix + String(qMaxNum + 1).padStart(3, '0');
           quoteId = qNumStr + '-R' + revision;
+          // The number above is only a first guess from THIS device's list;
+          // createNumberedRecord (js/store.js) claims it in the database and
+          // moves on to the next free number if someone else got it first.
+          newQuoteClaim = { prefix: qPrefix, startAt: qMaxNum + 1, revision: revision, placeholderId: quoteId };
 
           var newRecord = {
             id: quoteId,
@@ -1651,7 +1671,7 @@ var currentEditingQuoteId = null;
             deliveryLeadTime: leadTime,
             advancePercent: advancePercent,
             expiryDate: calculateExpiryDate(dateVal, validityDays),
-            financialYear: '2026-27',
+            financialYear: (getFinancialYear(formatDateFromInput(dateVal)) || window.RevOpsStore.docNumberFinancialYear()),
             items: activeQuoteItems,
             attachments: activeQuoteAttachments,
             grossSubtotal: grossSubtotal,
@@ -1754,6 +1774,30 @@ var currentEditingQuoteId = null;
         }
 
         window.RevOpsStore.saveCollection('quotations', quotes);
+
+        if (newQuoteClaim) {
+          var claimedRecord = quotes.find(function(it) { return it.id === newQuoteClaim.placeholderId; });
+          closeQuoteModal();
+          renderQuotations();
+          window.RevOpsStore.createNumberedRecord('quotations', claimedRecord, {
+            numberField: 'quoteNumber',
+            prefix: newQuoteClaim.prefix,
+            startAt: newQuoteClaim.startAt,
+            replaceId: newQuoteClaim.placeholderId,
+            idFor: function(num) { return num + '-R' + newQuoteClaim.revision; }
+          }).then(function(res) {
+            renderQuotations();
+            var shownNo = res.number || newQuoteClaim.placeholderId;
+            var note = res.provisional ? "\n\nYou are offline: " + shownNo + " is provisional. If someone else used this number meanwhile, it will change automatically when you are back online." : "";
+            if (isSelfExempt) {
+              alert("Quotation " + shownNo + " saved and approved immediately — no sign-off needed since you're a designated Primary Approver." + note);
+            } else {
+              alert("Quotation " + shownNo + " saved and submitted for approval. It cannot be sent to the client until the Primary Approver signs off." + note);
+            }
+          });
+          return;
+        }
+
         saveQuoteToDatabase(quoteId);
 
         closeQuoteModal();
