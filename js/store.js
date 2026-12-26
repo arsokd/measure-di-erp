@@ -1156,6 +1156,161 @@ Object.assign(window.RevOpsStore, {
     return Promise.resolve({ record: sanitized, synced: false });
   },
 
+  // Saves a NEW record whose number is also its database id (quotations:
+  // "QT-2027-040" -> id "QT-2027-040-R1") without ever overwriting someone
+  // else's record (FDE Round 3, 2026-12-26). The number used to be "highest
+  // number on THIS device + 1": two people saving in the same second both
+  // got 040 - the second save was refused (staff) or OVERWROTE the first
+  // quotation (admin). Now the id is claimed inside a Firestore
+  // transaction: if it is already taken (or the number is in use under any
+  // other id) the next number is tried. Offline (no transaction possible)
+  // the record gets an id nobody else can have (number + "-OFF-xxxx") and
+  // `numberProvisional: true`; `confirmProvisionalNumbers` re-checks the
+  // number once back online.
+  //   opts.numberField  e.g. 'quoteNumber'
+  //   opts.prefix       e.g. 'QT-2027-'   (number = prefix + 3 digits)
+  //   opts.startAt      first number to try (local highest + 1)
+  //   opts.idFor(number) -> document id
+  //   opts.replaceId    id of a local placeholder copy to replace (optional)
+  // Resolves { record, number, synced, provisional }.
+  createNumberedRecord: function(colName, record, opts) {
+    var self = this;
+    var pad = function(n) { return opts.prefix + String(n).padStart(3, '0'); };
+    var putLocal = function(rec) {
+      var items = self.getCollection(colName).filter(function(it) {
+        return it.id !== rec.id && (!opts.replaceId || it.id !== opts.replaceId);
+      });
+      items.push(rec);
+      self.saveCollection(colName, items);
+    };
+    var saveProvisional = function(n) {
+      var number = pad(n);
+      var rec = Object.assign({}, record);
+      rec[opts.numberField] = number;
+      rec.id = opts.idFor(number) + '-OFF-' + Math.random().toString(36).substr(2, 4).toUpperCase();
+      rec.numberProvisional = true;
+      self._provisionalIds(colName, rec.id, true);
+      if (opts.replaceId) putLocal(self.sanitizeRecord(rec));
+      return self.saveRecord(colName, rec).then(function(res) {
+        return { record: res.record || rec, number: number, synced: !!res.synced, provisional: true };
+      });
+    };
+    if (!this.isFirebaseAvailable()) {
+      var localRec = Object.assign({}, record);
+      localRec[opts.numberField] = pad(opts.startAt);
+      localRec.id = opts.idFor(localRec[opts.numberField]);
+      if (opts.replaceId) putLocal(self.sanitizeRecord(localRec));
+      return this.saveRecord(colName, localRec).then(function(res) {
+        return { record: res.record || localRec, number: localRec[opts.numberField], synced: false, provisional: false };
+      });
+    }
+    if (this.isOffline() || typeof window.db.runTransaction !== 'function') return saveProvisional(opts.startAt);
+
+    var tries = 0;
+    var attempt = function(n) {
+      var number = pad(n);
+      var rec = Object.assign({}, record);
+      rec[opts.numberField] = number;
+      rec.id = opts.idFor(number);
+      delete rec.numberProvisional;
+      var sanitized = self.sanitizeRecord(rec);
+      var ref = window.db.collection(colName).doc(sanitized.id);
+      var usedElsewhere = window.db.collection(colName).where(opts.numberField, '==', number).limit(1).get()
+        .then(function(snap) { return !snap.empty; });
+      return self._withFirestoreTimeout(usedElsewhere.then(function(used) {
+        if (used) return false;
+        return window.db.runTransaction(function(t) {
+          return t.get(ref).then(function(doc) {
+            if (doc.exists) return false;
+            t.set(ref, self._firestorePayload(sanitized));
+            return true;
+          });
+        });
+      })).then(function(claimed) {
+        if (!claimed) {
+          tries++;
+          if (tries > 50) throw new Error('No free number found after 50 tries');
+          // Jump straight past the highest number already in the database
+          // (many people saving at once would otherwise step 1 by 1).
+          return window.db.collection(colName).where(opts.numberField, '>=', opts.prefix)
+            .where(opts.numberField, '<', opts.prefix + '\uf8ff').get()
+            .then(function(snap) {
+              var max = n;
+              snap.docs.forEach(function(d) {
+                var k = parseInt(String(d.data()[opts.numberField] || '').slice(opts.prefix.length), 10);
+                if (!isNaN(k) && k > max) max = k;
+              });
+              return attempt(max + 1);
+            }, function() { return attempt(n + 1); });
+        }
+        putLocal(sanitized);
+        self._setSyncFailedFlag(colName, sanitized.id, false);
+        self.syncToGoogleSheet(colName, 'create', sanitized);
+        self.notifyApproversIfNeeded(colName, null, sanitized);
+        return { record: sanitized, number: number, synced: true, provisional: false };
+      });
+    };
+    return attempt(opts.startAt).catch(function(err) {
+      console.warn('createNumberedRecord: could not reserve a number online, saving with a provisional number:', err);
+      return saveProvisional(opts.startAt + tries);
+    });
+  },
+
+  // Back online: a record saved offline with a provisional number keeps
+  // its id; only its NUMBER is changed if someone else took that number
+  // meanwhile (owner may update own record). Returns the list of changes.
+  // Ids of records THIS device saved with a provisional number (only this
+  // device may renumber them - never touch a colleague's record).
+  _provisionalIds: function(colName, id, add) {
+    var key = 'provisionalNumberIds_' + colName, list = [];
+    try { list = JSON.parse(localStorage.getItem(key) || '[]') || []; } catch (e) { list = []; }
+    if (id) {
+      list = list.filter(function(x) { return x !== id; });
+      if (add) list.push(id);
+      try { localStorage.setItem(key, JSON.stringify(list)); } catch (e2) {}
+    }
+    return list;
+  },
+
+  confirmProvisionalNumbers: function(colName, numberField, prefixOf) {
+    var self = this;
+    if (!this.isFirebaseAvailable() || this.isOffline()) return Promise.resolve([]);
+    var myIds = this._provisionalIds(colName);
+    if (!myIds.length) return Promise.resolve([]);
+    var mine = this.getCollection(colName).filter(function(r) { return myIds.indexOf(r.id) !== -1 && r.numberProvisional && !r._syncFailed; });
+    var changes = [];
+    return mine.reduce(function(p, rec) {
+      return p.then(function() {
+        return window.db.collection(colName).where(numberField, '==', rec[numberField]).get().then(function(snap) {
+          var others = snap.docs.filter(function(d) { return d.id !== rec.id; });
+          self._provisionalIds(colName, rec.id, false);
+          if (!others.length) {
+            var keep = Object.assign({}, rec, { numberProvisional: false });
+            return self.saveRecord(colName, keep);
+          }
+          var prefix = prefixOf(rec[numberField]);
+          var all = self.getCollection(colName).map(function(r) { return r[numberField] || ''; });
+          return window.db.collection(colName).where(numberField, '>=', prefix).where(numberField, '<', prefix + '\uf8ff').get().then(function(s2) {
+            s2.docs.forEach(function(d) { all.push(d.data()[numberField] || ''); });
+            var max = 0;
+            all.forEach(function(num) {
+              if (num.indexOf(prefix) === 0) { var k = parseInt(num.slice(prefix.length), 10); if (!isNaN(k) && k > max) max = k; }
+            });
+            var newNumber = prefix + String(max + 1).padStart(3, '0');
+            changes.push({ id: rec.id, from: rec[numberField], to: newNumber });
+            var upd = Object.assign({}, rec, { numberProvisional: false });
+            upd[numberField] = newNumber;
+            if (self.logAudit) self.logAudit(colName, rec.id, 'UPDATE', 'Number ' + rec[numberField] + ' was already used by someone else while this was saved offline - renumbered to ' + newNumber);
+            return self.saveRecord(colName, upd);
+          });
+        });
+      });
+    }, Promise.resolve()).then(function() { return changes; }, function(err) {
+      console.warn('confirmProvisionalNumbers failed (will retry next visit):', err);
+      return changes;
+    });
+  },
+
   deleteRecord: function(colName, id) {
     var items = this.getCollection(colName);
     var filtered = items.filter(function(it) {
@@ -3469,9 +3624,25 @@ Object.assign(window.RevOpsStore, {
     return targetInv;
   },
 
+  // Year inside document numbers (FDE Round 3, 2026-12-26): it used to be
+  // typed in as "2026", so from 1 Jan 2027 new numbers would still say
+  // 2026 (and invoices "2026-27" after 1 Apr 2027 - GST wants one series
+  // per financial year). Leads/quotations/receipts/tickets/adjustments use
+  // the CALENDAR year (as before); invoices/proforma the FINANCIAL year
+  // (April-March). `now` is for tests only.
+  docNumberYear: function(now) {
+    return String((now || new Date()).getFullYear());
+  },
+  docNumberFinancialYear: function(now) {
+    var d = now || new Date();
+    var start = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
+    return start + '-' + String(start + 1).slice(-2);
+  },
+
   generateNextAdjustmentNumber: function(isWriteOff) {
     var arAdjustments = this.getCollection('arAdjustments') || [];
-    var prefix = isWriteOff ? 'WO-2026-' : 'ADJ-2026-';
+    var yr = this.docNumberYear();
+    var prefix = isWriteOff ? 'WO-' + yr + '-' : 'ADJ-' + yr + '-';
     var maxNum = 0;
     arAdjustments.forEach(function(adj) {
       var numStr = adj.adjustmentNumber || adj.refNumber || '';
@@ -5132,19 +5303,20 @@ Object.assign(window.RevOpsStore, {
 
   generateNextReceiptNumber: function() {
     var payments = this.getCollection('payments') || [];
+    var recPrefix = 'REC-' + this.docNumberYear() + '-';
     var maxNum = 0;
     payments.forEach(function(p) {
-      if (p.receiptNumber && p.receiptNumber.indexOf('REC-2026-') !== -1) {
-        var numPart = parseInt(p.receiptNumber.split('REC-2026-')[1], 10);
+      if (p.receiptNumber && p.receiptNumber.indexOf(recPrefix) !== -1) {
+        var numPart = parseInt(p.receiptNumber.split(recPrefix)[1], 10);
         if (!isNaN(numPart) && numPart > maxNum) maxNum = numPart;
       }
     });
-    return 'REC-2026-' + String(maxNum + 1).padStart(3, '0');
+    return recPrefix + String(maxNum + 1).padStart(3, '0');
   },
 
   generateNextTicketNumber: function() {
     var tickets = this.getCollection('serviceTickets') || [];
-    var prefix = 'TKT-2026-';
+    var prefix = 'TKT-' + this.docNumberYear() + '-';
     var maxNum = 0;
     tickets.forEach(function(t) {
       var numStr = t.ticketNumber || t.id || '';
@@ -6011,9 +6183,10 @@ Object.assign(window.RevOpsStore, {
     var invoices = this.getCollection('invoices') || [];
     var company = this.getCompanyById(companyId);
     var code = company && company.numberCode && company.numberCode !== 'MDI' ? company.numberCode : null;
+    var fy = this.docNumberFinancialYear();
     var prefix = code
-      ? (isProforma ? 'PI/' + code + '/2026-27/' : 'INV/' + code + '/2026-27/')
-      : (isProforma ? 'PI/2026-27/' : 'INV/2026-27/');
+      ? (isProforma ? 'PI/' + code + '/' + fy + '/' : 'INV/' + code + '/' + fy + '/')
+      : (isProforma ? 'PI/' + fy + '/' : 'INV/' + fy + '/');
     var maxNum = 0;
     invoices.forEach(function(inv) {
       if (inv.invoiceNumber && inv.invoiceNumber.indexOf(prefix) === 0) {

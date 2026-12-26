@@ -998,6 +998,111 @@ async function testSlashEmployeeIdDoesNotBreakSync(browser) {
   return failures;
 }
 
+// Document numbers (FDE Round 3, 2026-12-26). (1) Two people saving a NEW
+// quotation in the same second used to get the same number = same database
+// id -> the second save was refused or OVERWROTE the first. Now
+// createNumberedRecord claims the id in a transaction and moves on to the
+// next free number. Checked here with a small in-page fake database that
+// behaves like Firestore (transactions see each other's writes). (2) The
+// year inside numbers was typed in as 2026; now from today's date (calendar
+// year; invoices the April-March financial year).
+async function testDocumentNumbersUniqueAndYear(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(async function () {
+    var S = window.RevOpsStore;
+    var store = { 'quotations/QT-2027-039-R1': { quoteNumber: 'QT-2027-039', customerName: 'Existing Ltd' },
+                  'quotations/QT-2027-041-R1-OFF-ZZZZ': { quoteNumber: 'QT-2027-041', customerName: 'Saved offline earlier' } };
+    var tick = function () { return new Promise(function (res) { setTimeout(res, 5); }); };
+    var snapOf = function (col, pred, lim) {
+      var docs = Object.keys(store).filter(function (k) { return k.indexOf(col + '/') === 0 && pred(store[k]); })
+        .slice(0, lim || 9999).map(function (k) { return { id: k.split('/')[1], data: function () { return store[k]; } }; });
+      return { empty: !docs.length, docs: docs };
+    };
+    var query = function (col, preds, lim) {
+      return {
+        where: function (f, op, v) { return query(col, preds.concat([function (d) {
+          var x = d[f]; return op === '==' ? x === v : op === '>=' ? x >= v : x < v; }]), lim); },
+        limit: function (n) { return query(col, preds, n); },
+        get: function () { return tick().then(function () { return snapOf(col, function (d) { return preds.every(function (p) { return p(d); }); }, lim); }); }
+      };
+    };
+    var fakeDb = {
+      collection: function (col) {
+        var q = query(col, [], 0);
+        q.doc = function (id) { var key = col + '/' + id; return {
+          _key: key, id: id,
+          set: function (d) { return tick().then(function () { store[key] = Object.assign({}, store[key] || {}, JSON.parse(JSON.stringify(d))); }); } }; };
+        return q;
+      },
+      // Like Firestore: a transaction fails if a doc it read was written by
+      // someone else before it commits; then it runs again.
+      runTransaction: function (fn) {
+        var run = function () {
+          var reads = {}, writes = [];
+          var t = { get: function (ref) { return tick().then(function () { reads[ref._key] = JSON.stringify(store[ref._key] || null);
+                    return { exists: !!store[ref._key] }; }); },
+                    set: function (ref, d) { writes.push([ref._key, d]); } };
+          return Promise.resolve(fn(t)).then(function (result) {
+            return tick().then(function () {
+              var changed = Object.keys(reads).some(function (k) { return JSON.stringify(store[k] || null) !== reads[k]; });
+              if (changed) return run();
+              writes.forEach(function (w) { store[w[0]] = JSON.parse(JSON.stringify(w[1])); });
+              return result;
+            });
+          });
+        };
+        return run();
+      }
+    };
+    var realDb = window.db; window.db = fakeDb;
+    var opts = function () { return { numberField: 'quoteNumber', prefix: 'QT-2027-', startAt: 40, idFor: function (n) { return n + '-R1'; } }; };
+    var res = await Promise.all([
+      S.createNumberedRecord('quotations', { employeeId: 'E-001', customerName: 'Customer A' }, opts()),
+      S.createNumberedRecord('quotations', { employeeId: 'E-002', customerName: 'Customer B' }, opts()),
+      S.createNumberedRecord('quotations', { employeeId: 'E-003', customerName: 'Customer C' }, opts())
+    ]);
+    var numbers = Object.keys(store).map(function (k) { return store[k].quoteNumber; });
+    var customers = Object.keys(store).map(function (k) { return store[k].customerName; });
+    var localCopies = S.getCollection('quotations').filter(function (q) { return /^Customer [ABC]$/.test(q.customerName); }).length;
+    window.db = realDb;
+    return {
+      got: res.map(function (x) { return x.number; }),
+      allSynced: res.every(function (x) { return x.synced && !x.provisional; }),
+      numbers: numbers, customers: customers, localCopies: localCopies,
+      yearJan: S.docNumberYear(new Date(2027, 0, 1)),
+      fyMar: S.docNumberFinancialYear(new Date(2027, 2, 31)),
+      fyApr: S.docNumberFinancialYear(new Date(2027, 3, 1)),
+      invPrefixOk: S.generateNextInvoiceNumber(false).indexOf('INV/' + S.docNumberFinancialYear() + '/') === 0,
+      ticketOk: S.generateNextTicketNumber().indexOf('TKT-' + new Date().getFullYear() + '-') === 0,
+      receiptOk: S.generateNextReceiptNumber().indexOf('REC-' + new Date().getFullYear() + '-') === 0
+    };
+  });
+  assertEqual(new Set(r.got).size, 3, 'three people saving a new quotation at once get three different numbers (' + r.got.join(', ') + ')', failures);
+  assertTrue(r.allSynced, 'all three were saved to the database (none left provisional)', failures);
+  assertTrue(r.got.indexOf('QT-2027-041') === -1, 'a number already used under another id (041) is skipped', failures);
+  assertEqual(new Set(r.numbers).size, r.numbers.length, 'no duplicate quotation numbers in the database', failures);
+  ['Existing Ltd', 'Saved offline earlier', 'Customer A', 'Customer B', 'Customer C'].forEach(function (c) {
+    assertTrue(r.customers.indexOf(c) !== -1, 'quotation for "' + c + '" still exists (nothing overwritten)', failures);
+  });
+  assertEqual(r.localCopies, 3, 'this device lists each new quotation once', failures);
+  assertEqual(r.yearJan, '2027', 'numbers made on 1 Jan 2027 say 2027', failures);
+  assertEqual([r.fyMar, r.fyApr], ['2026-27', '2027-28'], 'invoice financial year changes on 1 April', failures);
+  assertTrue(r.invPrefixOk && r.ticketOk && r.receiptOk, 'invoice / ticket / receipt numbers use the current year, not a typed-in 2026', failures);
+  const src = await page.evaluate(async function () {
+    var out = {};
+    for (const f of ['js/quotations.js', 'js/leads.js', 'js/store.js']) out[f] = await (await fetch('/' + f)).text();
+    return out;
+  });
+  assertTrue(!/'QT-2026-'|'LD-2026-'|'INV\/2026-27\/'|'REC-2026-'|'TKT-2026-'|financialYear: '2026-27'/.test(src['js/quotations.js'] + src['js/leads.js'] + src['js/store.js'].replace(/"[^"\n]*"/g, '')),
+    'no document number or quotation FY has the year typed in by hand', failures);
+  pageErrors.forEach(function (e) { failures.push('page error: ' + e); });
+  await page.close();
+  return failures;
+}
+
 // Quotations list (2026-12-22, Subhashini's screen): (1) "Delete Quote" only
 // dropped the local copy and then synced ALL (upload-only) - the quote came
 // back on refresh and stayed everywhere else; it must call deleteRecord.
@@ -2612,7 +2717,7 @@ async function testMultiCompanySupport(browser) {
   assertTrue(!!savedAdityaLead, 'Lead: saves successfully with Aditya selected', failures);
   if (savedAdityaLead) {
     assertEqual(savedAdityaLead.companyId, 'company_aditya', 'Lead: saved record carries companyId company_aditya', failures);
-    assertTrue(savedAdityaLead.leadNumber.indexOf('LD-ADI-2026-') === 0, 'Lead: Aditya lead number carries the ADI prefix, got "' + savedAdityaLead.leadNumber + '"', failures);
+    assertTrue(savedAdityaLead.leadNumber.indexOf('LD-ADI-' + new Date().getFullYear() + '-') === 0, 'Lead: Aditya lead number carries the ADI prefix, got "' + savedAdityaLead.leadNumber + '"', failures);
   }
 
   // 2. Lead -> Quotation propagation: onLeadSelected copies companyId onto
@@ -2632,11 +2737,12 @@ async function testMultiCompanySupport(browser) {
   // original unprefixed QT-2026-xxx sequence, Aditya gets its own
   // QT-ADI-2026-xxx sequence that starts independently at 001 regardless
   // of how many Measure DI quotes already exist.
-  await page.evaluate(function () {
+  const QY = String(new Date().getFullYear()); // numbers carry today's year (2026-12-26)
+  await page.evaluate(function (qy) {
     window.RevOpsStore.saveCollection('quotations', [
-      { id: 'QT-2026-050-R1', quoteNumber: 'QT-2026-050', revision: 1, companyId: 'company_measuredi', customerName: 'Existing MDI Co', status: 'Approved' }
+      { id: 'QT-' + qy + '-050-R1', quoteNumber: 'QT-' + qy + '-050', revision: 1, companyId: 'company_measuredi', customerName: 'Existing MDI Co', status: 'Approved' }
     ]);
-  });
+  }, QY);
   await page.reload({ waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   await page.evaluate(function () { openQuoteModal(null, null); });
@@ -2650,8 +2756,8 @@ async function testMultiCompanySupport(browser) {
   }).catch(function () { return null; });
 
   if (savedAdityaQuote) {
-    assertTrue(savedAdityaQuote.quoteNumber.indexOf('QT-ADI-2026-') === 0, 'Quotation: Aditya quote number carries the ADI prefix, got "' + savedAdityaQuote.quoteNumber + '"', failures);
-    assertEqual(savedAdityaQuote.quoteNumber, 'QT-ADI-2026-001', 'Quotation: Aditya numbering starts at 001 independently of Measure DI\'s existing QT-2026-050', failures);
+    assertTrue(savedAdityaQuote.quoteNumber.indexOf('QT-ADI-' + QY + '-') === 0, 'Quotation: Aditya quote number carries the ADI prefix, got "' + savedAdityaQuote.quoteNumber + '"', failures);
+    assertEqual(savedAdityaQuote.quoteNumber, 'QT-ADI-' + QY + '-001', 'Quotation: Aditya numbering starts at 001 independently of Measure DI\'s existing QT-2026-050', failures);
   } else {
     // The quote form's id may differ across app revisions - fall back to
     // exercising the same number-generation logic directly so this test
@@ -2660,7 +2766,7 @@ async function testMultiCompanySupport(browser) {
       var quotes = getQuotationsList();
       var company = window.RevOpsStore.getCompanyById('company_aditya');
       var code = company.numberCode;
-      var prefix = 'QT-' + code + '-2026-';
+      var prefix = 'QT-' + code + '-' + new Date().getFullYear() + '-';
       var maxNum = 0;
       quotes.forEach(function (q) {
         if (q.quoteNumber && q.quoteNumber.indexOf(prefix) === 0) {
@@ -2670,7 +2776,7 @@ async function testMultiCompanySupport(browser) {
       });
       return prefix + String(maxNum + 1).padStart(3, '0');
     });
-    assertEqual(directNum, 'QT-ADI-2026-001', 'Quotation: Aditya numbering logic starts at 001 independently of Measure DI\'s existing QT-2026-050', failures);
+    assertEqual(directNum, 'QT-ADI-' + QY + '-001', 'Quotation: Aditya numbering logic starts at 001 independently of Measure DI\'s existing QT-2026-050', failures);
   }
 
   // 4. Invoice numbering is scoped per company the same way - Measure DI
@@ -2679,17 +2785,19 @@ async function testMultiCompanySupport(browser) {
   await page.goto(BASE_URL + '/invoices.html', { waitUntil: 'load', timeout: 30000 });
   await page.waitForTimeout(600);
   const invoiceNumbering = await page.evaluate(function () {
+    var fy = window.RevOpsStore.docNumberFinancialYear();
     window.RevOpsStore.saveCollection('invoices', [
-      { id: 'inv_regr_mdi', invoiceNumber: 'INV/2026-27/012', companyId: 'company_measuredi', invoiceType: 'Tax Invoice' },
-      { id: 'inv_regr_adi', invoiceNumber: 'INV/ADI/2026-27/003', companyId: 'company_aditya', invoiceType: 'Tax Invoice' }
+      { id: 'inv_regr_mdi', invoiceNumber: 'INV/' + fy + '/012', companyId: 'company_measuredi', invoiceType: 'Tax Invoice' },
+      { id: 'inv_regr_adi', invoiceNumber: 'INV/ADI/' + fy + '/003', companyId: 'company_aditya', invoiceType: 'Tax Invoice' }
     ]);
     return {
+      fy: fy,
       nextMdi: window.RevOpsStore.generateNextInvoiceNumber(false, 'company_measuredi'),
       nextAdi: window.RevOpsStore.generateNextInvoiceNumber(false, 'company_aditya')
     };
   });
-  assertEqual(invoiceNumbering.nextMdi, 'INV/2026-27/013', 'Invoice: Measure DI sequence continues its own unprefixed series untouched by Aditya records', failures);
-  assertEqual(invoiceNumbering.nextAdi, 'INV/ADI/2026-27/004', 'Invoice: Aditya sequence continues its own series independently, not colliding with Measure DI\'s', failures);
+  assertEqual(invoiceNumbering.nextMdi, 'INV/' + invoiceNumbering.fy + '/013', 'Invoice: Measure DI sequence continues its own unprefixed series untouched by Aditya records', failures);
+  assertEqual(invoiceNumbering.nextAdi, 'INV/ADI/' + invoiceNumbering.fy + '/004', 'Invoice: Aditya sequence continues its own series independently, not colliding with Measure DI\'s', failures);
 
   // Order -> Invoice and Quote -> Invoice auto-populate carry companyId
   // through and regenerate the invoice number for the right company.
@@ -9494,6 +9602,7 @@ const TESTS = [
   ['Lead counts agree: Number of Leads card = Sales Funnel; undated leads counted nowhere, listed + tagged "No created date"', testLeadCountsAgreeAndUndatedFlagged],
   ['Fix Missing Lead Dates: preview of estimated dates (earliest trace in 1 Apr-31 Oct 2026, else 01/04/2026), Confirm saves + audit, (est.) tag', testFixMissingLeadDates],
   ['Quotations: Delete really deletes; action buttons never pushed out of view', testQuoteDeleteAndActionsVisible],
+  ['Document numbers: two people saving a new quotation at once never share a number or overwrite; year in numbers from today (invoices April-March FY)', testDocumentNumbersUniqueAndYear],
   ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],
   ['Bulk templates: AMC Company + salesperson columns, new Service Tickets template feeding the ticket scorecards', testBulkTemplatesAmcCompanyAndTickets]
 ];

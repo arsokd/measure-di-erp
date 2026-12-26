@@ -1372,7 +1372,7 @@ var currentViewMode = 'table';
           if (window.RevOpsStore && typeof window.RevOpsStore.generateNextTicketNumber === 'function') {
             numInput.value = window.RevOpsStore.generateNextTicketNumber();
           } else {
-            numInput.value = 'TKT-2026-' + Math.floor(100 + Math.random() * 900);
+            numInput.value = 'TKT-' + new Date().getFullYear() + '-' + Math.floor(100 + Math.random() * 900);
           }
         }
 

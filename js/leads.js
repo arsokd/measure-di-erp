@@ -1331,7 +1331,8 @@ var currentLeadContacts = [];
         // from Measure DI's at a glance, same as Quotation/Invoice numbers.
         var leadCompanyObj = window.RevOpsStore.getCompanyById(leadCompanyId);
         var leadNumCode = leadCompanyObj && leadCompanyObj.numberCode && leadCompanyObj.numberCode !== 'MDI' ? leadCompanyObj.numberCode : null;
-        var leadNumPrefix = leadNumCode ? 'LD-' + leadNumCode + '-2026-' : 'LD-2026-';
+        var leadYr = window.RevOpsStore.docNumberYear();
+        var leadNumPrefix = leadNumCode ? 'LD-' + leadNumCode + '-' + leadYr + '-' : 'LD-' + leadYr + '-';
         var nextLeadNum = existingLead ? existingLead.leadNumber : (leadNumPrefix + Math.floor(1000 + Math.random() * 9000));
 
         var validContacts = currentLeadContacts.filter(function(c) { return c.name.trim() !== ''; });
