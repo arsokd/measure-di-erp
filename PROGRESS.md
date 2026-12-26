@@ -11,7 +11,40 @@ hashes.
 
 ---
 
-## Latest chat (2026-12-25 UTC) - all DONE and LIVE, nothing mid-flight
+## Latest chat (2026-12-26 UTC) - FDE Round 3 test + 2 fixes LIVE
+- Owner asked for Load / Bugs / FDE test. Results: `fde/05-test-results.md`
+  "ROUND 3" (emulator + offline copy only, live untouched). Passed: 50-user
+  load (0 errors), 252 page opens (0 crashes), CI, rules (no new holes).
+  Bugs B1-B7 found (list in that file).
+- **LIVE 2026-12-26**: owner said "you can publish live" (did not check
+  demo) -> cherry-picked alone onto `main` = `3248a8c`; Firebase deploy +
+  CI green; curl confirms live store.js/quotations.js/leads.js/User Guide;
+  252-page sweep of the live code clean. Ask the team: any odd quotation
+  number or message? (Undo = `git revert 3248a8c` on main.)
+- Owner: "Fix both on demo" -> FIXED (claude `d00c25e`,
+  demo `987aa31`, CI green incl. new `testDocumentNumbersUniqueAndYear`,
+  curl-checked on the demo site):
+  - B1 (S1): two people saving a new quotation at once got the same number
+    -> second refused or OVERWROTE the first. Now `createNumberedRecord`
+    (js/store.js) claims the id in a Firestore transaction (+ checks the
+    number isn't used under another id), jumps past the highest number if
+    taken; offline = unique id `...-OFF-xxxx` + `confirmProvisionalNumbers`
+    renumbers on reconnect (only this device's records). Emulator test
+    `fde/tools/numbering.test.js` 15/15 incl. 10 people at once.
+  - B2: year in numbers from today's date (`docNumberYear` /
+    `docNumberFinancialYear`): LD/QT/REC/TKT/ADJ/WO calendar year (2027 from
+    1 Jan), INV/PI April-March FY. Owner answered "Yes" to "calendar or FY?"
+    - I built calendar year for those + FY for invoices and asked them to
+    say if they want "2026-27" style everywhere (not answered yet).
+- STILL OPEN (need owner go-ahead): B3 random lead numbers can repeat; B4
+  role "staff" never receives leads ASSIGNED to them (listener filters
+  employeeId only) - asked owner who has role Staff; B5 read cost grows
+  (no Firestore persistence, 50 full listeners per page) - owner to check
+  Firestore Usage weekly; B6 staff see Executive Dashboard; B7 cosmetic.
+  **NEW (before 1 Apr 2027)**: ~20 pages have FY dropdowns hard-coded with
+  "FY 2026-27" selected (no 2027-28 option) - must be made automatic.
+
+## Previous chat (2026-12-25 UTC) - all DONE and LIVE, nothing mid-flight
 In plain words: (1) revenue now counts when the ORDER is booked (PO date,
 before GST, cancelled orders drop out) on every page; (2) "Number of Leads"
 and the Sales Funnel now agree (one shared lead-date reading); (3) new
