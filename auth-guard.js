@@ -67,12 +67,16 @@ function getFinancialYear(dateStr, invoiceNumber) {
   }
 
   if (invoiceNumber && typeof invoiceNumber === 'string') {
-    if (invoiceNumber.indexOf('2026-27') !== -1) return '2026-27';
-    if (invoiceNumber.indexOf('2025-26') !== -1) return '2025-26';
-    if (invoiceNumber.indexOf('2024-25') !== -1) return '2024-25';
+    // Any "YYYY-YY" inside the number (INV/2027-28/005), not only the
+    // three years that were typed in here before (2026-12-26).
+    var fyInNo = /(20\d{2})-(\d{2})/.exec(invoiceNumber);
+    if (fyInNo && (parseInt(fyInNo[1], 10) + 1) % 100 === parseInt(fyInNo[2], 10)) return fyInNo[1] + '-' + fyInNo[2];
   }
 
-  return '2026-27';
+  // No readable date: the CURRENT financial year (was typed in as 2026-27).
+  var nowFy = new Date();
+  var nowStart = nowFy.getMonth() >= 3 ? nowFy.getFullYear() : nowFy.getFullYear() - 1;
+  return nowStart + '-' + String(nowStart + 1).slice(-2);
 }
 
 function getCurrentFinancialYear() {

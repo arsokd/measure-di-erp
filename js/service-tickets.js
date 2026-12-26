@@ -837,10 +837,10 @@ var currentViewMode = 'table';
       }
 
       function getFinancialYearFromDateStr(dateStr) {
-        if (!dateStr) return '2026-27';
+        if (!dateStr) return (window.KFY ? window.KFY.currentFy() : window.RevOpsStore.docNumberFinancialYear());
         var parts = dateStr.split('/');
         if (parts.length < 3) parts = dateStr.split('-');
-        if (parts.length < 3) return '2026-27';
+        if (parts.length < 3) return (window.KFY ? window.KFY.currentFy() : window.RevOpsStore.docNumberFinancialYear());
         var day = parseInt(parts[0], 10);
         var month = parseInt(parts[1], 10);
         var year = parseInt(parts[2], 10);
@@ -926,7 +926,7 @@ var currentViewMode = 'table';
         activeTicketsList = allTickets;
 
         // Apply Filters
-        var fyFilter = document.getElementById('filter-fy')?.value || '2026-27';
+        var fyFilter = document.getElementById('filter-fy')?.value || (window.KFY ? window.KFY.currentFy() : window.RevOpsStore.docNumberFinancialYear());
         var statusFilter = document.getElementById('filter-status')?.value || 'ALL';
         var severityFilter = document.getElementById('filter-severity')?.value || 'ALL';
         var qualityFilter = document.getElementById('filter-quality')?.value || 'ALL';
@@ -1084,7 +1084,7 @@ var currentViewMode = 'table';
         document.getElementById('kpi-repeat-count').textContent = `${repeatAlarms.length} Active Alerts`;
 
         // Update AOP Connection Panel
-        var selectedFy = document.getElementById('filter-fy')?.value || '2026-27';
+        var selectedFy = document.getElementById('filter-fy')?.value || (window.KFY ? window.KFY.currentFy() : window.RevOpsStore.docNumberFinancialYear());
         var orders = window.RevOpsStore ? (window.RevOpsStore.getCollection('orders') || []) : [];
 
         var fyAop = {
