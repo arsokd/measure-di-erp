@@ -41,8 +41,29 @@ hashes.
   employeeId only) - asked owner who has role Staff; B5 read cost grows
   (no Firestore persistence, 50 full listeners per page) - owner to check
   Firestore Usage weekly; B6 staff see Executive Dashboard; B7 cosmetic.
-  **NEW (before 1 Apr 2027)**: ~20 pages have FY dropdowns hard-coded with
-  "FY 2026-27" selected (no 2027-28 option) - must be made automatic.
+- **MID-FLIGHT - Year filters fix (owner: "Start year filter fix")**: on the
+  claude branch ONLY (`83131ab` + test fix `c7e88e2`), NOT on demo, NOT live.
+  New `js/fy-options.js` (loaded right after error-monitor.js on the 20
+  pages with a typed-in FY list) adds missing years up to the current
+  April-March FY, moves "(Current)", drops "(Next)" once that year arrives,
+  stretches "All FYs (2024 - 2026)" labels, opens on the current FY (only
+  when the page opened on the typed-in default). Ignores month dropdowns
+  (`2027-04`). Also: page-code fallbacks `'2026-27'` -> current FY
+  (dashboard reset/period start year, quotations, service-tickets,
+  attendance, expenses-financials, my-scorecard, my-team);
+  `getFinancialYear()` (store.js + auth-guard.js) reads any `INV/YYYY-YY`
+  and returns the CURRENT FY for a blank date (was 2026-27); an FY with no
+  AOP default/saved target = 0 "Not yet set" (was FY 2025-26's numbers).
+  User Guide note EN/TA/HI. Scratch Playwright with clock at 2 Apr 2027:
+  all 20 pages open on FY 2027-28 (Current), 0 errors; at today's date
+  every page identical to before. New `testYearFiltersFollowToday`: first
+  CI run crashed on my own `require` (ESM file) - fixed, re-run was in
+  progress at chat end.
+  **NEXT**: check CI for `c7e88e2` green -> cherry-pick `83131ab` +
+  `c7e88e2` onto demo -> owner OK -> main (deadline 1 Apr 2027, no rush).
+  Not touched on purpose: old seed/sample records with `financialYear:
+  "2026-27"` (amc-contracts.js, service-leads.js samples - offline only),
+  and service-tickets' made-up AOP panel numbers (separate cleanup).
 
 ## Previous chat (2026-12-25 UTC) - all DONE and LIVE, nothing mid-flight
 In plain words: (1) revenue now counts when the ORDER is booked (PO date,
