@@ -57,9 +57,9 @@ hashes.
   User Guide note EN/TA/HI. Scratch Playwright with clock at 2 Apr 2027:
   all 20 pages open on FY 2027-28 (Current), 0 errors; at today's date
   every page identical to before. New `testYearFiltersFollowToday`: first
-  CI run crashed on my own `require` (ESM file) - fixed, re-run was in
-  progress at chat end.
-  **NEXT**: check CI for `c7e88e2` green -> cherry-pick `83131ab` +
+  CI run crashed on my own `require` (ESM file) - fixed; CI for `c7e88e2`
+  GREEN (whole suite incl. the new test).
+  **NEXT**: cherry-pick `83131ab` +
   `c7e88e2` onto demo -> owner OK -> main (deadline 1 Apr 2027, no rush).
   Not touched on purpose: old seed/sample records with `financialYear:
   "2026-27"` (amc-contracts.js, service-leads.js samples - offline only),
