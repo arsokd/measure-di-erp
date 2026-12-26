@@ -1012,9 +1012,7 @@ async function testSlashEmployeeIdDoesNotBreakSync(browser) {
 // js/fy-options.js now adds the missing years and opens on the current one.
 async function testYearFiltersFollowToday(browser) {
   const failures = [];
-  const fs = require('fs');
-  const path = require('path');
-  const root = path.join(__dirname, '..');
+  const root = REPO_ROOT;
   const pages = fs.readdirSync(root).filter(function (f) {
     return f.endsWith('.html') && f !== 'user-guide.html' && /value="2026-27"/.test(fs.readFileSync(path.join(root, f), 'utf8'));
   });
