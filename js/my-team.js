@@ -101,7 +101,7 @@ document.addEventListener('DOMContentLoaded', function() {
           }
 
           // 3. Weighted KPI % Achieved (Hierarchy Aware)
-          var selectedFy = document.getElementById('team-fy-select') ? document.getElementById('team-fy-select').value : '2026-27';
+          var selectedFy = document.getElementById('team-fy-select') ? document.getElementById('team-fy-select').value : (window.KFY ? window.KFY.currentFy() : window.RevOpsStore.docNumberFinancialYear());
           var memberSubIds = getSubordinateEmpIds(member.employeeId, employees);
           var memberAchievedRev = 0;
 

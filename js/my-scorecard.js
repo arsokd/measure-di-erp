@@ -105,7 +105,7 @@ var viewingEmpId = null;
       // "target met" rather than scoring someone on data that can't exist
       // yet, matching how this file already treats other no-data cases.
       function computeRetentionPct(subEmpIds, orderList, selectedFy) {
-        var currentFy = selectedFy === 'All' ? '2026-27' : selectedFy;
+        var currentFy = selectedFy === 'All' ? (window.KFY ? window.KFY.currentFy() : window.RevOpsStore.docNumberFinancialYear()) : selectedFy;
         var priorFy = getPriorFinancialYearLabel(currentFy);
         if (!priorFy) return null;
 
@@ -154,7 +154,7 @@ var viewingEmpId = null;
         var subEmpIds = getSubordinateEmpIds(empId, employees);
 
         // 1. Calculate Contribution-Weighted Achieved Revenue for this employee + reporting subordinates
-        var selectedFy = document.getElementById('scorecard-fy-select') ? document.getElementById('scorecard-fy-select').value : '2026-27';
+        var selectedFy = document.getElementById('scorecard-fy-select') ? document.getElementById('scorecard-fy-select').value : (window.KFY ? window.KFY.currentFy() : window.RevOpsStore.docNumberFinancialYear());
         var myAchievedRevenue = 0;
         var filteredOrders = orders.filter(function(ord) {
           if (selectedFy === 'All') return true;

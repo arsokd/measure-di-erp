@@ -481,7 +481,7 @@ var currentEditingQuoteId = null;
         var userRole = localStorage.getItem('userRole');
         var myEmpId = localStorage.getItem('employeeId');
 
-        var fyFilter = document.getElementById('quote-fy-filter')?.value || '2026-27';
+        var fyFilter = document.getElementById('quote-fy-filter')?.value || (window.KFY ? window.KFY.currentFy() : window.RevOpsStore.docNumberFinancialYear());
         var statusFilter = document.getElementById('quote-status-filter')?.value || 'All';
         var ownerFilter = document.getElementById('quote-owner-filter')?.value || 'All';
         var searchQuery = (document.getElementById('quote-search-input')?.value || '').toLowerCase();
