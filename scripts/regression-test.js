@@ -1006,6 +1006,71 @@ async function testSlashEmployeeIdDoesNotBreakSync(browser) {
 // behaves like Firestore (transactions see each other's writes). (2) The
 // year inside numbers was typed in as 2026; now from today's date (calendar
 // year; invoices the April-March financial year).
+// Year filters (FDE Round 3, 2026-12-26): every page's "Financial Year"
+// dropdown used to be typed in with "FY 2026-27 (Current)" selected and
+// nothing newer, so from 1 April 2027 pages would still open on 2026-27.
+// js/fy-options.js now adds the missing years and opens on the current one.
+async function testYearFiltersFollowToday(browser) {
+  const failures = [];
+  const fs = require('fs');
+  const path = require('path');
+  const root = path.join(__dirname, '..');
+  const pages = fs.readdirSync(root).filter(function (f) {
+    return f.endsWith('.html') && f !== 'user-guide.html' && /value="2026-27"/.test(fs.readFileSync(path.join(root, f), 'utf8'));
+  });
+  pages.forEach(function (f) {
+    if (fs.readFileSync(path.join(root, f), 'utf8').indexOf('js/fy-options.js') === -1) failures.push(f + ' has a typed-in year list but does not load js/fy-options.js');
+  });
+
+  // 1. In April 2027 the pages open on FY 2027-28 (Current).
+  const { page, pageErrors } = await newPage(browser);
+  await page.clock.install({ time: new Date('2027-04-02T10:00:00+05:30') });
+  const checks = [['dashboard.html', 'dash-fy-select'], ['leads.html', 'lead-fy-filter'], ['quotations.html', 'quote-fy-filter'], ['invoices.html', 'invoice-fy-filter']];
+  for (const c of checks) {
+    await page.goto(BASE_URL + '/' + c[0], { waitUntil: 'load', timeout: 30000 });
+    await page.clock.runFor(1500);
+    const r = await page.evaluate(function (id) {
+      var s = document.getElementById(id);
+      if (!s) return null;
+      return { val: s.value, texts: Array.prototype.map.call(s.options, function (o) { return o.text; }) };
+    }, c[1]);
+    if (!r) { failures.push(c[0] + ': #' + c[1] + ' not found'); continue; }
+    if (r.val !== '2027-28') failures.push(c[0] + ' opens on ' + r.val + ' in April 2027 (expected 2027-28)');
+    if (r.texts.indexOf('FY 2026-27 (Current)') !== -1) failures.push(c[0] + ' still labels 2026-27 as Current in April 2027');
+  }
+  const fyCheck = await page.evaluate(function () {
+    return {
+      inv: getFinancialYear('', 'INV/2028-29/005'),
+      blank: getFinancialYear('', ''),
+      cur: window.KFY.currentFy()
+    };
+  });
+  if (fyCheck.inv !== '2028-29') failures.push('FY read from invoice number INV/2028-29/005 = ' + fyCheck.inv);
+  if (fyCheck.blank !== '2027-28' || fyCheck.cur !== '2027-28') failures.push('current FY in April 2027 = ' + fyCheck.blank + ' / ' + fyCheck.cur);
+  pageErrors.forEach(function (e) { failures.push('page error: ' + e); });
+  await page.close();
+
+  // 2. Today nothing changes, and a month value (2027-04) is never treated as a year.
+  const r2 = await (async function () {
+    const p2 = await newPage(browser);
+    await p2.page.clock.install({ time: new Date('2026-12-26T12:00:00+05:30') });
+    await p2.page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
+    await p2.page.clock.runFor(1500);
+    const out = await p2.page.evaluate(function () {
+      var s = document.getElementById('lead-fy-filter');
+      var m = document.createElement('select');
+      m.innerHTML = '<option value="2027-04">Apr 2027</option><option value="2027-03" selected>Mar 2027</option>';
+      var changed = window.KFY.refreshSelect(m, new Date(2027, 5, 1));
+      return { val: s.value, n: s.options.length, monthChanged: changed, monthVal: m.value, monthCount: m.options.length };
+    });
+    await p2.page.close();
+    return out;
+  })();
+  if (r2.val !== '2026-27') failures.push('Leads opens on ' + r2.val + ' in Dec 2026 (expected 2026-27, unchanged)');
+  if (r2.monthChanged || r2.monthVal !== '2027-03' || r2.monthCount !== 2) failures.push('a month dropdown was changed by the year helper');
+  return failures;
+}
+
 async function testDocumentNumbersUniqueAndYear(browser) {
   const failures = [];
   const { page, pageErrors } = await newPage(browser);
@@ -9721,6 +9786,7 @@ const TESTS = [
   ['Fix Missing Lead Dates: preview of estimated dates (earliest trace in 1 Apr-31 Oct 2026, else 01/04/2026), Confirm saves + audit, (est.) tag', testFixMissingLeadDates],
   ['Quotations: Delete really deletes; action buttons never pushed out of view', testQuoteDeleteAndActionsVisible],
   ['Document numbers: two people saving a new quotation at once never share a number or overwrite; year in numbers from today (invoices April-March FY)', testDocumentNumbersUniqueAndYear],
+  ['Year filters: every Financial Year dropdown adds new years and opens on the current FY by itself (April 2027 check)', testYearFiltersFollowToday],
   ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],
   ['Tour Report: outstation claims held until the report is written, past visits by customer', testTourReportOutstationGate],
   ['Knowledge Centre (catalogue, induction, FAQ, no prices, languages) + Morning Huddle reminder', testKnowledgeCentreAndHuddle],

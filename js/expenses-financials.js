@@ -736,7 +736,7 @@
       }
 
       function renderFinancialStatements() {
-        var selFy = document.getElementById('fin-fy-select') ? document.getElementById('fin-fy-select').value : '2026-27';
+        var selFy = document.getElementById('fin-fy-select') ? document.getElementById('fin-fy-select').value : (window.KFY ? window.KFY.currentFy() : window.RevOpsStore.docNumberFinancialYear());
         var data = computeFinancialNumbers(selFy);
         var container = document.getElementById('fin-statements-content-area');
         if (!container) return;
@@ -1320,7 +1320,7 @@
 
       /* PRINTABLE FINANCIAL REPORT PDF MODAL HANDLERS */
       function openPrintFinancialModal() {
-        var selFy = document.getElementById('fin-fy-select') ? document.getElementById('fin-fy-select').value : '2026-27';
+        var selFy = document.getElementById('fin-fy-select') ? document.getElementById('fin-fy-select').value : (window.KFY ? window.KFY.currentFy() : window.RevOpsStore.docNumberFinancialYear());
         var data = computeFinancialNumbers(selFy);
 
         var bodyEl = document.getElementById('printable-fin-body');
@@ -1424,7 +1424,7 @@
       function downloadTallyXML(selectedFy) {
         if (!selectedFy) {
           var fySelect = document.getElementById('fin-fy-select') || document.getElementById('rpt-fy-select');
-          selectedFy = fySelect ? fySelect.value : '2026-27';
+          selectedFy = fySelect ? fySelect.value : (window.KFY ? window.KFY.currentFy() : window.RevOpsStore.docNumberFinancialYear());
         }
 
         var companyName = "Measure DI Technologies Private Limited";

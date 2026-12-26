@@ -205,10 +205,10 @@
 
       // Get Start & End Dates for Selected Preset in Financial Year
       function getPeriodRange(fy, preset) {
-        var startYear = 2025;
-        if (fy === '2024-25') startYear = 2024;
-        else if (fy === '2026-27') startYear = 2026;
-        else if (fy === 'All') startYear = 2024; // Base
+        // Start year read from the FY itself ("2027-28" -> 2027), so new
+        // financial years work without a code change (was typed-in per FY).
+        var startYear = /^\d{4}-\d{2}$/.test(fy || '') ? parseInt(fy.slice(0, 4), 10) : 2025;
+        if (fy === 'All') startYear = 2024; // Base
 
         if (preset === 'Custom') {
           var ratio = 1.0;

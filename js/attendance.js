@@ -137,7 +137,7 @@ var viewingAttEmpId = null;
         var tbody = document.getElementById('att-history-tbody');
         tbody.innerHTML = "";
 
-        var period = document.getElementById('att-period-filter') ? document.getElementById('att-period-filter').value : '2026-27';
+        var period = document.getElementById('att-period-filter') ? document.getElementById('att-period-filter').value : (window.KFY ? window.KFY.currentFy() : window.RevOpsStore.docNumberFinancialYear());
 
         var myAttHistory = attendance.filter(function(a) {
           if (a.employeeId !== empId) return false;
