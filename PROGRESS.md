@@ -11,12 +11,17 @@ hashes.
 
 ---
 
-## Latest chat (2026-12-26 UTC) - FDE Round 3 test + 2 fixes ON DEMO
+## Latest chat (2026-12-26 UTC) - FDE Round 3 test + 2 fixes LIVE
 - Owner asked for Load / Bugs / FDE test. Results: `fde/05-test-results.md`
   "ROUND 3" (emulator + offline copy only, live untouched). Passed: 50-user
   load (0 errors), 252 page opens (0 crashes), CI, rules (no new holes).
   Bugs B1-B7 found (list in that file).
-- Owner: "Fix both on demo" -> FIXED, ON DEMO, NOT LIVE (claude `d00c25e`,
+- **LIVE 2026-12-26**: owner said "you can publish live" (did not check
+  demo) -> cherry-picked alone onto `main` = `3248a8c`; Firebase deploy +
+  CI green; curl confirms live store.js/quotations.js/leads.js/User Guide;
+  252-page sweep of the live code clean. Ask the team: any odd quotation
+  number or message? (Undo = `git revert 3248a8c` on main.)
+- Owner: "Fix both on demo" -> FIXED (claude `d00c25e`,
   demo `987aa31`, CI green incl. new `testDocumentNumbersUniqueAndYear`,
   curl-checked on the demo site):
   - B1 (S1): two people saving a new quotation at once got the same number
@@ -31,9 +36,6 @@ hashes.
     1 Jan), INV/PI April-March FY. Owner answered "Yes" to "calendar or FY?"
     - I built calendar year for those + FY for invoices and asked them to
     say if they want "2026-27" style everywhere (not answered yet).
-  - **NEXT**: owner checks demo (new quotation number/message) -> OK ->
-    cherry-pick `d00c25e` onto `main` (before 1 Jan 2027!). No rules /
-    Functions change needed.
 - STILL OPEN (need owner go-ahead): B3 random lead numbers can repeat; B4
   role "staff" never receives leads ASSIGNED to them (listener filters
   employeeId only) - asked owner who has role Staff; B5 read cost grows
