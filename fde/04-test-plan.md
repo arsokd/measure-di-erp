@@ -12,6 +12,6 @@ Date: 2026-11-22
 ## Explicitly NOT tested this round (out of scope for a TEST ONLY pass)
 - No changes were made to the live Firebase project under any circumstances.
 - No real production data was read or touched; the Firestore/Storage Emulators used fresh, fake sample data only, running entirely on this machine.
-- Load/stress testing (50 concurrent users) was not run this round — can be added on request.
+- Load/stress testing (50 concurrent users) was not run this round — added in ROUND 3 (2026-12-26), see 05-test-results.md.
 - WhatsApp/Tally/Google Sheets integrations were not re-tested (Google Sheets mirror sync IS covered by the existing regression suite).
 - Live Firebase plan/usage/billing was not read this round (see note to the consultant on this in the final report — this environment cannot reach the live Firebase Console).
