@@ -1106,7 +1106,11 @@ Object.assign(window.RevOpsStore, {
     var items = this.getCollection(colName);
     var index = items.findIndex(function(it) { return it.id === sanitized.id || it.docId === sanitized.id; });
     var oldRecordForNotify = index >= 0 ? items[index] : null;
-    if (colName === 'leads') this._stampLeadStage(sanitized, oldRecordForNotify);
+    if (colName === 'leads') {
+      this._stampLeadStage(sanitized, oldRecordForNotify);
+      var leadView = Object.assign({}, oldRecordForNotify || {}, sanitized);
+      if (leadView.customerName || leadView.contactPhone) sanitized.dupKeys = this.leadDupKeys(leadView);
+    }
     if (index >= 0) {
       items[index] = Object.assign({}, items[index], sanitized);
     } else {
@@ -2740,6 +2744,28 @@ Object.assign(window.RevOpsStore, {
         query = query.where('employeeId', '==', empId);
       }
 
+      // Leads for role Staff (B4, 2026-12-28): their own leads AND leads a
+      // manager handed over to them (assignedToEmployeeId) - two queries.
+      // Each listener only ever prunes / removes records in ITS OWN scope,
+      // so the two never delete each other's leads.
+      if (userRole === 'staff' && empId && colName === 'leads') {
+        var u1 = this._listenToQuery(colName, query, onDataUpdated, function(it) { return it && it.employeeId === empId; });
+        var u2 = this._listenToQuery(colName, window.db.collection(colName).where('assignedToEmployeeId', '==', empId), onDataUpdated,
+          function(it) { return it && it.assignedToEmployeeId === empId && it.employeeId !== empId; });
+        return function() { try { u1(); } catch (e1) {} try { u2(); } catch (e2) {} };
+      }
+      return this._listenToQuery(colName, query, onDataUpdated, null);
+    } catch(e) {
+      console.warn("Failed to subscribe to real-time Firestore updates for " + colName + ":", e);
+      return null;
+    }
+  },
+
+  // One Firestore listener feeding the local copy of colName. inScope (or
+  // null = everything) limits which LOCAL records this listener may prune or
+  // remove - needed when two listeners share one collection (staff leads).
+  _listenToQuery: function(colName, query, onDataUpdated, inScope) {
+    {
       var hasReconciledOnce = false;
       return query.onSnapshot(function(snapshot) {
         var localItems = window.RevOpsStore.getCollection(colName) || [];
@@ -2763,7 +2789,7 @@ Object.assign(window.RevOpsStore, {
               localItems.push(data);
             }
           } else if (change.type === 'removed') {
-            if (idx >= 0) {
+            if (idx >= 0 && (!inScope || inScope(localItems[idx]))) {
               localItems.splice(idx, 1);
             }
           }
@@ -2802,7 +2828,13 @@ Object.assign(window.RevOpsStore, {
           // being pruned mid-session - by the time a later snapshot is
           // confirmed non-cache, that record is already included in it.
           var remoteIds2 = snapshot.docs.map(function(doc) { return doc.id; });
-          localItems = window.RevOpsStore._pruneStaleLocalRecordsNotInRemoteSnapshot(localItems, remoteIds2);
+          if (inScope) {
+            var outside = localItems.filter(function(it) { return !inScope(it); });
+            var inside = localItems.filter(function(it) { return inScope(it); });
+            localItems = outside.concat(window.RevOpsStore._pruneStaleLocalRecordsNotInRemoteSnapshot(inside, remoteIds2));
+          } else {
+            localItems = window.RevOpsStore._pruneStaleLocalRecordsNotInRemoteSnapshot(localItems, remoteIds2);
+          }
         }
         if (!snapshot.metadata.fromCache) hasReconciledOnce = true;
 
@@ -2830,9 +2862,6 @@ Object.assign(window.RevOpsStore, {
       }, function(err) {
         console.warn("Firestore snapshot listener error for " + colName + ":", err.message || err);
       });
-    } catch(e) {
-      console.warn("Failed to subscribe to real-time Firestore updates for " + colName + ":", e);
-      return null;
     }
   },
 
@@ -2961,6 +2990,122 @@ Object.assign(window.RevOpsStore, {
     }).then(function() {
       if (self.logAudit) self.logAudit('Employee', 'employeePrivate', 'UPDATE', 'Moved private details (PAN, bank, salary) of ' + result.moved + ' employee(s) to protected storage', null, { moved: result.moved, failed: result.failed.length });
       return result;
+    });
+  },
+
+  // ===== Duplicate-lead check (owner 2026-12-28) =====
+  // A NEW lead is refused when an OPEN lead (not Won / Order Received /
+  // Lost / Trashed) already has, in the SAME vertical:
+  //   - the same contact mobile (last 10 digits), or
+  //   - the same customer name AND the same site/plant (names compared
+  //     without "Pvt Ltd", "Limited", punctuation, case).
+  // Every lead carries dupKeys (set by saveRecord) so the check can ask the
+  // database for matches without downloading everyone's leads.
+  LEAD_CLOSED_STAGES: ['Won', 'Order Received', 'Lost', 'Trashed'],
+
+  _normLeadText: function(v) {
+    return String(v || '').toLowerCase()
+      .replace(/\bm\/s\.?\s*/g, ' ')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .replace(/\b(pvt|private|ltd|limited|llp|co|company|the|india|inc|corp|corporation)\b/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  },
+
+  _leadPhones: function(lead) {
+    var out = [];
+    var add = function(p) {
+      var d = String(p || '').replace(/\D/g, '');
+      if (d.length >= 10) { d = d.slice(-10); if (out.indexOf(d) === -1) out.push(d); }
+    };
+    add(lead && lead.contactPhone);
+    ((lead && lead.contacts) || []).forEach(function(c) { add(c && c.phone); });
+    return out;
+  },
+
+  leadDupKeys: function(lead) {
+    if (!lead) return [];
+    var v = this._normLeadText(lead.vertical);
+    var keys = this._leadPhones(lead).map(function(p) { return 'm:' + p + '|' + v; });
+    var name = this._normLeadText(lead.customerName);
+    if (name) keys.push('c:' + name + '|' + this._normLeadText(lead.siteOrPlantName) + '|' + v);
+    return keys.slice(0, 10);
+  },
+
+  isLeadOpen: function(lead) {
+    var st = lead && (lead.status || lead.stage);
+    return this.LEAD_CLOSED_STAGES.indexOf(st) === -1;
+  },
+
+  // Resolves to the OPEN leads that duplicate `lead` (never itself). Looks in
+  // this device's copy AND (online) the whole database.
+  // Same check on this device's copy only - instant (used offline).
+  findDuplicateLeadsLocal: function(lead) {
+    var self = this;
+    var keys = this.leadDupKeys(lead);
+    if (!keys.length) return [];
+    return (this.getCollection('leads') || []).filter(function(l) {
+      if (!l || l.id === lead.id || !self.isLeadOpen(l)) return false;
+      var lk = l.dupKeys && l.dupKeys.length ? l.dupKeys : self.leadDupKeys(l);
+      return lk.some(function(k) { return keys.indexOf(k) !== -1; });
+    });
+  },
+
+  findDuplicateLeads: function(lead) {
+    var self = this;
+    var keys = this.leadDupKeys(lead);
+    if (!keys.length) return Promise.resolve([]);
+    var found = {};
+    var consider = function(l) {
+      if (!l || l.id === lead.id || !self.isLeadOpen(l)) return;
+      var lk = l.dupKeys && l.dupKeys.length ? l.dupKeys : self.leadDupKeys(l);
+      if (lk.some(function(k) { return keys.indexOf(k) !== -1; })) found[l.id] = l;
+    };
+    (this.getCollection('leads') || []).forEach(consider);
+    var finish = function() { return Object.keys(found).map(function(k) { return found[k]; }); };
+    if (!this.isFirebaseAvailable() || this.isOffline()) return Promise.resolve(finish());
+    return this._withFirestoreTimeout(window.db.collection('leads').where('dupKeys', 'array-contains-any', keys).get())
+      .then(function(snap) {
+        snap.docs.forEach(function(d) { var x = d.data(); x.id = d.id; consider(x); });
+        return finish();
+      }, function(err) {
+        console.warn('Duplicate-lead check could not reach the database (checked this device only):', err);
+        return finish();
+      });
+  },
+
+  // Admin device, once a day: gives every lead that has none its dupKeys,
+  // so the check also finds OLD leads. Only adds that one field.
+  backfillLeadDupKeys: function() {
+    var self = this;
+    var role = localStorage.getItem('userRole');
+    if (role !== 'admin' && role !== 'super_admin') return Promise.resolve(0);
+    if (!this.isFirebaseAvailable() || this.isOffline()) return Promise.resolve(0);
+    var today = new Date().toISOString().slice(0, 10);
+    if (localStorage.getItem('leadDupKeysBackfill') === today) return Promise.resolve(0);
+    var todo = (this.getCollection('leads') || []).filter(function(l) {
+      if (!l || !l.id || l._syncFailed || /-NEW$/.test(l.id)) return false;
+      var want = self.leadDupKeys(l);
+      return JSON.stringify(want) !== JSON.stringify(l.dupKeys || []);
+    });
+    var done = 0;
+    var chunks = [];
+    for (var i = 0; i < todo.length; i += 200) chunks.push(todo.slice(i, i + 200));
+    return chunks.reduce(function(p, chunk) {
+      return p.then(function() {
+        var batch = window.db.batch();
+        chunk.forEach(function(l) { batch.update(window.db.collection('leads').doc(l.id), { dupKeys: self.leadDupKeys(l) }); });
+        return batch.commit().then(function() {
+          chunk.forEach(function(l) { l.dupKeys = self.leadDupKeys(l); });
+          done += chunk.length;
+        });
+      });
+    }, Promise.resolve()).then(function() {
+      if (done) self.saveCollection('leads', self.getCollection('leads'));
+      localStorage.setItem('leadDupKeysBackfill', today);
+      return done;
+    }).catch(function(err) {
+      console.warn('Lead duplicate-key backfill stopped:', err);
+      return done;
     });
   },
 
