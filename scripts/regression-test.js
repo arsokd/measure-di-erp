@@ -1157,6 +1157,56 @@ async function testEmployeeFormNoFakeValues(browser) {
   return failures;
 }
 
+// Payroll (owner rules 2026-12-27): no assumed salary (no-CTC staff left out
+// and named), only the chosen month's punches count, Sundays aren't working
+// days, unpunched working days are shown but not deducted, month list filled,
+// payslip uses the employee's own company letterhead.
+async function testPayrollRealRules(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.clock.install({ time: new Date('2026-12-27T10:00:00+05:30') });
+  await page.goto(BASE_URL + '/payroll.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(1500);
+  const r = await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    var sel = document.getElementById('payroll-month-select');
+    var firstMonth = sel.value;
+    S._memCache.employees = [
+      { id: 'pt1', companyId: 'company_aditya', employeeId: 'AT/901', fullName: 'Pay Test One', designation: 'Eng', vertical: 'Projects', isActive: true },
+      { id: 'pt2', employeeId: 'AT-902', fullName: 'Pay Test NoSalary', designation: 'Eng', vertical: 'Projects', isActive: true }];
+    S._memCache.employeePrivate = [{ id: S.firestoreSafeId('pt1'), employeeId: 'AT/901', monthlyCtc: 40000 }];
+    S._memCache.attendance = [
+      { employeeId: 'AT/901', date: '01/12/2026', status: 'Completed', punchInTime: 'x' },
+      { employeeId: 'AT/901', date: '02/12/2026', status: 'Punched In', punchInTime: 'x' },
+      { employeeId: 'AT/901', date: '03/12/2026', status: 'Pending Correction', correctionStatus: 'Pending' },
+      { employeeId: 'AT/901', date: '04/12/2026', status: 'Completed', correctionStatus: 'Approved' },
+      { employeeId: 'AT/901', date: '16/11/2026', status: 'Completed', punchInTime: 'x' }];
+    sel.value = '2026-12';
+    renderPayrollTable();
+    var rows = Array.from(document.querySelectorAll('#payroll-tbody tr')).map(function (t) { return t.innerText.replace(/\s+/g, ' '); });
+    var note = (document.getElementById('payroll-missing-ctc-note') || {}).innerText || '';
+    viewPayslip('AT/901');
+    return { firstMonth: firstMonth, rows: rows, note: note,
+      company: document.getElementById('ps-company-name').innerText,
+      net: document.getElementById('ps-net-amount').innerText,
+      bank: document.getElementById('ps-bank').innerText };
+  });
+  if (r.firstMonth !== '2026-12') failures.push('month list empty or not on the current month (got "' + r.firstMonth + '")');
+  if (r.rows.length !== 1) failures.push('expected 1 payroll row (no-salary person left out), got ' + r.rows.length);
+  else {
+    if (!/3 Present/.test(r.rows[0])) failures.push('present days wrong: ' + r.rows[0]);
+    if (!/20 Not marked/.test(r.rows[0])) failures.push('not-marked working days wrong (Sundays/month): ' + r.rows[0]);
+    if (/75,000/.test(r.rows[0])) failures.push('assumed 75,000 salary appears: ' + r.rows[0]);
+  }
+  if (!/Pay Test NoSalary/.test(r.note)) failures.push('no-salary employee not named in the note');
+  if (!/aditya/i.test(r.company)) failures.push('payslip letterhead not the employee\'s company: ' + r.company);
+  if (r.net !== '₹38,200' && r.net.replace(/[^0-9]/g, '') !== '38200') failures.push('net salary wrong: ' + r.net);
+  if (/HDFC|4892|8842/.test(r.bank)) failures.push('payslip shows sample bank details: ' + r.bank);
+  pageErrors.forEach(function (e) { failures.push('page error: ' + e); });
+  await page.close();
+  return failures;
+}
+
 async function testDocumentNumbersUniqueAndYear(browser) {
   const failures = [];
   const { page, pageErrors } = await newPage(browser);
@@ -9875,6 +9925,7 @@ const TESTS = [
   ['Year filters: every Financial Year dropdown adds new years and opens on the current FY by itself (April 2027 check)', testYearFiltersFollowToday],
   ['Private employee details: PAN / bank / salary read and saved via employeePrivate, never uploaded inside the employee list', testEmployeePrivateDetails],
   ['Employees page: no made-up PAN/bank/CTC for empty fields; Edit keeps a saved Vertical/Company not in Master Data', testEmployeeFormNoFakeValues],
+  ['Payroll: no assumed salary, chosen month only, Sundays off, unpunched days shown not deducted, own-company payslip', testPayrollRealRules],
   ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],
   ['Tour Report: outstation claims held until the report is written, past visits by customer', testTourReportOutstationGate],
   ['Knowledge Centre (catalogue, induction, FAQ, no prices, languages) + Morning Huddle reminder', testKnowledgeCentreAndHuddle],
