@@ -41,8 +41,39 @@ hashes.
   employeeId only) - asked owner who has role Staff; B5 read cost grows
   (no Firestore persistence, 50 full listeners per page) - owner to check
   Firestore Usage weekly; B6 staff see Executive Dashboard; B7 cosmetic.
-  **NEW (before 1 Apr 2027)**: ~20 pages have FY dropdowns hard-coded with
-  "FY 2026-27" selected (no 2027-28 option) - must be made automatic.
+- **Year filters fix - LIVE 2026-12-27** (owner: "Publish to live"): main
+  `fb4096d f1a33ed be23ba3`; Firebase deploy + CI green; curl confirms live
+  fy-options.js / leads / dashboard / User Guide / store.js; live code opens
+  on FY 2026-27 today and FY 2027-28 (Current) at 2 Apr 2027, 0 errors.
+  Undo = `git revert be23ba3 f1a33ed fb4096d` on main.
+  (Before that: on demo, claude `83131ab` + `c7e88e2` + `ca3aa8c` (new opt-out
+  `data-fy-keep-default` = page keeps its own opening year; demo's Dashboard
+  uses it to stay on its sample year 2025-26), demo `6a18184`. Claude CI
+  green; demo site curl-checked; scratch check on demo today + 2 Apr 2027 OK.
+  Demo CI is RED but was already red
+  since >= 24 Dec with the same 5 demo-only issues (Reminders/missed-punch
+  test: `checkFollowUpDuePopup is not defined`; Workforce & DWM snapshot
+  cards) - not caused by this; separate cleanup.
+- Details of the year-filter fix:
+  New `js/fy-options.js` (loaded right after error-monitor.js on the 20
+  pages with a typed-in FY list) adds missing years up to the current
+  April-March FY, moves "(Current)", drops "(Next)" once that year arrives,
+  stretches "All FYs (2024 - 2026)" labels, opens on the current FY (only
+  when the page opened on the typed-in default). Ignores month dropdowns
+  (`2027-04`). Also: page-code fallbacks `'2026-27'` -> current FY
+  (dashboard reset/period start year, quotations, service-tickets,
+  attendance, expenses-financials, my-scorecard, my-team);
+  `getFinancialYear()` (store.js + auth-guard.js) reads any `INV/YYYY-YY`
+  and returns the CURRENT FY for a blank date (was 2026-27); an FY with no
+  AOP default/saved target = 0 "Not yet set" (was FY 2025-26's numbers).
+  User Guide note EN/TA/HI. Scratch Playwright with clock at 2 Apr 2027:
+  all 20 pages open on FY 2027-28 (Current), 0 errors; at today's date
+  every page identical to before. New `testYearFiltersFollowToday`: first
+  CI run crashed on my own `require` (ESM file) - fixed; CI for `c7e88e2`
+  GREEN (whole suite incl. the new test).
+  Not touched on purpose: old seed/sample records with `financialYear:
+  "2026-27"` (amc-contracts.js, service-leads.js samples - offline only),
+  and service-tickets' made-up AOP panel numbers (separate cleanup).
 
 ## Previous chat (2026-12-25 UTC) - all DONE and LIVE, nothing mid-flight
 In plain words: (1) revenue now counts when the ORDER is booked (PO date,

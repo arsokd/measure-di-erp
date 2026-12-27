@@ -232,6 +232,26 @@ Other sales pages (Quotations, Orders...) only restrict role "staff".
   oldStage)` itself - saveRecord can't see the old stage then. Never
   invent dates for old leads.
 
+## Numbers, years and FY dropdowns (learned 2026-12-26)
+
+- **A new numbered record (quote/lead/invoice...) must be created with
+  `RevOpsStore.createNumberedRecord(col, rec, {numberField, prefix,
+  startAt, idFor, replaceId})`** - it claims the id in a Firestore
+  transaction, so two people saving at once never share or overwrite a
+  number (plain `saveRecord` = `set(merge)` silently overwrote). Offline it
+  saves `...-OFF-xxxx` + `numberProvisional`; `confirmProvisionalNumbers`
+  fixes clashes on reconnect. Quotations use it since `3248a8c` (live).
+- **Never type a year into code.** Numbers: `docNumberYear()` (calendar,
+  LD/QT/REC/TKT/ADJ) / `docNumberFinancialYear()` (INV/PI). FY of a date:
+  `getFinancialYear()`; today: `KFY.currentFy()` (js/fy-options.js).
+- **FY dropdowns**: a page with a typed-in FY `<select>` must load
+  `js/fy-options.js` (right after error-monitor.js, NOT deferred) - it adds
+  new years and selects the current FY. The regression suite fails a page
+  that has `value="2026-27"` options without it. Test year changes with
+  Playwright `page.clock.install({time: ...})` before `goto`.
+- `regression-test.js` is an ES module: use the file's own `fs`/`path`/
+  `REPO_ROOT` imports, never `require` inside a test.
+
 ## Lead dates and the funnel picture (learned 2026-12-25)
 
 - **Read a lead's created date ONLY with `RevOpsStore.getLeadDateKey(lead)`**
