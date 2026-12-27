@@ -1013,7 +1013,7 @@ var currentLeadContacts = [];
           var st = l.stage || l.status || '';
           totalVal += val;
           if (st === 'Qualified') qualifiedCount++;
-          if (st === 'Won') wonCount++;
+          if (st === 'Won' || st === 'Order Received') wonCount++; // owner rule: Order Received = Won
         });
 
         document.getElementById('stat-lead-count').innerText = filtered.length;
