@@ -374,6 +374,38 @@ are no leave records). Real attendance statuses are 'Punched In',
 filled only "if empty" must check for REAL options: tom-select adds a blank
 one (Payroll's month list stayed empty for months because of it).
 
+## Leads, staff access, re-approval, offline copy (owner decisions, live 2026-12-27)
+
+- **Staff role** can't open Executive Dashboard, Payments, Master Data
+  (`checkAuth` lists; links marked `data-hide-for-staff` are hidden).
+  Managers keep access - the accounts login is a Manager.
+- **Lead numbers** use `createNumberedRecord('leads', ..., {startFromHighest:
+  true, idFor: n => 'lead_' + n})`: staff download only some leads, so the
+  next number is looked up in the DATABASE, never only on the device.
+- **Duplicate leads**: a NEW lead is refused when an OPEN lead (not Won/
+  Order Received/Lost/Trashed) in the SAME vertical has the same mobile
+  (last 10 digits) or same customer name + site (names normalised).
+  Staff blocked, Admin may override. Leads carry `dupKeys` (set in
+  saveRecord, queried with array-contains-any); `backfillLeadDupKeys` runs
+  once a day on an Admin device. Change the matching rule only in
+  `leadDupKeys` (js/store.js).
+- **Staff leads listener** = own (`employeeId`) + handed over
+  (`assignedToEmployeeId`), two listeners via `_listenToQuery(col, query,
+  cb, inScope)`. Any collection with two listeners MUST pass `inScope`, or
+  one listener's first-snapshot prune deletes the other's records.
+- **Edited Approved/Sent quotation -> Pending Approval** (unless a Primary
+  Approver edits). Non-approvers may NOT clear sign-off fields (rules), so
+  they stay as history; approving again overwrites them.
+- **Firestore offline copy** (`enablePersistence` at the end of
+  js/firebase-init.js). Never call `db.settings()` after it (throws), and
+  never clear it on logout (would lose queued offline saves). Emulator
+  check: `fde/tools/offline-copy.test.cjs`.
+- **Test gotcha**: `newPage()` signs in with a Super Admin sample's EMAIL,
+  and checkAuth heals the role from it - a test of another role must also
+  set a neutral `userEmail`.
+- Routine library maintenance = `npm audit fix` only (app + functions),
+  build, tests. Don't bump Playwright (must match the installed browser).
+
 ## Saving data: saveRecord, never saveCollection (found 2026-12-11)
 
 - `RevOpsStore.saveCollection()` is LOCAL ONLY (this browser). Any user
