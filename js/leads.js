@@ -190,6 +190,8 @@ var currentLeadContacts = [];
             }).catch(function() {});
           };
           setTimeout(confirmOfflineLeadNumbers, 8000);
+          // Admin device: give old leads their duplicate-check keys (once a day).
+          setTimeout(function() { window.RevOpsStore.backfillLeadDupKeys(); }, 12000);
           window.addEventListener('online', function() { setTimeout(confirmOfflineLeadNumbers, 8000); });
         }
       });
@@ -1470,9 +1472,67 @@ var currentLeadContacts = [];
         };
 
         if (!existingLead) {
-          // New lead: show it at once under its first-guess number, then
-          // claim a free number in the database (see comment above).
+          // Duplicate check first (owner 2026-12-28): an OPEN lead with the
+          // same mobile, or the same customer + site, in the same vertical.
+          var saveBtnDup = document.querySelector('#lead-modal button[type="submit"]');
+          var afterDupCheck = function(dups) {
+            if (saveBtnDup) saveBtnDup.disabled = false;
+            if (dups.length) {
+              var lines = dups.slice(0, 5).map(function(d) {
+                return '- ' + (d.leadNumber || d.id) + ': ' + (d.customerName || '') +
+                  (d.siteOrPlantName ? ' (' + d.siteOrPlantName + ')' : '') + ', ' + (d.vertical || '') +
+                  ', ' + (d.status || d.stage || '') + ' - owner: ' + (d.assignedToName || d.employeeName || d.employeeId || 'unknown');
+              }).join('\n');
+              var dupRole = localStorage.getItem('userRole');
+              var dupMsg = 'This customer already has an open lead in the same vertical:\n\n' + lines +
+                '\n\n(Same contact mobile, or same customer name and site.)';
+              if (dupRole === 'admin' || dupRole === 'super_admin') {
+                if (!confirm(dupMsg + '\n\nYou are an Admin: save this new lead anyway?')) return;
+              } else {
+                alert(dupMsg + '\n\nThe new lead was NOT saved. Ask the owner of that lead, or your manager, to hand it over to you if needed.');
+                return;
+              }
+            }
+            saveNewLeadNumbered(newLead, leadNumPrefix, leadMaxNum);
+          };
+          if (!window.RevOpsStore.isFirebaseAvailable() || window.RevOpsStore.isOffline()) {
+            afterDupCheck(window.RevOpsStore.findDuplicateLeadsLocal(newLead));
+          } else {
+            if (saveBtnDup) saveBtnDup.disabled = true;
+            window.RevOpsStore.findDuplicateLeads(newLead).then(afterDupCheck);
+          }
+          return;
+        }
+
+        window.RevOpsStore.saveRecord('leads', newLead);
+        // Company changed on the Lead (only possible before an Order is
+        // booked) -> carry it down to this Lead's Quotations.
+        if (leadCompanyChanged) {
+          window.RevOpsStore.cascadeLeadCompanyChange(newLead.id, leadCompanyId);
+        }
+        // Log to Universal Audit Trail
+        if (window.RevOpsStore.logAudit) {
+          window.RevOpsStore.logAudit(
+            'Leads',
+            newLead.leadNumber,
+            existingLead ? 'UPDATE' : 'CREATE',
+            (existingLead ? 'Updated lead ' : 'Created new lead ') + newLead.customerName + ' (' + newLead.vertical + ')',
+            existingLead,
+            newLead
+          );
+        }
+
+        closeLeadModal();
+        renderFunnelBar();
+        renderLeadsTable();
+      }
+
+      // New lead: show it at once under its first-guess number, then claim
+      // a free number in the database (B3, see handleSaveLead).
+      function saveNewLeadNumbered(newLead, leadNumPrefix, leadMaxNum) {
+        {
           window.RevOpsStore._stampLeadStage(newLead, null);
+          newLead.dupKeys = window.RevOpsStore.leadDupKeys(newLead);
           var placeholderId = newLead.id + '-NEW';
           newLead.id = placeholderId;
           var localLeads = (window.RevOpsStore.getCollection('leads') || []).slice();
@@ -1503,29 +1563,5 @@ var currentLeadContacts = [];
             console.error('Lead save failed:', err);
             alert("The lead could not be saved: " + (err && err.message ? err.message : err));
           });
-          return;
         }
-
-        window.RevOpsStore.saveRecord('leads', newLead);
-        // Company changed on the Lead (only possible before an Order is
-        // booked) -> carry it down to this Lead's Quotations.
-        if (leadCompanyChanged) {
-          window.RevOpsStore.cascadeLeadCompanyChange(newLead.id, leadCompanyId);
-        }
-        
-        // Log to Universal Audit Trail
-        if (window.RevOpsStore.logAudit) {
-          window.RevOpsStore.logAudit(
-            'Leads',
-            newLead.leadNumber,
-            existingLead ? 'UPDATE' : 'CREATE',
-            (existingLead ? 'Updated lead ' : 'Created new lead ') + newLead.customerName + ' (' + newLead.vertical + ')',
-            existingLead,
-            newLead
-          );
-        }
-
-        closeLeadModal();
-        renderFunnelBar();
-        renderLeadsTable();
       }
