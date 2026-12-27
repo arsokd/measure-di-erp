@@ -43,3 +43,28 @@ ok.sort().forEach((l) => console.log('  ' + l));
 console.log('\nMISSING a users record (' + missing.length + ') - would lose access:');
 missing.sort().forEach((l) => console.log('  ' + l));
 if (!missing.length) console.log('  none - safe to deploy the rules.');
+
+// --- Approver ticks (added 2026-12-27, FDE Round 3) ---
+// Since the Round 3 rules, only a login whose users record carries the
+// Primary Approver / Director / Final Approver tick (or role admin /
+// super_admin) may approve a quotation. The app also looks at the tick on
+// the Employees page, so anyone ticked THERE but not in users would see
+// "approved" on screen while the database refuses it. Fix = an Admin opens
+// that person on the Employees page and presses Save (copies the ticks).
+const FLAGS = ['isPrimaryApprover', 'isDirector', 'isFinalApprover'];
+const empSnap = await db.collection('employees').get();
+const mismatch = [];
+for (const d of empSnap.docs) {
+  const e = d.data();
+  const ticked = FLAGS.filter((f) => e[f] === true);
+  if (!ticked.length) continue;
+  if (!e.uid) { mismatch.push((e.fullName || d.id) + '  ticked ' + ticked.join('/') + ' but has no login linked'); continue; }
+  const us = await db.collection('users').doc(e.uid).get();
+  const ud = us.exists ? us.data() : {};
+  if (['admin', 'super_admin'].includes(ud.role)) continue;
+  const lost = ticked.filter((f) => ud[f] !== true);
+  if (lost.length) mismatch.push((e.fullName || d.id) + '  ticked ' + lost.join('/') + ' on Employees page, NOT in login record');
+}
+console.log('\nAPPROVER ticks missing from the login record (' + mismatch.length + '):');
+mismatch.sort().forEach((l) => console.log('  ' + l));
+if (!mismatch.length) console.log('  none - approvers keep working under the new quotation rule.');

@@ -93,8 +93,30 @@ service cloud.firestore {
     }
 
     // ---- Identity ----
+    // The employee list is read by every page (names, emails, managers), so
+    // it must NOT hold private details. PAN, bank account, PF, salary and
+    // advance/loan balances live in employeePrivate/{same id} instead
+    // (FDE Round 3, 2026-12-27). An employee record may never GAIN those
+    // fields again; old records that still hold them can be edited until an
+    // Admin moves them (Employees page -> "Move private details").
+    function employeePrivateKeys() {
+      return ['bankName', 'accountNumber', 'ifscCode', 'panNumber', 'pfNumber',
+              'monthlyCtc', 'salaryAdvanceBalance', 'employeeLoanBalance'];
+    }
     match /employees/{docId} {
       allow read: if signedIn();
+      allow create: if isLeadershipOrAdmin() &&
+        !request.resource.data.keys().hasAny(employeePrivateKeys());
+      allow update: if isLeadershipOrAdmin() &&
+        (!request.resource.data.keys().hasAny(employeePrivateKeys()) ||
+         resource.data.keys().hasAny(employeePrivateKeys()));
+      allow delete: if isLeadershipOrAdmin();
+    }
+
+    // Private HR details: Admin / Super Admin, or the person themself (read).
+    match /employeePrivate/{docId} {
+      allow read: if isLeadershipOrAdmin() ||
+        (signedIn() && resource.data.employeeId == myEmployeeId());
       allow write: if isLeadershipOrAdmin();
     }
 
@@ -166,7 +188,34 @@ service cloud.firestore {
     // ---- Owner-or-admin collections: everyday operational records ----
     match /leads/{docId}            { allow read: if signedIn(); allow create: if canCreateOwnRecord(); allow update: if isLeadOwnerAssigneeOrAdmin(); allow delete: if isLeadershipOrAdmin(); }
     match /orders/{docId}           { allow read: if signedIn(); allow create: if canCreateOwnRecord(); allow update: if isOwnerOrAdmin(); allow delete: if isLeadershipOrAdmin(); }
-    match /quotations/{docId}       { allow read: if signedIn(); allow create: if canCreateOwnRecord(); allow update: if isOwnerOrAdmin(); allow delete: if isLeadershipOrAdmin(); }
+    // Quotations: only an approver may approve (FDE Round 3, 2026-12-27).
+    // Before, the quote's own creator could set status 'Approved' straight
+    // from the database and skip the Primary Approver. Approvers = Admin /
+    // Super Admin or anyone with the Primary Approver, Director or Final
+    // Approver tick (users/{uid}, kept in step by the Employees page).
+    function isQuoteApprover() {
+      return isLeadershipOrAdmin() || isPrimaryApprover() || isRatifyingDirector() || isFinalApprover();
+    }
+    function quoteNotYetApproved(st) {
+      return !(st is string) || st in ['Draft', 'Pending Approval', 'Rejected'];
+    }
+    function quoteApprovalFields() {
+      return ['primaryApprovedBy', 'primaryApprovedByEmpId', 'primaryApprovedAt', 'primaryApprovalRemarks',
+              'directorRatificationStatus', 'directorRatifiedBy', 'directorRatifiedByEmpId',
+              'directorRatifiedAt', 'directorRatificationRemarks'];
+    }
+    function quoteUpdateNeedsNoApproval() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(quoteApprovalFields()) &&
+        !(request.resource.data.get('status', null) in ['Approved', 'Sent to Customer'] &&
+          !(resource.data.get('status', null) in ['Approved', 'Sent to Customer']));
+    }
+    match /quotations/{docId} {
+      allow read: if signedIn();
+      allow create: if canCreateOwnRecord() &&
+        (isQuoteApprover() || quoteNotYetApproved(request.resource.data.get('status', null)));
+      allow update: if isQuoteApprover() || (isOwnerOrAdmin() && quoteUpdateNeedsNoApproval());
+      allow delete: if isLeadershipOrAdmin();
+    }
     match /invoices/{docId}         { allow read: if signedIn(); allow create: if canCreateOwnRecord(); allow update: if isOwnerOrAdmin(); allow delete: if isLeadershipOrAdmin(); }
     match /amcContracts/{docId}     { allow read: if signedIn(); allow create: if canCreateOwnRecord(); allow update: if isOwnerOrAdmin(); allow delete: if isLeadershipOrAdmin(); }
     match /amcQuotations/{docId}    { allow read: if signedIn(); allow create: if canCreateOwnRecord(); allow update: if isOwnerOrAdmin(); allow delete: if isLeadershipOrAdmin(); }

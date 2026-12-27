@@ -284,6 +284,8 @@
         }
 
         filtered.forEach(function(emp) {
+          // Salary / bank come from the protected employeePrivate record (2026-12-27).
+          emp = window.RevOpsStore.withEmployeePrivate(emp);
           // Determine base monthly salary structure (CTC)
           var monthlyCtc = Number(emp.monthlyCtc) || Number(emp.basicSalary * 2) || 75000;
           if (emp.employeeId === 'E-001') monthlyCtc = 150000;
@@ -374,6 +376,7 @@
         var emps = window.RevOpsStore.getCollection('employees') || [];
         var emp = emps.find(function(e) { return e.employeeId === empId; });
         if (!emp) return;
+        emp = window.RevOpsStore.withEmployeePrivate(emp);
 
         var period = document.getElementById('payroll-month-select').value;
 

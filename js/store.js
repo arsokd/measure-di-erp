@@ -1093,6 +1093,12 @@ Object.assign(window.RevOpsStore, {
   saveRecord: function(colName, record) {
     if (!record || typeof record !== 'object') return Promise.resolve({ record: null, synced: false });
     var sanitized = this.sanitizeRecord(record);
+    // PAN / bank / salary never go up inside an 'employees' record any more
+    // (that list is readable by every login) - they live in employeePrivate.
+    if (colName === 'employees') {
+      sanitized = Object.assign({}, sanitized);
+      this.EMPLOYEE_PRIVATE_FIELDS.forEach(function(k) { delete sanitized[k]; });
+    }
     if (!sanitized.id) {
       sanitized.id = colName.substring(0, 3) + '_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
     }
@@ -2713,6 +2719,13 @@ Object.assign(window.RevOpsStore, {
       if (userRole === 'staff' && empId && staffScopedCols.indexOf(colName) !== -1) {
         query = query.where('employeeId', '==', empId);
       }
+      // Private HR details: only Admin / Super Admin may read everyone's;
+      // anyone else asks for their own record only (security rules refuse
+      // a query that could return a colleague's).
+      if (colName === 'employeePrivate' && userRole !== 'admin' && userRole !== 'super_admin') {
+        if (!empId) return null;
+        query = query.where('employeeId', '==', empId);
+      }
 
       var hasReconciledOnce = false;
       return query.onSnapshot(function(snapshot) {
@@ -2728,6 +2741,11 @@ Object.assign(window.RevOpsStore, {
           if (change.type === 'added' || change.type === 'modified') {
             if (idx >= 0) {
               localItems[idx] = Object.assign({}, localItems[idx], data);
+              // Private details removed from the database record (moved to
+              // employeePrivate) must not linger in this device's copy.
+              if (colName === 'employees') {
+                window.RevOpsStore.EMPLOYEE_PRIVATE_FIELDS.forEach(function(k) { if (!(k in data)) delete localItems[idx][k]; });
+              }
             } else {
               localItems.push(data);
             }
@@ -2832,6 +2850,107 @@ Object.assign(window.RevOpsStore, {
   LOCAL_ONLY_SAMPLE_IDS: ['amc_001', 'amc_002', 'amc_003', 'amc_004',
     'srv_lead_001', 'srv_lead_002', 'srv_lead_003', 'srv_lead_004', 'srv_lead_005', 'srv_lead_006', 'srv_lead_007'],
 
+  // ============ PRIVATE EMPLOYEE DETAILS (FDE Round 3, 2026-12-27) ============
+  // The 'employees' list is read by every page and every login, so private
+  // details (PAN, bank account, PF, salary, advance/loan balances) are kept
+  // in 'employeePrivate/{same id as the employee record}' instead, which
+  // only Admins (and each person for their own record) can open.
+  EMPLOYEE_PRIVATE_FIELDS: ['bankName', 'accountNumber', 'ifscCode', 'panNumber', 'pfNumber',
+    'monthlyCtc', 'salaryAdvanceBalance', 'employeeLoanBalance'],
+
+  // The private record for an employee (or null).
+  getEmployeePrivate: function(emp) {
+    if (!emp) return null;
+    var list = this.getCollection('employeePrivate') || [];
+    var safeId = this.firestoreSafeId(emp.id || '');
+    return list.find(function(p) { return p.id === emp.id || (safeId && p.id === safeId); }) ||
+      list.find(function(p) { return emp.employeeId && p.employeeId === emp.employeeId; }) || null;
+  },
+
+  // A copy of the employee with the private details filled in: from
+  // employeePrivate, else (old records, offline sample data) the record's
+  // own fields. Never save the result back as an 'employees' record.
+  withEmployeePrivate: function(emp) {
+    if (!emp) return emp;
+    var out = Object.assign({}, emp);
+    var priv = this.getEmployeePrivate(emp);
+    if (priv) this.EMPLOYEE_PRIVATE_FIELDS.forEach(function(k) { if (priv[k] !== undefined) out[k] = priv[k]; });
+    return out;
+  },
+
+  hasLegacyPrivateFields: function(emp) {
+    return !!emp && this.EMPLOYEE_PRIVATE_FIELDS.some(function(k) {
+      return emp[k] !== undefined && emp[k] !== null && emp[k] !== '';
+    });
+  },
+
+  saveEmployeePrivate: function(emp, fields) {
+    if (!emp || !emp.id) return Promise.resolve({ synced: false });
+    var rec = { id: this.firestoreSafeId(emp.id), employeeId: emp.employeeId || '' };
+    this.EMPLOYEE_PRIVATE_FIELDS.forEach(function(k) { if (fields && fields[k] !== undefined) rec[k] = fields[k]; });
+    return this.saveRecord('employeePrivate', rec);
+  },
+
+  // Admin one-time move: reads the employee records straight from the
+  // database, copies their private details into employeePrivate, and only
+  // after that copy is confirmed removes them from the open employee record.
+  // Resolves { moved, skipped, failed: [names], rulesMissing }.
+  moveEmployeePrivateFields: function() {
+    var self = this;
+    if (!this.isFirebaseAvailable() || this.isOffline()) return Promise.resolve({ offline: true, moved: 0, failed: [] });
+    var keys = this.EMPLOYEE_PRIVATE_FIELDS;
+    var FV = window.firebase && window.firebase.firestore && window.firebase.firestore.FieldValue;
+    if (!FV) return Promise.resolve({ offline: true, moved: 0, failed: [] });
+    var result = { moved: 0, skipped: 0, failed: [], rulesMissing: false };
+    return window.db.collection('employees').get().then(function(snap) {
+      var chain = Promise.resolve();
+      snap.docs.forEach(function(doc) {
+        chain = chain.then(function() {
+          if (result.rulesMissing) return;
+          var data = doc.data() || {};
+          var priv = {};
+          var removals = {};
+          var any = false;
+          keys.forEach(function(k) {
+            if (data[k] !== undefined) { removals[k] = FV.delete(); if (data[k] !== null && data[k] !== '') { priv[k] = data[k]; } any = true; }
+          });
+          if (!any) { result.skipped++; return; }
+          var existing = (self.getCollection('employeePrivate') || []).find(function(p) { return p.id === self.firestoreSafeId(doc.id); }) || {};
+          var rec = Object.assign({}, priv, { employeeId: data.employeeId || '' });
+          // A value already saved in employeePrivate (e.g. typed in after
+          // this update) wins over the old copy.
+          keys.forEach(function(k) { if (existing[k] !== undefined && existing[k] !== '') rec[k] = existing[k]; });
+          var privRef = window.db.collection('employeePrivate').doc(self.firestoreSafeId(doc.id));
+          return self._withFirestoreTimeout(privRef.set(rec, { merge: true }))
+            .then(function() { return self._withFirestoreTimeout(privRef.get()); })
+            .then(function(check) {
+              if (!check.exists) throw new Error('private copy not found after saving');
+              return self._withFirestoreTimeout(doc.ref.update(removals));
+            })
+            .then(function() {
+              result.moved++;
+              var list = self.getCollection('employeePrivate') || [];
+              var i = list.findIndex(function(p) { return p.id === privRef.id; });
+              var localRec = Object.assign({ id: privRef.id }, rec);
+              if (i >= 0) list[i] = Object.assign({}, list[i], localRec); else list.push(localRec);
+              self.saveCollection('employeePrivate', list);
+              var emps = self.getCollection('employees') || [];
+              emps.forEach(function(e) { if (e.id === doc.id || e.docId === doc.id) keys.forEach(function(k) { delete e[k]; }); });
+              self.saveCollection('employees', emps);
+            })
+            .catch(function(err) {
+              if (err && err.code === 'permission-denied') result.rulesMissing = true;
+              result.failed.push(data.fullName || data.employeeId || doc.id);
+            });
+        });
+      });
+      return chain;
+    }).then(function() {
+      if (self.logAudit) self.logAudit('Employee', 'employeePrivate', 'UPDATE', 'Moved private details (PAN, bank, salary) of ' + result.moved + ' employee(s) to protected storage', null, { moved: result.moved, failed: result.failed.length });
+      return result;
+    });
+  },
+
   firestoreSafeId: function(id) {
     return String(id || '').replace(/\//g, '-');
   },
@@ -2922,7 +3041,10 @@ Object.assign(window.RevOpsStore, {
       // Added 2026-12-11: these were saved/read only in each browser (AMC
       // module, Service Leads) or saved to Firestore but never pulled down
       // on other devices (Training Log, Roadmap review ticks, Growth Pace).
-      'amcQuotations', 'amcOrders', 'amcInvoices', 'serviceLeads', 'trainingLog', 'roadmapReviewChecklist', 'growthPaceSettings'];
+      'amcQuotations', 'amcOrders', 'amcInvoices', 'serviceLeads', 'trainingLog', 'roadmapReviewChecklist', 'growthPaceSettings',
+      // Added 2026-12-27: PAN / bank / salary moved out of 'employees'
+      // (readable by everyone) - Admins get all, others only their own.
+      'employeePrivate'];
     var self = this;
     collections.forEach(function(colName) {
       try {
