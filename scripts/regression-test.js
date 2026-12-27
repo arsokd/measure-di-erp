@@ -1217,9 +1217,11 @@ async function testStaffBlockedFromAdminPages(browser) {
     await page.addInitScript(function (a) {
       if (sessionStorage.getItem('_b6')) return;
       sessionStorage.setItem('_b6', '1');
+      // newPage() signs in with a Super Admin sample's email - checkAuth
+      // would "heal" the role back from it, so use a neutral email here.
       localStorage.setItem('userRole', a[0]); localStorage.setItem('employeeId', a[1]);
+      localStorage.setItem('userEmail', 'role.test@example.com'); localStorage.setItem('userName', 'Role Test');
     }, [role, empId]);
-    page.on('dialog', function (d) { d.accept().catch(function () {}); });
     await page.goto(BASE_URL + '/' + pagePath, { waitUntil: 'load', timeout: 30000 }).catch(function () {});
     await page.waitForTimeout(2000);
     const at = page.url().split('/').pop().split('?')[0];
@@ -2773,7 +2775,9 @@ async function testMasterDataAdminRoleOnly(browser) {
     }, { employeeId: employeeId, userEmail: userEmail, userName: userName, userRole: userRole });
     await page.goto(BASE_URL + '/master-data.html', { waitUntil: 'load', timeout: 30000 });
     await page.waitForTimeout(500);
-    const canEdit = await page.evaluate(function () { return canEditMasterData(); });
+    // Since 2026-12-28 Staff can't open Master Data at all (sent to My
+    // Scorecard) - that also means "cannot edit".
+    const canEdit = await page.evaluate(function () { return typeof canEditMasterData === 'function' ? canEditMasterData() : false; });
     assertEqual(canEdit, expectedCanEdit, label, failures);
     assertTrue(pageErrors.length === 0, label + ': no page errors, got ' + JSON.stringify(pageErrors), failures);
     await page.close();
