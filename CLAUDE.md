@@ -176,9 +176,10 @@ session out.
 
 Leads list visibility (`canViewAllTeamLeads()` in `js/leads.js`):
 Super Admin role OR Director flag OR the per-person "Can View All
-Leads" tick → every lead; everyone else → own + assigned only. Only
-Developer, Director and Sales Head (Murugan) are Super Admin - check
-with the owner before making anyone else Super Admin, since it now also
+Leads" tick → every lead; everyone else → own + assigned only. Super
+Admins (owner-confirmed 2026-12-27): Developer, Director Ravichandran,
+Murugan, Anitha, Subhashini, Dipa - check with the owner before making
+anyone else Super Admin, since it now also
 means "sees all leads". If the owner says "leads are missing", check
 this rule and the shared Company/FY filters before suspecting data loss.
 Other sales pages (Quotations, Orders...) only restrict role "staff".
@@ -349,6 +350,18 @@ ID on the KRA rows first. Fix = KRA page's Admin "not linked" box
 (`getOrphanKraGroups` / `relinkKrasToEmployee`). Never auto-move by name:
 suggestions need a FULL name match (`_namesFullyOverlap`). Any other
 collection keyed by an employee ID can have the same old-ID problem.
+
+## Employee private details + quotation approval rules (live 2026-12-27)
+
+- PAN/bank/IFSC/PF/CTC/salary-advance/loan live in `employeePrivate/
+  {firestoreSafeId(emp.id)}` (Admin/Super Admin read all, others only their
+  own), NEVER in `employees` (readable by every login; rules refuse new
+  private keys there and saveRecord strips them). Read them with
+  `RevOpsStore.withEmployeePrivate(emp)`, save with `saveEmployeePrivate`.
+- Rules: only approvers (leadership/admin or the approver ticks on the
+  users record) may set a quotation to Approved/Sent or write sign-off
+  fields. Approver ticks must be on users/{uid}, not only on Employees -
+  `fde/tools/check-user-records.mjs` reports mismatches before a deploy.
 
 ## Saving data: saveRecord, never saveCollection (found 2026-12-11)
 

@@ -31,6 +31,18 @@ hashes.
     box "Move private details now" on Employees = one-time copy-verify-
     remove (`moveEmployeePrivateFields`; refuses + keeps everything if rules
     missing).
+  - **LIVE DONE 2026-12-27 (bugs 9+10 CLOSED)**: check on live = 1 MISSING
+    (jakson-probe-48441@example.com, a test/probe login - fine to lock out;
+    owner may delete it in Firebase Auth) + Anitha's employee record not
+    linked to a login (her login is super_admin, so no effect). Code live
+    as main `70ce514` (deploy green), live rules deployed (Deploy complete),
+    Admin pressed Move: 15 records cleared, yellow box gone. Owner not sure
+    anyone ever had real PAN/bank entered -> treated as finished.
+  - **NEW small bug (old, live too)**: Employees File window shows made-up
+    sample values (PAN AAAPM1234F, ****4892, HDFC0000123, UAN10098273,
+    CTC 75,000) when a field is empty (js/employees.js viewDigitalFile and
+    editEmployee CTC default) - should say "Not entered". Plus Edit Employee
+    opens with Vertical blank when the stored value isn't in the list.
   - **DEMO DONE 2026-12-27**: owner ran the check on demo (1 login, 0
     missing, 0 approver mismatches) and deployed the demo rules (Deploy
     complete). Demo Dashboard / Employees / Master Data load fine. No yellow
