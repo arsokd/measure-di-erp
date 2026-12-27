@@ -2,7 +2,7 @@ var activeMasterTab = 'products';
     var parsedCsvData = [];
 
     document.addEventListener('DOMContentLoaded', function() {
-      if (checkAuth(['admin', 'manager', 'staff'])) {
+      if (checkAuth(['admin', 'manager'])) {
         initMasterHub();
       }
     });
