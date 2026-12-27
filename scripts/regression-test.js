@@ -1122,6 +1122,40 @@ async function testEmployeePrivateDetails(browser) {
   return failures;
 }
 
+// Employees page: the File window never shows made-up PAN/bank/CTC for empty
+// fields, and Edit keeps a saved Vertical/Company even if it isn't in the
+// Master Data list (it used to open blank and block saving).
+async function testEmployeeFormNoFakeValues(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/employees.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(1500);
+  const r = await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    var e = Object.assign({}, (S.getCollection('employees') || []).find(function (x) { return x.employeeId; }));
+    e.id = 'emp_test_nofake'; e.employeeId = 'E-NOFAKE'; e.fullName = 'No Fake Test';
+    e.vertical = 'Marketing Dept Test'; e.companyId = 'company_old_test';
+    ['bankName','accountNumber','ifscCode','panNumber','pfNumber','monthlyCtc'].forEach(function (k) { delete e[k]; });
+    S._memCache.employees = (S.getCollection('employees') || []).concat([e]);
+    S._memCache.employeePrivate = [];
+    viewDigitalFile(e.id);
+    var dossier = ['dos-pan','dos-account','dos-ifsc','dos-pf','dos-ctc','dos-bank'].map(function (id) { return document.getElementById(id).innerText; });
+    closeDigitalDossier && closeDigitalDossier();
+    editEmployee(e.id);
+    return { dossier: dossier,
+      v: document.getElementById('inp-vertical').value, c: document.getElementById('inp-company').value,
+      ctc: document.getElementById('inp-monthly-ctc').value, bank: document.getElementById('inp-bank-name').value };
+  });
+  if (r.dossier.some(function (t) { return /AAAPM1234F|4892|HDFC0000123|UAN10098273|75,000|HDFC Bank/.test(t); }))
+    failures.push('File window shows made-up values for empty fields: ' + r.dossier.join(' | '));
+  if (r.v !== 'Marketing Dept Test') failures.push('Edit opened with Vertical "' + r.v + '" instead of the saved one');
+  if (r.c !== 'company_old_test') failures.push('Edit opened with Company "' + r.c + '" instead of the saved one');
+  if (r.ctc !== '' || r.bank !== '') failures.push('Edit form pre-fills CTC/bank with sample values (' + r.ctc + ' / ' + r.bank + ')');
+  pageErrors.forEach(function (e) { failures.push('page error: ' + e); });
+  await page.close();
+  return failures;
+}
+
 async function testDocumentNumbersUniqueAndYear(browser) {
   const failures = [];
   const { page, pageErrors } = await newPage(browser);
@@ -9721,6 +9755,7 @@ const TESTS = [
   ['Document numbers: two people saving a new quotation at once never share a number or overwrite; year in numbers from today (invoices April-March FY)', testDocumentNumbersUniqueAndYear],
   ['Year filters: every Financial Year dropdown adds new years and opens on the current FY by itself (April 2027 check)', testYearFiltersFollowToday],
   ['Private employee details: PAN / bank / salary read and saved via employeePrivate, never uploaded inside the employee list', testEmployeePrivateDetails],
+  ['Employees page: no made-up PAN/bank/CTC for empty fields; Edit keeps a saved Vertical/Company not in Master Data', testEmployeeFormNoFakeValues],
   ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],
   ['Bulk templates: AMC Company + salesperson columns, new Service Tickets template feeding the ticket scorecards', testBulkTemplatesAmcCompanyAndTickets]
 ];
