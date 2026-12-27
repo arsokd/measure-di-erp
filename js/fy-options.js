@@ -12,6 +12,7 @@
 //   - moves the "(Current)" label to the real current year;
 //   - selects the current year when the page opens on the typed-in default
 //     (a page that restores a saved choice later still wins).
+// A <select data-fy-keep-default> keeps its own opening year and labels.
 // Only <select> elements whose options look like "2026-27" are touched;
 // "All" and other options stay where they are.
 (function () {
@@ -51,7 +52,10 @@
     var curStart = fyStart(cur);
     var starts = fyOpts.map(function (o) { return fyStart(o.value); });
     var newestFirst = starts.length < 2 || starts[0] > starts[starts.length - 1];
-    var usesCurrentLabel = fyOpts.some(function (o) { return /\(current\)/i.test(o.text); });
+    // data-fy-keep-default: the page chose its opening year on purpose (the
+    // demo copy opens on its sample-data year) - only add the new years.
+    var keepDefault = sel.hasAttribute('data-fy-keep-default');
+    var usesCurrentLabel = !keepDefault && fyOpts.some(function (o) { return /\(current\)/i.test(o.text); });
     var maxStart = Math.max.apply(null, starts);
 
     // Add missing years after the newest one, up to the current year.
@@ -70,7 +74,7 @@
 
     // "(Current)" label follows the real current year.
     Array.prototype.forEach.call(sel.options, function (o) {
-      if (!isFy(o.value)) return;
+      if (!isFy(o.value) || keepDefault) return;
       var plain = o.text.replace(/\s*\(current\)\s*/i, '').trim();
       // "(Next)" only while that year is still in the future.
       if (fyStart(o.value) <= curStart) plain = plain.replace(/\s*\(next\)\s*/i, '').trim();
@@ -88,7 +92,7 @@
     // Opened on the typed-in default year? Then open on the current year.
     var selected = sel.options[sel.selectedIndex];
     var hasCur = Array.prototype.some.call(sel.options, function (o) { return o.value === cur; });
-    if (hasCur && selected && selected.defaultSelected && isFy(selected.value) && selected.value !== cur) {
+    if (!keepDefault && hasCur && selected && selected.defaultSelected && isFy(selected.value) && selected.value !== cur) {
       sel.value = cur;
       Array.prototype.forEach.call(sel.options, function (o) { o.defaultSelected = (o.value === cur); });
     }
