@@ -61,3 +61,25 @@ window.db = db;
 window.auth = auth;
 window.storage = storage;
 window.firebaseConfig = firebaseConfig;
+
+// Offline copy of the database (owner 2026-12-28, B5): Firestore keeps the
+// data this device has already seen in the browser's own storage, so a page
+// opened with weak or no network shows the last known data at once, and
+// saves made offline survive closing the page (they upload on reconnect).
+// It also cuts database reads: a re-opened page fetches only what changed.
+// Must run before any other database call - this file loads first.
+// 'failed-precondition' = another old tab owns it; 'unimplemented' = the
+// browser can't (e.g. some private windows). Both just mean "no offline
+// copy here" - the app works exactly as before.
+if (db && typeof db.enablePersistence === 'function') {
+  try {
+    db.enablePersistence({ synchronizeTabs: true }).then(function() {
+      window.firestoreOfflineCopy = true;
+    }).catch(function(err) {
+      window.firestoreOfflineCopy = false;
+      console.info('Offline database copy not available on this device (' + (err && err.code) + ') - working online only.');
+    });
+  } catch (ePersist) {
+    console.info('Offline database copy skipped:', ePersist);
+  }
+}
