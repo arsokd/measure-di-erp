@@ -41,13 +41,16 @@ hashes.
   employeeId only) - asked owner who has role Staff; B5 read cost grows
   (no Firestore persistence, 50 full listeners per page) - owner to check
   Firestore Usage weekly; B6 staff see Executive Dashboard; B7 cosmetic.
-- **Year filters fix - ON DEMO 2026-12-27, NOT LIVE** (owner: "Put on demo
-  site"): claude `83131ab` + `c7e88e2` + `ca3aa8c` (new opt-out
+- **Year filters fix - LIVE 2026-12-27** (owner: "Publish to live"): main
+  `fb4096d f1a33ed be23ba3`; Firebase deploy + CI green; curl confirms live
+  fy-options.js / leads / dashboard / User Guide / store.js; live code opens
+  on FY 2026-27 today and FY 2027-28 (Current) at 2 Apr 2027, 0 errors.
+  Undo = `git revert be23ba3 f1a33ed fb4096d` on main.
+  (Before that: on demo, claude `83131ab` + `c7e88e2` + `ca3aa8c` (new opt-out
   `data-fy-keep-default` = page keeps its own opening year; demo's Dashboard
   uses it to stay on its sample year 2025-26), demo `6a18184`. Claude CI
   green; demo site curl-checked; scratch check on demo today + 2 Apr 2027 OK.
-  **NEXT**: owner looks at demo -> OK -> cherry-pick `83131ab c7e88e2
-  ca3aa8c` onto main (by 1 Apr 2027). Demo CI is RED but was already red
+  Demo CI is RED but was already red
   since >= 24 Dec with the same 5 demo-only issues (Reminders/missed-punch
   test: `checkFollowUpDuePopup is not defined`; Workforce & DWM snapshot
   cards) - not caused by this; separate cleanup.
