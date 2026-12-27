@@ -59,7 +59,7 @@
 
           <button onclick="handleProcessPayroll()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors flex items-center space-x-1 cursor-pointer">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            <span>Process & Approve Payroll</span>
+            <span>About this page</span>
           </button>
         </div>
       </div>
@@ -144,8 +144,8 @@
           <!-- Header -->
           <div class="flex items-center justify-between border-b-2 border-slate-900 pb-4">
             <div>
-              <h2 class="text-xl font-black text-slate-900 tracking-tight">MEASURE DI TECHNOLOGIES PRIVATE LIMITED</h2>
-              <p class="text-xs text-slate-600">Head Office, Chennai • Corporate Human Resources & Payroll</p>
+              <h2 class="text-xl font-black text-slate-900 tracking-tight uppercase" id="ps-company-name">-</h2>
+              <p class="text-xs text-slate-600" id="ps-company-address">-</p>
             </div>
             <div class="text-right">
               <div class="text-lg font-black text-indigo-900 uppercase tracking-wide">SALARY SLIP</div>
@@ -159,16 +159,16 @@
             <div><span class="font-bold text-slate-500 uppercase">Employee Name:</span> <span class="font-bold text-slate-900 ml-1" id="ps-emp-name">Murugan</span></div>
             <div><span class="font-bold text-slate-500 uppercase">Designation:</span> <span class="font-semibold text-slate-800 ml-1" id="ps-designation">Sales & Marketing Head</span></div>
             <div><span class="font-bold text-slate-500 uppercase">Vertical:</span> <span class="font-semibold text-slate-800 ml-1" id="ps-vertical">Sales</span></div>
-            <div><span class="font-bold text-slate-500 uppercase">Bank Name & A/c:</span> <span class="font-semibold text-slate-800 ml-1" id="ps-bank">HDFC Bank • ****4892</span></div>
-            <div><span class="font-bold text-slate-500 uppercase">PF UAN / PAN:</span> <span class="font-mono text-slate-800 ml-1" id="ps-pf-pan">UAN10098273 / AAAPM1234F</span></div>
+            <div><span class="font-bold text-slate-500 uppercase">Bank Name & A/c:</span> <span class="font-semibold text-slate-800 ml-1" id="ps-bank">-</span></div>
+            <div><span class="font-bold text-slate-500 uppercase">PF UAN / PAN:</span> <span class="font-mono text-slate-800 ml-1" id="ps-pf-pan">-</span></div>
           </div>
 
           <!-- Attendance Days Summary -->
           <div class="grid grid-cols-4 gap-2 text-center text-xs bg-indigo-50/70 p-3 rounded-xl border border-indigo-100">
-            <div><span class="text-[10px] font-bold text-indigo-800 uppercase block">Total Days</span> <span class="font-extrabold text-indigo-950 text-sm" id="ps-days-total">31</span></div>
-            <div><span class="text-[10px] font-bold text-indigo-800 uppercase block">Present Days</span> <span class="font-extrabold text-emerald-700 text-sm" id="ps-days-present">29</span></div>
-            <div><span class="text-[10px] font-bold text-indigo-800 uppercase block">Paid Leave</span> <span class="font-extrabold text-blue-700 text-sm" id="ps-days-leave">1</span></div>
-            <div><span class="text-[10px] font-bold text-indigo-800 uppercase block">LOP Absences</span> <span class="font-extrabold text-rose-700 text-sm" id="ps-days-lop">1</span></div>
+            <div><span class="text-[10px] font-bold text-indigo-800 uppercase block">Total Days</span> <span class="font-extrabold text-indigo-950 text-sm" id="ps-days-total">-</span></div>
+            <div><span class="text-[10px] font-bold text-indigo-800 uppercase block">Present Days</span> <span class="font-extrabold text-emerald-700 text-sm" id="ps-days-present">-</span></div>
+            <div><span class="text-[10px] font-bold text-indigo-800 uppercase block">Not Marked</span> <span class="font-extrabold text-amber-700 text-sm" id="ps-days-leave">0</span></div>
+            <div><span class="text-[10px] font-bold text-indigo-800 uppercase block">LOP Absences</span> <span class="font-extrabold text-rose-700 text-sm" id="ps-days-lop">0</span></div>
           </div>
 
           <!-- Earnings vs Deductions Table -->
@@ -247,7 +247,10 @@
       // of months that would otherwise need a manual code edit every so often.
       function populatePayrollMonthSelect() {
         var select = document.getElementById('payroll-month-select');
-        if (!select || select.options.length > 0) return;
+        // The searchable-dropdown add-on (tom-select) inserts one blank
+        // option, so check for REAL months, not any option (it used to stay
+        // empty for good because of that blank one).
+        if (!select || Array.from(select.options).some(function(o) { return o.value; })) return;
         var monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
         var now = new Date();
         var options = [];
@@ -258,6 +261,65 @@
           options.push('<option value="' + value + '">' + label + '</option>');
         }
         select.innerHTML = options.join('');
+        select.selectedIndex = 0;
+        if (select.tomselect) {
+          try { select.tomselect.clearOptions(); select.tomselect.sync(); select.tomselect.setValue(select.value, true); } catch (e) {}
+        }
+      }
+
+      // Payroll rules (owner decisions 2026-12-27):
+      // - an employee with no Monthly CTC entered is SKIPPED and named in a
+      //   yellow note (never an assumed salary);
+      // - present day = any attendance record IN THE CHOSEN MONTH with a
+      //   Punch In (Punched In / Completed) or an approved correction;
+      // - working days = Monday-Saturday (team works Mon-Sat, Sunday off),
+      //   counted only up to today for the current month; a working day
+      //   with no punch is shown as "not marked" and NOT deducted (the app
+      //   has no leave records yet, so leave taken offline isn't cut).
+      var payrollRows = {};
+
+      function payrollAttendanceDate(a) {
+        var d = window.RevOpsStore._parseAnyDate(a && a.date);
+        return d ? (d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')) : '';
+      }
+
+      function payrollIsPresent(a) {
+        if (!a) return false;
+        if (a.punchInTime) return true;
+        if (a.status === 'Punched In' || a.status === 'Completed') return true;
+        return a.correctionStatus === 'Approved';
+      }
+
+      function payrollMonthInfo(period) {
+        var parts = String(period || '').split('-');
+        var y = Number(parts[0]), m = Number(parts[1]);
+        if (!y || !m) { var n = new Date(); y = n.getFullYear(); m = n.getMonth() + 1; }
+        var daysInMonth = new Date(y, m, 0).getDate();
+        var now = new Date();
+        var lastDay = daysInMonth;
+        if (y === now.getFullYear() && m === now.getMonth() + 1) lastDay = now.getDate();
+        else if (new Date(y, m - 1, 1) > now) lastDay = 0;
+        var workingDays = [];
+        for (var d = 1; d <= lastDay; d++) {
+          if (new Date(y, m - 1, d).getDay() !== 0) workingDays.push(y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0'));
+        }
+        return { prefix: y + '-' + String(m).padStart(2, '0') + '-', daysInMonth: daysInMonth, workingDays: workingDays };
+      }
+
+      function renderPayrollNote(missing) {
+        var note = document.getElementById('payroll-missing-ctc-note');
+        if (!note) {
+          note = document.createElement('div');
+          note.id = 'payroll-missing-ctc-note';
+          note.className = 'bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl p-4 text-xs';
+          var table = document.getElementById('payroll-tbody').closest('.bg-white');
+          table.parentNode.insertBefore(note, table);
+        }
+        if (!missing.length) { note.classList.add('hidden'); note.innerHTML = ''; return; }
+        note.classList.remove('hidden');
+        note.innerHTML = '<b>Salary not entered for ' + missing.length + ' employee(s) - left out of this payroll:</b> ' +
+          missing.map(function(e) { return escapeHtml(e.fullName) + ' (' + escapeHtml(e.employeeId) + ')'; }).join(', ') +
+          '. Enter their Monthly CTC on the Employees page (Edit) to include them.';
       }
 
       function renderPayrollTable() {
@@ -265,65 +327,50 @@
         var emps = window.RevOpsStore.getCollection('employees') || [];
         var att = window.RevOpsStore.getCollection('attendance') || [];
         var search = document.getElementById('payroll-search').value.toLowerCase();
+        var info = payrollMonthInfo(period);
 
-        var totalGross = 0, totalLop = 0, totalPfEsi = 0, totalNet = 0;
-        var totalLopDays = 0;
+        var totalGross = 0, totalPfEsi = 0, totalNet = 0, totalNotMarked = 0;
+        payrollRows = {};
 
         var tbody = document.getElementById('payroll-tbody');
         tbody.innerHTML = "";
 
-        var filtered = emps.filter(function(e) {
+        var active = emps.filter(function(e) {
           if (e.isActive === false) return false;
-          if (search && !( e.fullName.toLowerCase().includes(search) || e.employeeId.toLowerCase().includes(search) )) return false;
+          if (search && !( String(e.fullName || '').toLowerCase().includes(search) || String(e.employeeId || '').toLowerCase().includes(search) )) return false;
           return true;
-        });
+        }).map(function(e) { return window.RevOpsStore.withEmployeePrivate(e); });
+        var missing = active.filter(function(e) { return !(Number(e.monthlyCtc) > 0); });
+        var filtered = active.filter(function(e) { return Number(e.monthlyCtc) > 0; });
+        renderPayrollNote(missing);
 
         if (filtered.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="10" class="py-6 text-center text-slate-400">No active employees found for payroll.</td></tr>`;
-          return;
+          tbody.innerHTML = `<tr><td colspan="10" class="py-6 text-center text-slate-400">No active employees with a Monthly CTC entered.</td></tr>`;
         }
 
         filtered.forEach(function(emp) {
-          // Salary / bank come from the protected employeePrivate record (2026-12-27).
-          emp = window.RevOpsStore.withEmployeePrivate(emp);
-          // Determine base monthly salary structure (CTC)
-          var monthlyCtc = Number(emp.monthlyCtc) || Number(emp.basicSalary * 2) || 75000;
-          if (emp.employeeId === 'E-001') monthlyCtc = 150000;
-          if (emp.employeeId === 'E-002') monthlyCtc = 110000;
-          if (emp.employeeId === 'E-003') monthlyCtc = 85000;
-          if (emp.employeeId === 'E-004') monthlyCtc = 75000;
+          var monthlyCtc = Number(emp.monthlyCtc);
 
-          var totalDaysInMonth = 31;
-          
-          // Count employee attendance for selected period
-          var empAtt = att.filter(function(a) { return a.employeeId === emp.employeeId; });
-          var presentDays = 26;
-          var leaveDays = 2;
-          if (empAtt.length > 0) {
-            presentDays = empAtt.filter(a => a.status === 'Present' || a.status === 'Late' || a.status === 'On-Site').length;
-            leaveDays = empAtt.filter(a => a.status === 'Leave' || a.status === 'Half-Day').length;
-          }
+          var presentSet = {};
+          att.forEach(function(a) {
+            if (a.employeeId !== emp.employeeId || !payrollIsPresent(a)) return;
+            var key = payrollAttendanceDate(a);
+            if (key && key.indexOf(info.prefix) === 0) presentSet[key] = true;
+          });
+          var presentDays = Object.keys(presentSet).length;
+          var notMarked = info.workingDays.filter(function(d) { return !presentSet[d]; }).length;
+          totalNotMarked += notMarked;
 
-          var lopDays = Math.max(0, totalDaysInMonth - (presentDays + leaveDays));
-          totalLopDays += lopDays;
-
-          var dailyRate = monthlyCtc / totalDaysInMonth;
-          var lopDeduction = Math.round(dailyRate * lopDays);
-
-          // Salary Breakdown
           var basic = Math.round(monthlyCtc * 0.5);
           var pf = basic > 0 ? Math.min(1800, Math.round(basic * 0.12)) : 0;
           var esi = (monthlyCtc <= 21000) ? Math.round(monthlyCtc * 0.0075) : 0;
-
-          // Advance recovery
           var advanceRecovery = Number(emp.salaryAdvanceBalance) || 0;
-
-          var netSalary = monthlyCtc - lopDeduction - pf - esi - advanceRecovery;
+          var netSalary = monthlyCtc - pf - esi - advanceRecovery;
 
           totalGross += monthlyCtc;
-          totalLop += lopDeduction;
           totalPfEsi += (pf + esi);
           totalNet += netSalary;
+          payrollRows[emp.employeeId] = { gross: monthlyCtc, present: presentDays, notMarked: notMarked, daysInMonth: info.daysInMonth, pf: pf, esi: esi, advance: advanceRecovery, net: netSalary };
 
           var tr = document.createElement('tr');
           tr.className = "hover:bg-slate-50 transition-colors";
@@ -338,10 +385,10 @@
             </td>
             <td class="py-3 px-4 text-center">
               <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">${presentDays} Present</span>
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold ${lopDays > 0 ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600'}">${lopDays} LOP</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold ${notMarked > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}" title="Working days (Mon-Sat) with no punch - shown for checking, not deducted">${notMarked} Not marked</span>
             </td>
             <td class="py-3 px-4 text-right font-extrabold text-slate-900 text-sm">${formatINR(monthlyCtc)}</td>
-            <td class="py-3 px-4 text-right font-bold text-rose-600">${formatINR(lopDeduction)}</td>
+            <td class="py-3 px-4 text-right font-bold text-slate-400">${formatINR(0)}</td>
             <td class="py-3 px-4 text-right font-bold text-amber-600">${formatINR(pf + esi)}</td>
             <td class="py-3 px-4 text-right font-medium text-slate-700">${formatINR(advanceRecovery)}</td>
             <td class="py-3 px-4 text-right font-black text-emerald-600 text-sm">${formatINR(netSalary)}</td>
@@ -349,7 +396,7 @@
               <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800 border border-emerald-300">Calculated</span>
             </td>
             <td class="py-3 px-4 text-center">
-              <button onclick="viewPayslip('${escapeHtml(emp.employeeId)}', ${monthlyCtc}, ${presentDays}, ${leaveDays}, ${lopDays}, ${lopDeduction}, ${pf}, ${esi}, ${advanceRecovery}, ${netSalary})" class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] rounded-lg transition-colors cursor-pointer border border-indigo-200">
+              <button onclick="viewPayslip(${jsArg(emp.employeeId)})" class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] rounded-lg transition-colors cursor-pointer border border-indigo-200">
                 View Payslip
               </button>
             </td>
@@ -358,57 +405,60 @@
         });
 
         document.getElementById('stat-gross-payroll').innerText = formatINR(totalGross);
-        document.getElementById('stat-headcount').innerText = filtered.length + " Employees Processed";
-        document.getElementById('stat-lop-deductions').innerText = formatINR(totalLop);
-        document.getElementById('stat-lop-days').innerText = totalLopDays + " Total LOP Days";
+        document.getElementById('stat-headcount').innerText = filtered.length + " Employees Processed" + (missing.length ? (" • " + missing.length + " without salary") : "");
+        document.getElementById('stat-lop-deductions').innerText = formatINR(0);
+        document.getElementById('stat-lop-days').innerText = totalNotMarked + " working days not marked (not deducted)";
         document.getElementById('stat-pf-esi').innerText = formatINR(totalPfEsi);
         document.getElementById('stat-net-payroll').innerText = formatINR(totalNet);
       }
 
       function handleProcessPayroll() {
-        var period = document.getElementById('payroll-month-select').value;
-        if (confirm("Approve & Disburse Payroll for " + period + "? This will generate official payslips and update salary ledger.")) {
-          alert("Payroll for " + period + " successfully processed & approved! All employee digital payslips are now ready.");
-        }
+        alert("This page calculates payroll for checking and printing payslips only. Nothing is saved, approved or paid from here - transfer salaries through your bank as usual.");
       }
 
-      function viewPayslip(empId, gross, present, leave, lop, lopCut, pf, esi, advance, net) {
+      function viewPayslip(empId) {
         var emps = window.RevOpsStore.getCollection('employees') || [];
         var emp = emps.find(function(e) { return e.employeeId === empId; });
-        if (!emp) return;
+        var row = payrollRows[empId];
+        if (!emp || !row) return;
         emp = window.RevOpsStore.withEmployeePrivate(emp);
+        var gross = row.gross, pf = row.pf, esi = row.esi, advance = row.advance, net = row.net;
 
         var period = document.getElementById('payroll-month-select').value;
+
+        // Letterhead of the employee's OWN company (owner's standing rule).
+        var lh = window.RevOpsStore.getCompanyLetterhead(emp.companyId || 'company_measuredi') || {};
+        document.getElementById('ps-company-name').innerText = lh.name || '';
+        document.getElementById('ps-company-address').innerText = (lh.address || '') + (lh.gstin ? (' • GSTIN ' + lh.gstin) : '');
 
         document.getElementById('ps-period').innerText = "For Period: " + period;
         document.getElementById('ps-emp-id').innerText = emp.employeeId;
         document.getElementById('ps-emp-name').innerText = emp.fullName;
         document.getElementById('ps-designation').innerText = emp.designation;
         document.getElementById('ps-vertical').innerText = emp.vertical;
-        document.getElementById('ps-bank').innerText = (emp.bankName || 'HDFC Bank') + " • " + (emp.accountNumber ? ('****' + emp.accountNumber.slice(-4)) : '****8842');
-        document.getElementById('ps-pf-pan').innerText = (emp.pfNumber || 'UAN10098273') + " / " + (emp.panNumber || 'AAAPM1234F');
+        document.getElementById('ps-bank').innerText = (emp.bankName || 'Bank not entered') + " • " + (emp.accountNumber ? ('****' + String(emp.accountNumber).slice(-4)) : 'A/c not entered');
+        document.getElementById('ps-pf-pan').innerText = (emp.pfNumber || 'Not entered') + " / " + (emp.panNumber || 'Not entered');
 
-        document.getElementById('ps-days-total').innerText = 31;
-        document.getElementById('ps-days-present').innerText = present;
-        document.getElementById('ps-days-leave').innerText = leave;
-        document.getElementById('ps-days-lop').innerText = lop;
+        document.getElementById('ps-days-total').innerText = row.daysInMonth;
+        document.getElementById('ps-days-present').innerText = row.present;
+        document.getElementById('ps-days-leave').innerText = row.notMarked;
+        document.getElementById('ps-days-lop').innerText = 0;
 
         var basic = Math.round(gross * 0.5);
         var hra = Math.round(gross * 0.25);
-        var allow = Math.round(gross * 0.25);
+        var allow = gross - basic - hra;
 
         document.getElementById('ps-earn-basic').innerText = formatINR(basic);
         document.getElementById('ps-earn-hra').innerText = formatINR(hra);
         document.getElementById('ps-earn-allow').innerText = formatINR(allow);
         document.getElementById('ps-earn-total').innerText = formatINR(gross);
 
-        document.getElementById('ps-ded-lop').innerText = formatINR(lopCut);
+        document.getElementById('ps-ded-lop').innerText = formatINR(0);
         document.getElementById('ps-ded-pf').innerText = formatINR(pf);
         document.getElementById('ps-ded-esi').innerText = formatINR(esi);
         document.getElementById('ps-ded-loan').innerText = formatINR(advance);
 
-        var totalDeductions = lopCut + pf + esi + advance;
-        document.getElementById('ps-ded-total').innerText = formatINR(totalDeductions);
+        document.getElementById('ps-ded-total').innerText = formatINR(pf + esi + advance);
 
         document.getElementById('ps-net-amount').innerText = formatINR(net);
         document.getElementById('ps-net-words').innerText = "Rupees " + net.toLocaleString('en-IN') + " Only";
