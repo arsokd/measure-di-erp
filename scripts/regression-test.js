@@ -3291,6 +3291,47 @@ async function testLeadProductDropdownAndQuickAddProduct(browser) {
 // with it must record the reason both on the quote record itself
 // (visible in the table) and in the central Audit Log.
 // ---------------------------------------------------------------------
+// Owner 2026-12-28: editing an Approved / Sent quotation sends it back
+// for approval (a Primary Approver's own edit stays approved).
+async function testEditedApprovedQuoteNeedsReapproval(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/quotations.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(600);
+  const editAs = async function (approver, id) {
+    await page.evaluate(function (args) {
+      localStorage.setItem('isDirector', 'false');
+      localStorage.setItem('isPrimaryApprover', args.approver ? 'true' : 'false');
+      window.RevOpsStore.saveCollection('employees', [
+        { id: 'emp_regr_owner', employeeId: 'E-001', fullName: 'Regression Owner', role: 'super_admin', vertical: 'Sales', isActive: true, status: 'Active' }
+      ]);
+      var list = (window.RevOpsStore.getCollection('quotations') || []).filter(function (q) { return q.id !== args.id; });
+      list.push({ id: args.id, quoteNumber: args.id, customerName: 'Reapproval Co', revision: 1, status: args.id.indexOf('SENT') !== -1 ? 'Sent to Customer' : 'Approved',
+        primaryApprovedBy: 'Approver X', directorRatificationStatus: 'Ratified', items: [], grandTotal: 0, netSubtotal: 0, taxAmount: 0, approvalHistory: [] });
+      window.RevOpsStore.saveCollection('quotations', list);
+      openQuoteModal(args.id);
+    }, { approver: approver, id: id });
+    await page.fill('#inp-quote-remarks', 'Regression remarks.');
+    await page.fill('#inp-quote-edit-reason', 'Price changed');
+    await page.fill('#inp-quote-followup-date', '2030-06-01');
+    return page.evaluate(function (id) {
+      document.getElementById('quoteForm').requestSubmit();
+      var q = (window.RevOpsStore.getCollection('quotations') || []).find(function (x) { return x.id === id; });
+      return q ? { status: q.status, flag: !!q.reapprovalNeeded, history: (q.approvalHistory || []).map(function (h) { return h.action; }).join(',') } : null;
+    }, id);
+  };
+  const staffApproved = await editAs(false, 'QUO-REAPP-1');
+  const staffSent = await editAs(false, 'QUO-REAPP-SENT');
+  const approverEdit = await editAs(true, 'QUO-REAPP-2');
+  if (!staffApproved || staffApproved.status !== 'Pending Approval' || !staffApproved.flag) failures.push('edited Approved quote did not go back for approval: ' + JSON.stringify(staffApproved));
+  if (staffApproved && staffApproved.history.indexOf('Sent back for approval') === -1) failures.push('approval history does not record "Sent back for approval"');
+  if (!staffSent || staffSent.status !== 'Pending Approval') failures.push('edited Sent-to-Customer quote did not go back for approval: ' + JSON.stringify(staffSent));
+  if (!approverEdit || approverEdit.status !== 'Approved') failures.push('a Primary Approver\'s own edit should stay Approved: ' + JSON.stringify(approverEdit));
+  pageErrors.forEach(function (e) { failures.push('page error: ' + e); });
+  await page.close();
+  return failures;
+}
+
 async function testQuoteEditReasonMandatory(browser) {
   const failures = [];
   const { page } = await newPage(browser);
@@ -9878,6 +9919,7 @@ const TESTS = [
   ['Payroll: no assumed salary, chosen month only, Sundays off, unpunched days shown not deducted, own-company payslip', testPayrollRealRules],
   ['Staff cannot open Executive Dashboard, Payments or Master Data (Managers can)', testStaffBlockedFromAdminPages],
   ['Leads: duplicate check (mobile / customer+site, same vertical, open leads) and staff receive handed-over leads', testLeadDuplicatesAndAssignedLeads],
+  ['Quotations: editing an Approved / Sent quotation sends it back for approval', testEditedApprovedQuoteNeedsReapproval],
   ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],
   ['Bulk templates: AMC Company + salesperson columns, new Service Tickets template feeding the ticket scorecards', testBulkTemplatesAmcCompanyAndTickets]
 ];

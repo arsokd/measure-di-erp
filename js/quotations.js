@@ -714,7 +714,7 @@ var currentEditingQuoteId = null;
         if (q.status === 'Pending Approval') {
           return `<span class="px-2 py-1 rounded-full text-[10px] font-black uppercase bg-amber-100 text-amber-900 border border-amber-300 animate-pulse">
             ⚠️ Pending Approval
-          </span>`;
+          </span>${q.reapprovalNeeded ? `<div class="text-[9px] text-amber-700 mt-0.5 font-semibold">Edited after approval - re-check</div>` : ''}`;
         } else if (q.status === 'Approved') {
           return `<div class="inline-flex flex-col items-center">
             <span class="px-2 py-1 rounded-full text-[10px] font-black uppercase bg-emerald-100 text-emerald-800 border border-emerald-300">
@@ -1610,6 +1610,7 @@ var currentEditingQuoteId = null;
         // the Director) raising their own quotation, who needs no sign-off
         // at all — senior self-exemption.
         var isSelfExempt = hasApprovalAuthority('isPrimaryApprover');
+        var reapprovalFromStatus = '';
         var status = isSelfExempt ? "Approved" : "Pending Approval";
         var requiredApproverRole = "none";
         var newQuoteClaim = null; // set below only for a brand-new quotation
@@ -1769,6 +1770,26 @@ var currentEditingQuoteId = null;
               } else {
                 quotes[idx].status = 'Pending Approval';
               }
+            } else if ((quotes[idx].status === 'Approved' || quotes[idx].status === 'Sent to Customer') && !isSelfExempt) {
+              // Owner 2026-12-28: an approved (or already sent) quotation
+              // that someone edits goes BACK for approval - the approver
+              // must see the new prices/terms before it can be sent again.
+              // The earlier sign-off fields stay as history (only an
+              // approver may change them; approving again overwrites them).
+              reapprovalFromStatus = quotes[idx].status;
+              quotes[idx].status = 'Pending Approval';
+              quotes[idx].requiredApproverRole = 'primary';
+              quotes[idx].reapprovalNeeded = true;
+              quotes[idx].reapprovalReason = editReason;
+              if (!Array.isArray(quotes[idx].approvalHistory)) quotes[idx].approvalHistory = [];
+              quotes[idx].approvalHistory.push({
+                approverId: myEmpId,
+                approverName: myEmpObj.fullName,
+                approverRole: 'Editor',
+                action: 'Sent back for approval',
+                timestamp: quotes[idx].lastEditedDate,
+                remarks: 'Edited after it was ' + reapprovalFromStatus + ' - ' + editReason
+              });
             }
           }
         }
@@ -1803,7 +1824,9 @@ var currentEditingQuoteId = null;
         closeQuoteModal();
         renderQuotations();
 
-        if (isSelfExempt) {
+        if (reapprovalFromStatus) {
+          alert("Quotation " + quoteId + " was " + reapprovalFromStatus + " before this edit, so it has gone BACK for approval.\n\nIt cannot be sent to the client again until the Primary Approver signs off the changes.");
+        } else if (isSelfExempt) {
           alert("Quotation " + quoteId + " saved and approved immediately — no sign-off needed since you're a designated Primary Approver.");
         } else {
           alert("Quotation " + quoteId + " saved and submitted for approval. It cannot be sent to the client until the Primary Approver signs off.");
@@ -1826,7 +1849,9 @@ var currentEditingQuoteId = null;
         if (q) {
           q.status = 'Approved';
           q.requiredApproverRole = 'none';
+          q.reapprovalNeeded = false;
           window.RevOpsStore.approvePrimaryStage(q, myName, myEmpId, remarks);
+          if (!Array.isArray(q.approvalHistory)) q.approvalHistory = [];
           q.approvalHistory.push({
             approverId: myEmpId,
             approverName: myName,
