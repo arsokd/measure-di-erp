@@ -363,6 +363,17 @@ collection keyed by an employee ID can have the same old-ID problem.
   fields. Approver ticks must be on users/{uid}, not only on Employees -
   `fde/tools/check-user-records.mjs` reports mismatches before a deploy.
 
+## Payroll rules (owner decisions 2026-12-27, live)
+
+Payroll never assumes a salary (no Monthly CTC = left out + named in a
+yellow note); present = a day with a Punch In (`punchInTime`, status
+Punched In/Completed, or approved correction) in the CHOSEN month; working
+days Mon-Sat; unpunched working days are "Not marked", NOT deducted (there
+are no leave records). Real attendance statuses are 'Punched In',
+'Completed', 'Pending Correction' - never 'Present'/'Leave'. A dropdown
+filled only "if empty" must check for REAL options: tom-select adds a blank
+one (Payroll's month list stayed empty for months because of it).
+
 ## Saving data: saveRecord, never saveCollection (found 2026-12-11)
 
 - `RevOpsStore.saveCollection()` is LOCAL ONLY (this browser). Any user

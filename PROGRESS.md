@@ -38,9 +38,7 @@ hashes.
     as main `70ce514` (deploy green), live rules deployed (Deploy complete),
     Admin pressed Move: 15 records cleared, yellow box gone. Owner not sure
     anyone ever had real PAN/bank entered -> treated as finished.
-  - **PAYROLL FIXED ON DEMO 2026-12-27 (`bdc66dc`, demo `1370535`, CI green),
-    waiting for owner OK to go live** (live = cherry-pick `bdc66dc` onto
-    origin/main). Owner rules: staff without Monthly CTC left out + named in
+  - **PAYROLL LIVE 2026-12-27 as main `8ea6130` (deploy green; demo `1370535`).** Owner rules: staff without Monthly CTC left out + named in
     a yellow note (no assumed 75,000; the 4 hard-coded sample salaries
     removed); present = days with a Punch In (or approved correction) in the
     CHOSEN month (old code counted ALL months and statuses never saved, so
