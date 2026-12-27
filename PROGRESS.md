@@ -41,8 +41,17 @@ hashes.
   employeeId only) - asked owner who has role Staff; B5 read cost grows
   (no Firestore persistence, 50 full listeners per page) - owner to check
   Firestore Usage weekly; B6 staff see Executive Dashboard; B7 cosmetic.
-- **MID-FLIGHT - Year filters fix (owner: "Start year filter fix")**: on the
-  claude branch ONLY (`83131ab` + test fix `c7e88e2`), NOT on demo, NOT live.
+- **Year filters fix - ON DEMO 2026-12-27, NOT LIVE** (owner: "Put on demo
+  site"): claude `83131ab` + `c7e88e2` + `ca3aa8c` (new opt-out
+  `data-fy-keep-default` = page keeps its own opening year; demo's Dashboard
+  uses it to stay on its sample year 2025-26), demo `6a18184`. Claude CI
+  green; demo site curl-checked; scratch check on demo today + 2 Apr 2027 OK.
+  **NEXT**: owner looks at demo -> OK -> cherry-pick `83131ab c7e88e2
+  ca3aa8c` onto main (by 1 Apr 2027). Demo CI is RED but was already red
+  since >= 24 Dec with the same 5 demo-only issues (Reminders/missed-punch
+  test: `checkFollowUpDuePopup is not defined`; Workforce & DWM snapshot
+  cards) - not caused by this; separate cleanup.
+- Details of the year-filter fix:
   New `js/fy-options.js` (loaded right after error-monitor.js on the 20
   pages with a typed-in FY list) adds missing years up to the current
   April-March FY, moves "(Current)", drops "(Next)" once that year arrives,
@@ -59,8 +68,6 @@ hashes.
   every page identical to before. New `testYearFiltersFollowToday`: first
   CI run crashed on my own `require` (ESM file) - fixed; CI for `c7e88e2`
   GREEN (whole suite incl. the new test).
-  **NEXT**: cherry-pick `83131ab` +
-  `c7e88e2` onto demo -> owner OK -> main (deadline 1 Apr 2027, no rush).
   Not touched on purpose: old seed/sample records with `financialYear:
   "2026-27"` (amc-contracts.js, service-leads.js samples - offline only),
   and service-tickets' made-up AOP panel numbers (separate cleanup).
