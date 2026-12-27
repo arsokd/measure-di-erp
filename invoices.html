@@ -55,7 +55,7 @@
         </div>
 
         <div class="flex items-center space-x-3">
-          <a href="payments.html" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors flex items-center space-x-1.5">
+          <a href="payments.html" data-hide-for-staff="1" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors flex items-center space-x-1.5">
             <span>💳 Payment Collections & Receipts</span>
           </a>
           <button id="btn-raise-invoice" onclick="openInvoiceModal()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center space-x-1.5 cursor-pointer">
@@ -428,7 +428,7 @@
             <div>
               <div class="flex items-center justify-between mb-1">
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Company Bank Account (Bank Master)</label>
-                <a href="master-data.html" target="_blank" class="text-[10px] font-bold text-indigo-600 hover:underline">Manage Banks &rarr;</a>
+                <a href="master-data.html" target="_blank" data-hide-for-staff="1" class="text-[10px] font-bold text-indigo-600 hover:underline">Manage Banks &rarr;</a>
               </div>
               <select id="inp-inv-bank" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
                 <!-- Dynamically populated from bankDetailsMaster -->

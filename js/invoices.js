@@ -482,7 +482,7 @@ var currentTab = 'All';
               ${inv.gmailThreadId ? `
                 <button onclick="window.openCommunicationTimeline({ threadId: '${inv.gmailThreadId}', mailboxOwner: '${inv.gmailMailboxOwner || ''}', title: 'Invoice ${escapeHtml(inv.invoiceNumber)}' })" class="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold cursor-pointer" title="View Email Conversation with Client">💬 Thread</button>
               ` : ''}
-              ${inv.balanceDue > 0 ? `
+              ${inv.balanceDue > 0 && localStorage.getItem('userRole') !== 'staff' ? `
                 <button onclick="recordInvoicePaymentRedirect(${jsArg(inv.id)})" class="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold cursor-pointer" title="Record Partial or Full Payment">💳 Pay</button>
                 <button onclick="requestInvoiceAdjustmentRedirect(${jsArg(inv.id)})" class="p-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-bold cursor-pointer" title="Request Goodwill Discount or Bad Debt Write-Off">⚖️ Adjust</button>
               ` : ''}

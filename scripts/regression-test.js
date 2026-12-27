@@ -1206,6 +1206,30 @@ async function testPayrollRealRules(browser) {
   return failures;
 }
 
+// Owner 2026-12-28: role Staff may not open the Executive Dashboard,
+// Payments or Master Data (Managers still can - accounts is a Manager).
+async function testStaffBlockedFromAdminPages(browser) {
+  const failures = [];
+  for (const [role, empId, pagePath, shouldOpen] of [
+    ['staff', 'E-008', 'dashboard.html', false], ['staff', 'E-008', 'payments.html', false],
+    ['staff', 'E-008', 'master-data.html', false], ['manager', 'E-011', 'payments.html', true]]) {
+    const { page } = await newPage(browser);
+    await page.addInitScript(function (a) {
+      if (sessionStorage.getItem('_b6')) return;
+      sessionStorage.setItem('_b6', '1');
+      localStorage.setItem('userRole', a[0]); localStorage.setItem('employeeId', a[1]);
+    }, [role, empId]);
+    page.on('dialog', function (d) { d.accept().catch(function () {}); });
+    await page.goto(BASE_URL + '/' + pagePath, { waitUntil: 'load', timeout: 30000 }).catch(function () {});
+    await page.waitForTimeout(2000);
+    const at = page.url().split('/').pop().split('?')[0];
+    if (shouldOpen && at !== pagePath) failures.push(role + ' could not open ' + pagePath + ' (ended on ' + at + ')');
+    if (!shouldOpen && at === pagePath) failures.push(role + ' can still open ' + pagePath);
+    await page.close();
+  }
+  return failures;
+}
+
 async function testDocumentNumbersUniqueAndYear(browser) {
   const failures = [];
   const { page, pageErrors } = await newPage(browser);
@@ -9807,6 +9831,7 @@ const TESTS = [
   ['Private employee details: PAN / bank / salary read and saved via employeePrivate, never uploaded inside the employee list', testEmployeePrivateDetails],
   ['Employees page: no made-up PAN/bank/CTC for empty fields; Edit keeps a saved Vertical/Company not in Master Data', testEmployeeFormNoFakeValues],
   ['Payroll: no assumed salary, chosen month only, Sundays off, unpunched days shown not deducted, own-company payslip', testPayrollRealRules],
+  ['Staff cannot open Executive Dashboard, Payments or Master Data (Managers can)', testStaffBlockedFromAdminPages],
   ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],
   ['Bulk templates: AMC Company + salesperson columns, new Service Tickets template feeding the ticket scorecards', testBulkTemplatesAmcCompanyAndTickets]
 ];

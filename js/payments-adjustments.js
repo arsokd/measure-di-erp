@@ -1,7 +1,7 @@
 var currentPaymentView = 'transactions';
 
       document.addEventListener('DOMContentLoaded', function() {
-        if (checkAuth(['admin', 'manager', 'staff'])) {
+        if (checkAuth(['admin', 'manager'])) {
           initPaymentsPage();
         }
       });

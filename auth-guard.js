@@ -1184,6 +1184,11 @@ function checkAuth(allowedRoles) {
 
   // Render standard Navbar
   renderRevOpsNavbar(userName, userRole, hasDirectReports);
+  // Links to pages Staff may not open (Dashboard, Payments, Master Data -
+  // owner 2026-12-28) carry data-hide-for-staff.
+  if (userRole === 'staff') {
+    try { document.querySelectorAll('[data-hide-for-staff]').forEach(function(el) { el.style.display = 'none'; }); } catch (eHide) {}
+  }
   return true;
 }
 
@@ -1221,7 +1226,7 @@ function renderRevOpsNavbar(userName, userRole, hasDirectReports) {
     { title: "Equipment Quotations", path: "quotations.html", desc: "Itemized capital equipment quotes & discount approvals", icon: "📑", show: true },
     { title: "Equipment Orders", path: "orders.html", desc: "Capital equipment customer purchase orders & contracts", icon: "📦", show: true },
     { title: "Equipment Invoices", path: "invoices.html", desc: "Equipment commercial invoices, senior approval & dispatch", icon: "🧾", show: true },
-    { title: "Payments & Collections", path: "payments.html", desc: "AR collections, BG/PG tracking & milestone invoicing", icon: "💳", show: true },
+    { title: "Payments & Collections", path: "payments.html", desc: "AR collections, BG/PG tracking & milestone invoicing", icon: "💳", show: userRole !== 'staff' },
     { title: "Audit & Activity Trail", path: "audit-logs.html", desc: "Universal ledger of all entries, edits, timestamps & actor diffs", icon: "🛡️", show: isAdmin },
     { title: "Support Tickets", path: "support-tickets.html", desc: "Problems reported by the team, plus errors the app caught automatically", icon: "🆘", show: isAdmin }
   ];
