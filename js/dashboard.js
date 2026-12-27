@@ -47,7 +47,7 @@
         if (window.RevOpsStore && window.RevOpsStore.initSeedData) {
           window.RevOpsStore.initSeedData();
         }
-        if (typeof checkAuth === 'function' && checkAuth(['super_admin', 'admin', 'manager', 'staff'])) {
+        if (typeof checkAuth === 'function' && checkAuth(['super_admin', 'admin', 'manager'])) {
           // The very first renderDashboardData() call below always runs
           // before any of the Firestore real-time listeners checkAuth just
           // started have delivered their first real snapshot (that takes at
