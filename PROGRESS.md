@@ -11,6 +11,34 @@ hashes.
 
 ---
 
+## 2026-12-27 (UTC) batch - ON DEMO, waiting for owner's OK to go live
+Owner's list (B3-B7 + 2 extras). Claude branch `6e2cf0d` (CI green),
+demo `1edb260` (Netlify demo confirmed updated). NOT on `main` yet.
+- **B6** Staff can't open Executive Dashboard, Payments, Master Data
+  (sent to My Scorecard; links hidden). Managers keep access (accounts
+  login is a Manager) - owner chose "Staff only blocked".
+- **B3** lead numbers sequential, claimed in a database transaction like
+  quotations (`createNumberedRecord` + new `startFromHighest`: continues
+  after the highest number in the DATABASE, e.g. after old random 5xxx).
+- **Duplicate leads blocked** (owner: "warn and block"): an OPEN lead in
+  the same vertical with the same mobile (last 10 digits) or same
+  customer + site. Staff blocked and told the owner; Admin may override.
+  Leads carry `dupKeys`; an Admin device backfills old leads once a day.
+- **B4** staff now also receive leads handed over to them
+  (`assignedToEmployeeId` second listener; each listener prunes only its
+  own records - `_listenToQuery(..., inScope)`).
+- **Edited Approved/Sent quotation goes back to Pending Approval** (not
+  for a Primary Approver's own edit); history "Sent back for approval".
+- **B7** SOP page fits a phone; Leads Won card = Won + Order Received;
+  Quotations badge "Sales" (was "Zoho CRM Scope").
+- **B5** Firestore offline copy on (`enablePersistence` in
+  firebase-init.js) - owner chose "offline copy only". Emulator-tested
+  (`fde/tools/offline-copy.test.cjs`).
+- **Library updates**: npm audit fix, 7 issues -> 0 (app + functions
+  lockfiles). Functions part takes effect only at the next manual
+  functions deploy.
+- No rules change needed for any of these.
+
 ## Latest chat (2026-12-26 UTC) - FDE Round 3 test + 2 fixes LIVE
 - **Bugs 9 + 10 (Round 2 S2s) - ON DEMO CODE 2026-12-27, rules NOT yet
   deployed, NOT LIVE** (owner: "fix 9 and 10"): claude `70c4913`, demo
