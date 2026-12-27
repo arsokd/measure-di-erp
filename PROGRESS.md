@@ -38,8 +38,7 @@ hashes.
     as main `70ce514` (deploy green), live rules deployed (Deploy complete),
     Admin pressed Move: 15 records cleared, yellow box gone. Owner not sure
     anyone ever had real PAN/bank entered -> treated as finished.
-  - **FIXED ON DEMO 2026-12-27 (`ccb498f`, demo `dfc917f`, CI green), waiting
-    for owner OK to go live**: File window says "Not entered" instead of
+  - **LIVE 2026-12-27 as main `0956848` (deploy green; demo `dfc917f`)**: File window says "Not entered" instead of
     sample PAN/bank/CTC; Edit/Add no longer pre-fill CTC 75,000 / HDFC Bank;
     Edit keeps a saved Vertical/Company not in Master Data (extra choice)
     and uses a built-in list when Master Data is empty. Live = cherry-pick
