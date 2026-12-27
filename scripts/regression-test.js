@@ -1023,7 +1023,8 @@ async function testYearFiltersFollowToday(browser) {
   // 1. In April 2027 the pages open on FY 2027-28 (Current).
   const { page, pageErrors } = await newPage(browser);
   await page.clock.install({ time: new Date('2027-04-02T10:00:00+05:30') });
-  const checks = [['dashboard.html', 'dash-fy-select'], ['leads.html', 'lead-fy-filter'], ['quotations.html', 'quote-fy-filter'], ['invoices.html', 'invoice-fy-filter']];
+  // DEMO BRANCH: the Dashboard keeps its sample-data year (data-fy-keep-default).
+  const checks = [['leads.html', 'lead-fy-filter'], ['quotations.html', 'quote-fy-filter'], ['invoices.html', 'invoice-fy-filter']];
   for (const c of checks) {
     await page.goto(BASE_URL + '/' + c[0], { waitUntil: 'load', timeout: 30000 });
     await page.clock.runFor(1500);
