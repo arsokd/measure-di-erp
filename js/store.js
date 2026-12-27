@@ -1256,7 +1256,20 @@ Object.assign(window.RevOpsStore, {
         return { record: sanitized, number: number, synced: true, provisional: false };
       });
     };
-    return attempt(opts.startAt).catch(function(err) {
+    // startFromHighest: this device may only see some of the records (staff
+    // download only their own leads), so first look up the highest number
+    // in the database and continue after it - never fill an old gap.
+    var firstTry = !opts.startFromHighest ? Promise.resolve(opts.startAt) :
+      self._withFirestoreTimeout(window.db.collection(colName).where(opts.numberField, '>=', opts.prefix)
+        .where(opts.numberField, '<', opts.prefix + '\uf8ff').get()).then(function(snap) {
+          var max = opts.startAt - 1;
+          snap.docs.forEach(function(d) {
+            var k = parseInt(String(d.data()[opts.numberField] || '').slice(opts.prefix.length), 10);
+            if (!isNaN(k) && k > max) max = k;
+          });
+          return max + 1;
+        }, function() { return opts.startAt; });
+    return firstTry.then(function(n) { return attempt(n); }).catch(function(err) {
       console.warn('createNumberedRecord: could not reserve a number online, saving with a provisional number:', err);
       return saveProvisional(opts.startAt + tries);
     });
