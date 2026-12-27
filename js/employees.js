@@ -207,6 +207,8 @@ document.addEventListener('DOMContentLoaded', function() {
         var employees = window.RevOpsStore.getCollection('employees') || [];
         var emp = employees.find(function(e) { return e.id === docId; });
         if (!emp) return;
+        // PAN / bank / salary come from the protected employeePrivate record.
+        emp = window.RevOpsStore.withEmployeePrivate(emp);
 
         document.getElementById('emp-doc-id').value = emp.id;
         document.getElementById('emp-modal-title').innerText = "Edit Employee - " + emp.fullName;
@@ -262,6 +264,7 @@ document.addEventListener('DOMContentLoaded', function() {
         var employees = window.RevOpsStore.getCollection('employees') || [];
         var emp = employees.find(function(e) { return e.id === docId; });
         if (!emp) return;
+        emp = window.RevOpsStore.withEmployeePrivate(emp);
 
         var manager = employees.find(function(m) { return m.employeeId === emp.reportsTo; });
         var managerName = manager ? manager.fullName : (emp.reportsTo || 'Top Level / None');
@@ -535,10 +538,25 @@ document.addEventListener('DOMContentLoaded', function() {
           isActive: true
         };
 
+        // Private details go to the protected employeePrivate record, never
+        // into the employee list that every login can read (2026-12-27).
+        var privData = {};
+        window.RevOpsStore.EMPLOYEE_PRIVATE_FIELDS.forEach(function(k) {
+          if (k in empData) { privData[k] = empData[k]; delete empData[k]; }
+        });
+        var savedEmpRec;
         if (docId) {
           window.RevOpsStore.updateItem('employees', docId, empData);
+          savedEmpRec = (window.RevOpsStore.getCollection('employees') || []).find(function(e) { return e.id === docId || e.docId === docId; });
         } else {
-          window.RevOpsStore.addItem('employees', empData);
+          savedEmpRec = window.RevOpsStore.addItem('employees', empData);
+        }
+        if (savedEmpRec) {
+          window.RevOpsStore.saveEmployeePrivate(savedEmpRec, privData);
+          // The local copy keeps them only until the move; the database
+          // record never receives them again.
+          window.RevOpsStore.EMPLOYEE_PRIVATE_FIELDS.forEach(function(k) { delete savedEmpRec[k]; });
+          window.RevOpsStore.saveCollection('employees', window.RevOpsStore.getCollection('employees'));
         }
 
         // Keep the users/{uid} role doc (what Firestore rules and approval
@@ -770,3 +788,44 @@ document.addEventListener('DOMContentLoaded', function() {
           alert("❌ Password reset FAILED — the employee's actual login was NOT changed.\n\nEmployee: " + emp.fullName + "\nEmail: " + (emp.email || 'N/A') + "\nReason: " + authErrorMsg + "\n\nPlease try again, or contact support if this keeps happening.");
         }
       }
+
+      // One-time move (Admin): PAN / bank / salary out of the employee list
+      // that every login can read, into protected storage (2026-12-27).
+      function refreshPrivateMoveBox() {
+        var box = document.getElementById('emp-private-move-box');
+        if (!box) return;
+        var role = localStorage.getItem('userRole');
+        var emps = window.RevOpsStore.getCollection('employees') || [];
+        var n = emps.filter(function(e) { return window.RevOpsStore.hasLegacyPrivateFields(e); }).length;
+        var isAdmin = role === 'admin' || role === 'super_admin';
+        box.classList.toggle('hidden', !(isAdmin && n > 0 && window.RevOpsStore.isFirebaseAvailable()));
+        var cnt = document.getElementById('emp-private-move-count');
+        if (cnt) cnt.textContent = String(n);
+      }
+
+      function runMoveEmployeePrivate() {
+        var emps = window.RevOpsStore.getCollection('employees') || [];
+        var n = emps.filter(function(e) { return window.RevOpsStore.hasLegacyPrivateFields(e); }).length;
+        if (!confirm('Move the PAN, bank account, PF and salary details of ' + n + ' employee(s) to protected storage?\n\nAfter this only Admins (and each person, for their own record) can see them. Nothing is deleted - each record is copied first and checked, and only then removed from the open employee list.')) return;
+        var btn = document.getElementById('btn-emp-private-move');
+        if (btn) { btn.disabled = true; btn.textContent = 'Moving...'; }
+        window.RevOpsStore.moveEmployeePrivateFields().then(function(r) {
+          if (btn) { btn.disabled = false; btn.textContent = 'Move private details now'; }
+          if (r.offline) { alert('You are offline. Please try again when connected.'); return; }
+          if (r.rulesMissing) {
+            alert('The database refused the protected copy, so NOTHING was moved or removed.\n\nThe updated security rules are not deployed yet. Deploy them first (Cloud Shell), then press this button again.');
+            return;
+          }
+          var msg = 'Done: ' + r.moved + ' employee record(s) moved to protected storage.';
+          if (r.failed.length) msg += '\n\nNot moved (kept as they were - press the button again): ' + r.failed.join(', ');
+          alert(msg);
+          renderEmployeesTable();
+          refreshPrivateMoveBox();
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', function() {
+        setTimeout(refreshPrivateMoveBox, 1500);
+        setTimeout(refreshPrivateMoveBox, 6000);
+      });
+
