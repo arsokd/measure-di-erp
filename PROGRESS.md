@@ -38,7 +38,14 @@ hashes.
     as main `70ce514` (deploy green), live rules deployed (Deploy complete),
     Admin pressed Move: 15 records cleared, yellow box gone. Owner not sure
     anyone ever had real PAN/bank entered -> treated as finished.
-  - **NEW small bug (old, live too)**: Employees File window shows made-up
+  - **FIXED ON DEMO 2026-12-27 (`ccb498f`, demo `dfc917f`, CI green), waiting
+    for owner OK to go live**: File window says "Not entered" instead of
+    sample PAN/bank/CTC; Edit/Add no longer pre-fill CTC 75,000 / HDFC Bank;
+    Edit keeps a saved Vertical/Company not in Master Data (extra choice)
+    and uses a built-in list when Master Data is empty. Live = cherry-pick
+    `ccb498f` onto origin/main. Not changed: payroll.html still assumes
+    75,000 CTC when none is entered (worth raising with owner).
+  - (was) **NEW small bug (old, live too)**: Employees File window shows made-up
     sample values (PAN AAAPM1234F, ****4892, HDFC0000123, UAN10098273,
     CTC 75,000) when a field is empty (js/employees.js viewDigitalFile and
     editEmployee CTC default) - should say "Not entered". Plus Edit Employee
