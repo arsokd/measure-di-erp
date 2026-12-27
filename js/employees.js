@@ -118,10 +118,30 @@ document.addEventListener('DOMContentLoaded', function() {
         return v;
       }
 
+      // Selects a value in a dropdown even when it is not in the Master Data
+      // list (old records, or a Master Data list that is empty): adds it as an
+      // extra choice so the box never opens blank and saving keeps the value.
+      // Also refreshes the searchable (tom-select) box drawn over it.
+      function selectKeepingValue(select, value, label) {
+        if (!select) return;
+        if (value && !Array.from(select.options).some(function(o) { return o.value === value; })) {
+          select.appendChild(new Option(label || value, value));
+        }
+        if (value) select.value = value;
+        if (select.tomselect) {
+          try { select.tomselect.sync(); if (value) select.tomselect.setValue(value, true); } catch (e) {}
+        }
+      }
+
+      // Used only when Master Data has no list yet (e.g. a fresh copy).
+      var FALLBACK_VERTICALS = ['Projects', 'Onboard', 'Crane', 'Service and Parts'];
+      var FALLBACK_COMPANIES = [{ id: 'company_measuredi', name: 'Measure DI Technologies' }, { id: 'company_aditya', name: 'Aditya Technologies' }];
+
       function populateEmployeeVerticalDropdown() {
         var select = document.getElementById('inp-vertical');
         if (!select) return;
         var items = (window.RevOpsStore.getCollection('verticalClassificationMaster') || []).filter(function(it) { return it.isActive !== false; });
+        if (!items.length) items = FALLBACK_VERTICALS.map(function(n) { return { name: n }; });
         var currentVal = normalizeVerticalClassification(select.value);
         select.innerHTML = items.map(function(it) {
           return '<option value="' + escapeHtml(it.name) + '">' + escapeHtml(it.name) + '</option>';
@@ -141,6 +161,7 @@ document.addEventListener('DOMContentLoaded', function() {
         var select = document.getElementById('inp-company');
         if (!select) return;
         var items = (window.RevOpsStore.getCollection('companyMaster') || []).filter(function(it) { return it.isActive !== false; });
+        if (!items.length) items = FALLBACK_COMPANIES;
         var currentVal = select.value;
         select.innerHTML = items.map(function(it) {
           return '<option value="' + escapeHtml(it.id) + '">' + escapeHtml(it.name) + '</option>';
@@ -162,6 +183,8 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('inp-designation').value = "";
         populateEmployeeVerticalDropdown();
         populateEmployeeCompanyDropdown();
+        selectKeepingValue(document.getElementById('inp-vertical'), document.getElementById('inp-vertical').value);
+        selectKeepingValue(document.getElementById('inp-company'), document.getElementById('inp-company').value);
         document.getElementById('inp-sub-vertical').value = "";
         document.getElementById('inp-email').value = "";
         document.getElementById('inp-mobile').value = "";
@@ -176,8 +199,8 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('inp-briefing-email').checked = false;
         document.getElementById('inp-briefing-view').value = '';
         document.getElementById('inp-aop-target').value = 10000000;
-        document.getElementById('inp-monthly-ctc').value = 75000;
-        document.getElementById('inp-bank-name').value = "HDFC Bank";
+        document.getElementById('inp-monthly-ctc').value = '';
+        document.getElementById('inp-bank-name').value = '';
         document.getElementById('inp-account-number').value = "";
         document.getElementById('inp-ifsc-code').value = "";
         document.getElementById('inp-pan-number').value = "";
@@ -217,9 +240,11 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('inp-full-name').value = emp.fullName;
         document.getElementById('inp-designation').value = emp.designation;
         populateEmployeeVerticalDropdown();
-        document.getElementById('inp-vertical').value = normalizeVerticalClassification(emp.vertical) || 'Projects';
+        var empVertical = normalizeVerticalClassification(emp.vertical) || 'Projects';
+        selectKeepingValue(document.getElementById('inp-vertical'), empVertical, empVertical + ' (not in Master Data list)');
         populateEmployeeCompanyDropdown();
-        document.getElementById('inp-company').value = emp.companyId || 'company_measuredi';
+        var empCompany = emp.companyId || 'company_measuredi';
+        selectKeepingValue(document.getElementById('inp-company'), empCompany, empCompany + ' (not in Master Data list)');
         document.getElementById('inp-sub-vertical').value = emp.subVertical || '';
         document.getElementById('inp-emp-doj').value = emp.dateOfJoining || '';
         document.getElementById('inp-email').value = emp.email;
@@ -236,8 +261,8 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('inp-briefing-email').checked = emp.briefingEmail === true;
         document.getElementById('inp-briefing-view').value = emp.briefingView || '';
         document.getElementById('inp-aop-target').value = (emp.primaryAopTarget !== undefined && emp.primaryAopTarget !== null) ? emp.primaryAopTarget : 0;
-        document.getElementById('inp-monthly-ctc').value = emp.monthlyCtc || 75000;
-        document.getElementById('inp-bank-name').value = emp.bankName || 'HDFC Bank';
+        document.getElementById('inp-monthly-ctc').value = emp.monthlyCtc || '';
+        document.getElementById('inp-bank-name').value = emp.bankName || '';
         document.getElementById('inp-account-number').value = emp.accountNumber || '';
         document.getElementById('inp-ifsc-code').value = emp.ifscCode || '';
         document.getElementById('inp-pan-number').value = emp.panNumber || '';
@@ -280,14 +305,15 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('dos-email').innerText = emp.email;
         document.getElementById('dos-contact').innerText = emp.mobile + (emp.location ? (' (' + emp.location + ')') : '');
 
-        document.getElementById('dos-ctc').innerText = formatINR(emp.monthlyCtc || 75000);
-        document.getElementById('dos-aop').innerText = formatINR(emp.primaryAopTarget || 10000000);
+        var NOT_ENTERED = 'Not entered';
+        document.getElementById('dos-ctc').innerText = Number(emp.monthlyCtc) ? formatINR(Number(emp.monthlyCtc)) : NOT_ENTERED;
+        document.getElementById('dos-aop').innerText = Number(emp.primaryAopTarget) ? formatINR(Number(emp.primaryAopTarget)) : 'Not set';
         document.getElementById('dos-role').innerText = emp.role || 'staff';
-        document.getElementById('dos-bank').innerText = emp.bankName || 'HDFC Bank';
-        document.getElementById('dos-account').innerText = emp.accountNumber ? ('****' + emp.accountNumber.slice(-4)) : '****4892';
-        document.getElementById('dos-ifsc').innerText = emp.ifscCode || 'HDFC0000123';
-        document.getElementById('dos-pan').innerText = emp.panNumber || 'AAAPM1234F';
-        document.getElementById('dos-pf').innerText = emp.pfNumber || 'UAN10098273';
+        document.getElementById('dos-bank').innerText = emp.bankName || NOT_ENTERED;
+        document.getElementById('dos-account').innerText = emp.accountNumber ? ('****' + String(emp.accountNumber).slice(-4)) : NOT_ENTERED;
+        document.getElementById('dos-ifsc').innerText = emp.ifscCode || NOT_ENTERED;
+        document.getElementById('dos-pan').innerText = emp.panNumber || NOT_ENTERED;
+        document.getElementById('dos-pf').innerText = emp.pfNumber || NOT_ENTERED;
         document.getElementById('dos-advance').innerText = formatINR(emp.salaryAdvanceBalance || 0);
 
         window.currentDossierEmpId = emp.employeeId;
@@ -527,7 +553,7 @@ document.addEventListener('DOMContentLoaded', function() {
           briefingEmail: document.getElementById('inp-briefing-email').checked,
           briefingView: document.getElementById('inp-briefing-view').value,
           primaryAopTarget: document.getElementById('inp-aop-target').value !== "" ? Number(document.getElementById('inp-aop-target').value) : 0,
-          monthlyCtc: document.getElementById('inp-monthly-ctc').value !== "" ? Number(document.getElementById('inp-monthly-ctc').value) : 75000,
+          monthlyCtc: document.getElementById('inp-monthly-ctc').value !== "" ? Number(document.getElementById('inp-monthly-ctc').value) : '',
           bankName: document.getElementById('inp-bank-name').value.trim(),
           accountNumber: document.getElementById('inp-account-number').value.trim(),
           ifscCode: document.getElementById('inp-ifsc-code').value.trim(),
