@@ -31,7 +31,15 @@ hashes.
     box "Move private details now" on Employees = one-time copy-verify-
     remove (`moveEmployeePrivateFields`; refuses + keeps everything if rules
     missing).
-  - **NEXT (owner, Cloud Shell)**: demo: `git fetch origin demo && git
+  - **DEMO DONE 2026-12-27**: owner ran the check on demo (1 login, 0
+    missing, 0 approver mismatches) and deployed the demo rules (Deploy
+    complete). Demo Dashboard / Employees / Master Data load fine. No yellow
+    Move box on demo = demo employees have no PAN/bank (correct). PAN save
+    test skipped: demo Company Master + Vertical Class. lists are EMPTY (demo
+    data gap, not a bug; live has them) so the Edit Employee form can't be
+    saved on demo. Separate small existing bug (live too): Edit Employee
+    opens with Vertical blank when the stored value isn't in the list.
+  - (Original plan) demo: `git fetch origin demo && git
     checkout origin/demo -- firestore.rules`, `node fde/tools/check-user-
     records.mjs measure-di-erp-demo`, `firebase deploy --only
     firestore:rules --project measure-di-erp-demo`, then press Move on demo
