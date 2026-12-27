@@ -177,6 +177,20 @@ var currentLeadContacts = [];
         if (checkAuth(['admin', 'manager', 'staff'])) {
           initLeadsPage();
           subscribeLeadMasterDataLiveRefresh();
+          // Leads saved offline carry a provisional number - confirm or
+          // renumber them once online (same as quotations).
+          var confirmOfflineLeadNumbers = function() {
+            window.RevOpsStore.confirmProvisionalNumbers('leads', 'leadNumber', function(num) {
+              return String(num).replace(/\d+$/, '');
+            }).then(function(changes) {
+              if (!changes || !changes.length) return;
+              renderLeadsTable();
+              alert('While you were offline, someone else used the same lead number:\n' +
+                changes.map(function(c) { return c.from + ' is now ' + c.to; }).join('\n'));
+            }).catch(function() {});
+          };
+          setTimeout(confirmOfflineLeadNumbers, 8000);
+          window.addEventListener('online', function() { setTimeout(confirmOfflineLeadNumbers, 8000); });
         }
       });
 
@@ -1337,15 +1351,23 @@ var currentLeadContacts = [];
             leadCompanyChanged = true;
           }
         }
-        // Lead numbers are random, not sequential, so there's no shared
-        // counter to split — but Aditya still gets its own numberCode
-        // folded into the prefix so its leads are visually distinguishable
-        // from Measure DI's at a glance, same as Quotation/Invoice numbers.
+        // Lead numbers are SEQUENTIAL per prefix since 2026-12-28 (B3: the
+        // old random 4 digits could repeat). Aditya gets its own numberCode
+        // in the prefix = its own series. The number below is only a first
+        // guess from this device's list - createNumberedRecord claims it in
+        // the database (two people saving at once never share a number).
         var leadCompanyObj = window.RevOpsStore.getCompanyById(leadCompanyId);
         var leadNumCode = leadCompanyObj && leadCompanyObj.numberCode && leadCompanyObj.numberCode !== 'MDI' ? leadCompanyObj.numberCode : null;
         var leadYr = window.RevOpsStore.docNumberYear();
         var leadNumPrefix = leadNumCode ? 'LD-' + leadNumCode + '-' + leadYr + '-' : 'LD-' + leadYr + '-';
-        var nextLeadNum = existingLead ? existingLead.leadNumber : (leadNumPrefix + Math.floor(1000 + Math.random() * 9000));
+        var leadMaxNum = 0;
+        (window.RevOpsStore.getCollection('leads') || []).forEach(function(l) {
+          if (l.leadNumber && String(l.leadNumber).indexOf(leadNumPrefix) === 0) {
+            var k = parseInt(String(l.leadNumber).slice(leadNumPrefix.length), 10);
+            if (!isNaN(k) && k > leadMaxNum) leadMaxNum = k;
+          }
+        });
+        var nextLeadNum = existingLead ? existingLead.leadNumber : (leadNumPrefix + String(leadMaxNum + 1).padStart(3, '0'));
 
         var validContacts = currentLeadContacts.filter(function(c) { return c.name.trim() !== ''; });
         var primaryContact = validContacts[0] || { name: 'Customer Contact', phone: '', email: '' };
@@ -1396,7 +1418,7 @@ var currentLeadContacts = [];
         }
 
         var newLead = {
-          id: docId || ('lead_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4)),
+          id: docId || ('lead_' + nextLeadNum),
           leadNumber: nextLeadNum,
           companyId: leadCompanyId,
           customerName: document.getElementById('inp-lead-customer').value.trim(),
@@ -1446,6 +1468,43 @@ var currentLeadContacts = [];
           createdAt: existingLead ? existingLead.createdAt : new Date().toISOString(),
           updatedAt: new Date().toISOString()
         };
+
+        if (!existingLead) {
+          // New lead: show it at once under its first-guess number, then
+          // claim a free number in the database (see comment above).
+          window.RevOpsStore._stampLeadStage(newLead, null);
+          var placeholderId = newLead.id + '-NEW';
+          newLead.id = placeholderId;
+          var localLeads = (window.RevOpsStore.getCollection('leads') || []).slice();
+          localLeads.push(newLead);
+          window.RevOpsStore.saveCollection('leads', localLeads);
+          closeLeadModal();
+          renderFunnelBar();
+          renderLeadsTable();
+          window.RevOpsStore.createNumberedRecord('leads', newLead, {
+            numberField: 'leadNumber',
+            prefix: leadNumPrefix,
+            startAt: leadMaxNum + 1,
+            startFromHighest: true,
+            replaceId: placeholderId,
+            idFor: function(num) { return 'lead_' + num; }
+          }).then(function(res) {
+            var saved = res.record || newLead;
+            if (window.RevOpsStore.logAudit) {
+              window.RevOpsStore.logAudit('Leads', saved.leadNumber, 'CREATE',
+                'Created new lead ' + saved.customerName + ' (' + saved.vertical + ')', null, saved);
+            }
+            renderFunnelBar();
+            renderLeadsTable();
+            if (res.provisional) {
+              alert("You are offline: lead number " + res.number + " is provisional. If someone else used it meanwhile, it will change automatically when you are back online.");
+            }
+          }).catch(function(err) {
+            console.error('Lead save failed:', err);
+            alert("The lead could not be saved: " + (err && err.message ? err.message : err));
+          });
+          return;
+        }
 
         window.RevOpsStore.saveRecord('leads', newLead);
         // Company changed on the Lead (only possible before an Order is

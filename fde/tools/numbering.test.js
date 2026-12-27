@@ -119,6 +119,25 @@ const opts = (start) => ({ numberField: 'quoteNumber', prefix: 'QT-2027-', start
   const nums3 = docs.map(d => d.quoteNumber);
   check(docs.filter(d => /^Rush /.test(d.customerName)).length === 10 && new Set(nums3).size === nums3.length, `10 people at once: all 10 saved, all numbers unique (${prov} needed the back-up path)`);
 
+  // 6) LEADS (B3, 2026-12-28): two staff save a new lead at once, an old
+  // random-numbered lead (LD-2027-5000) already exists -> unique numbers,
+  // continuing after the highest one, nothing overwritten.
+  await env.withSecurityRulesDisabled(async c => {
+    await c.firestore().doc('leads/lea_old').set({ leadNumber: 'LD-2027-5000', employeeId: 'E-100', customerName: 'Old random lead' });
+  });
+  const lead = (emp, cust) => ({ employeeId: emp, customerName: cust, status: 'New', stage: 'New' });
+  const lopts = (start) => ({ numberField: 'leadNumber', prefix: 'LD-2027-', startAt: start, startFromHighest: true, idFor: n => 'lead_' + n });
+  const L1 = device(env.authenticatedContext('uA').firestore(), 'E-100', true);
+  const L2 = device(env.authenticatedContext('uB').firestore(), 'E-101', true);
+  const [la, lb] = await Promise.all([
+    L1.S.createNumberedRecord('leads', lead('E-100', 'Lead of A'), lopts(1)),
+    L2.S.createNumberedRecord('leads', lead('E-101', 'Lead of B'), lopts(1)),
+  ]);
+  let ldocs; await env.withSecurityRulesDisabled(async c => { ldocs = (await c.firestore().collection('leads').get()).docs.map(d => ({ id: d.id, ...d.data() })); });
+  const lnums = ldocs.map(d => d.leadNumber);
+  check(la.number !== lb.number && la.synced && lb.synced, `two staff saving a lead at once got different numbers (${la.number}, ${lb.number})`);
+  check(new Set(lnums).size === lnums.length && ldocs.length === 3 && [la.number, lb.number].sort().join() === 'LD-2027-5001,LD-2027-5002', `no duplicate lead numbers, nothing overwritten (${lnums.sort().join(', ')})`);
+
   await env.cleanup();
   console.log(failures ? `${failures} FAILED` : 'ALL PASSED');
   process.exit(failures ? 1 : 0);
