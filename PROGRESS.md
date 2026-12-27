@@ -11,9 +11,12 @@ hashes.
 
 ---
 
-## 2026-12-27 (UTC) batch - ON DEMO, waiting for owner's OK to go live
+## 2026-12-27 (UTC) batch - LIVE (owner: "Publish to live")
 Owner's list (B3-B7 + 2 extras). Claude branch `6e2cf0d` (CI green),
-demo `1edb260` (Netlify demo confirmed updated). NOT on `main` yet.
+demo `1edb260`, main `433026c` - Firebase deploy green, live files
+checked with curl. Tour Report / Knowledge Centre still demo-only.
+Ask the owner after a few days: duplicate warnings OK? staff seeing
+handed-over leads? (staff must reopen the app once to get the update).
 - **B6** Staff can't open Executive Dashboard, Payments, Master Data
   (sent to My Scorecard; links hidden). Managers keep access (accounts
   login is a Manager) - owner chose "Staff only blocked".
