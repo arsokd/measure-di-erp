@@ -1231,6 +1231,51 @@ async function testStaffBlockedFromAdminPages(browser) {
   return failures;
 }
 
+// Owner 2026-12-28: duplicate-lead check (same mobile, or same customer +
+// site, in the same vertical, on an OPEN lead) and B4 - staff also receive
+// leads handed over to them, and the two download streams never delete
+// each other's leads.
+async function testLeadDuplicatesAndAssignedLeads(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    var out = {};
+    var base = { id: 'dup_old', leadNumber: 'LD-T-1', customerName: 'JSW Steel Pvt. Ltd.', siteOrPlantName: 'Toranagallu', vertical: 'Projects', contactPhone: '+91 98765 43210', status: 'Contacted' };
+    base.dupKeys = S.leadDupKeys(base);
+    S._memCache.leads = [base, { id: 'dup_lost', leadNumber: 'LD-T-2', customerName: 'Lost Co', vertical: 'Projects', contactPhone: '9000000009', status: 'Lost' }];
+    out.sameMobile = S.findDuplicateLeadsLocal({ id: 'n1', customerName: 'Other', vertical: 'Projects', contactPhone: '9876543210' }).length;
+    out.sameNameSite = S.findDuplicateLeadsLocal({ id: 'n2', customerName: 'jsw steel limited', siteOrPlantName: 'toranagallu', vertical: 'Projects', contactPhone: '9000000001' }).length;
+    out.otherSite = S.findDuplicateLeadsLocal({ id: 'n3', customerName: 'JSW Steel', siteOrPlantName: 'Dolvi', vertical: 'Projects', contactPhone: '9000000002' }).length;
+    out.otherVertical = S.findDuplicateLeadsLocal({ id: 'n4', customerName: 'Other', vertical: 'Onboard', contactPhone: '9876543210' }).length;
+    out.closedLeadIgnored = S.findDuplicateLeadsLocal({ id: 'n5', customerName: 'New', vertical: 'Projects', contactPhone: '9000000009' }).length;
+    // B4: two listeners on one collection, each prunes only its own scope.
+    var listeners = [];
+    var fakeQuery = function (name) { return { onSnapshot: function (fn) { listeners.push({ name: name, fn: fn }); return function () {}; } }; };
+    var snap = function (docs) { return { metadata: { fromCache: false }, docs: docs.map(function (d) { return { id: d.id, data: function () { return Object.assign({}, d); } }; }),
+      docChanges: function () { return docs.map(function (d) { return { type: 'added', doc: { id: d.id, data: function () { return Object.assign({}, d); } } }; }); } }; };
+    S._memCache.leads = [];
+    S._listenToQuery('leads', fakeQuery('own'), null, function (it) { return it && it.employeeId === 'E-ST'; });
+    S._listenToQuery('leads', fakeQuery('assigned'), null, function (it) { return it && it.assignedToEmployeeId === 'E-ST' && it.employeeId !== 'E-ST'; });
+    listeners[0].fn(snap([{ id: 'own1', employeeId: 'E-ST' }]));
+    listeners[1].fn(snap([{ id: 'handed1', employeeId: 'E-MGR', assignedToEmployeeId: 'E-ST' }]));
+    listeners[0].fn(snap([{ id: 'own1', employeeId: 'E-ST' }]));
+    out.ids = (S.getCollection('leads') || []).map(function (l) { return l.id; }).sort().join(',');
+    return out;
+  });
+  if (r.sameMobile !== 1) failures.push('same mobile (different format) not caught as duplicate');
+  if (r.sameNameSite !== 1) failures.push('same customer + site not caught (Pvt Ltd / Limited / case)');
+  if (r.otherSite !== 0) failures.push('same customer at a DIFFERENT site wrongly blocked');
+  if (r.otherVertical !== 0) failures.push('same mobile in a DIFFERENT vertical wrongly blocked');
+  if (r.closedLeadIgnored !== 0) failures.push('a Lost lead wrongly counted as duplicate');
+  if (r.ids !== 'handed1,own1') failures.push('staff own + handed-over leads not both kept (got ' + r.ids + ')');
+  pageErrors.forEach(function (e) { failures.push('page error: ' + e); });
+  await page.close();
+  return failures;
+}
+
 async function testDocumentNumbersUniqueAndYear(browser) {
   const failures = [];
   const { page, pageErrors } = await newPage(browser);
@@ -9951,6 +9996,7 @@ const TESTS = [
   ['Employees page: no made-up PAN/bank/CTC for empty fields; Edit keeps a saved Vertical/Company not in Master Data', testEmployeeFormNoFakeValues],
   ['Payroll: no assumed salary, chosen month only, Sundays off, unpunched days shown not deducted, own-company payslip', testPayrollRealRules],
   ['Staff cannot open Executive Dashboard, Payments or Master Data (Managers can)', testStaffBlockedFromAdminPages],
+  ['Leads: duplicate check (mobile / customer+site, same vertical, open leads) and staff receive handed-over leads', testLeadDuplicatesAndAssignedLeads],
   ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],
   ['Tour Report: outstation claims held until the report is written, past visits by customer', testTourReportOutstationGate],
   ['Knowledge Centre (catalogue, induction, FAQ, no prices, languages) + Morning Huddle reminder', testKnowledgeCentreAndHuddle],
