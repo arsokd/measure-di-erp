@@ -12,6 +12,32 @@ hashes.
 ---
 
 ## Latest chat (2026-12-26 UTC) - FDE Round 3 test + 2 fixes LIVE
+- **Bugs 9 + 10 (Round 2 S2s) - ON DEMO CODE 2026-12-27, rules NOT yet
+  deployed, NOT LIVE** (owner: "fix 9 and 10"): claude `70c4913`, demo
+  `d5df520`, CI green (new `testEmployeePrivateDetails`), emulator rules test
+  50/50 on both rules files, 258-page sweep clean.
+  - Bug 9: firestore.rules quotations - only `isQuoteApprover()` (admin /
+    super_admin / users-doc isPrimaryApprover|isDirector|isFinalApprover)
+    may approve, move an unapproved quote to Approved / Sent to Customer,
+    write sign-off fields, or create one already Approved. Approvers can now
+    also update colleagues' quotes (approving needed that). Risk: someone
+    ticked approver only on the employee record, not users doc -> their
+    auto-approve is refused; `check-user-records.mjs` now lists them (fix =
+    Admin re-saves the person on Employees).
+  - Bug 10: PAN/bank/IFSC/PF/CTC/advance/loan -> `employeePrivate/{employee
+    doc id}` (rules: admin all, others own; listener scoped by employeeId
+    for non-admins; employees uploads strip them; rules forbid adding them
+    back). Employees + Payroll read via `withEmployeePrivate`. Admin yellow
+    box "Move private details now" on Employees = one-time copy-verify-
+    remove (`moveEmployeePrivateFields`; refuses + keeps everything if rules
+    missing).
+  - **NEXT (owner, Cloud Shell)**: demo: `git fetch origin demo && git
+    checkout origin/demo -- firestore.rules`, `node fde/tools/check-user-
+    records.mjs measure-di-erp-demo`, `firebase deploy --only
+    firestore:rules --project measure-di-erp-demo`, then press Move on demo
+    Employees. LIVE later in this order, same sitting: check tool on live ->
+    re-save flagged people -> live rules deploy -> I push `70c4913` to main
+    -> Admin presses Move on live Employees.
 - Owner asked for Load / Bugs / FDE test. Results: `fde/05-test-results.md`
   "ROUND 3" (emulator + offline copy only, live untouched). Passed: 50-user
   load (0 errors), 252 page opens (0 crashes), CI, rules (no new holes).
