@@ -38,6 +38,21 @@ hashes.
     as main `70ce514` (deploy green), live rules deployed (Deploy complete),
     Admin pressed Move: 15 records cleared, yellow box gone. Owner not sure
     anyone ever had real PAN/bank entered -> treated as finished.
+  - **PAYROLL FIXED ON DEMO 2026-12-27 (`bdc66dc`, demo `1370535`, CI green),
+    waiting for owner OK to go live** (live = cherry-pick `bdc66dc` onto
+    origin/main). Owner rules: staff without Monthly CTC left out + named in
+    a yellow note (no assumed 75,000; the 4 hard-coded sample salaries
+    removed); present = days with a Punch In (or approved correction) in the
+    CHOSEN month (old code counted ALL months and statuses never saved, so
+    real staff showed a full month LOP); working days Mon-Sat up to today;
+    unpunched working days shown "Not marked", NOT deducted (no leave
+    records exist yet). Also: month dropdown was always empty (tom-select
+    blank option), payslip now uses the employee's company letterhead and
+    no sample bank/PAN, "Process & Approve" button (saved nothing) now says
+    the page only calculates. User Guide EN/TA/HI updated. Still as before:
+    advance recovery deducts the WHOLE advance balance in one month; no
+    holidays list; Half-Day not handled - raise with owner if payroll is
+    really used.
   - **LIVE 2026-12-27 as main `0956848` (deploy green; demo `dfc917f`)**: File window says "Not entered" instead of
     sample PAN/bank/CTC; Edit/Add no longer pre-fill CTC 75,000 / HDFC Bank;
     Edit keeps a saved Vertical/Company not in Master Data (extra choice)
