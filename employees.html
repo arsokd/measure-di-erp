@@ -34,6 +34,16 @@
 
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       
+      <!-- One-time move of PAN / bank / salary into protected storage (2026-12-27) -->
+      <div id="emp-private-move-box" class="hidden p-4 rounded-2xl border border-amber-300 bg-amber-50 text-amber-900 text-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <strong>🔒 Private details need moving:</strong> PAN, bank account, PF and salary of
+          <strong id="emp-private-move-count">0</strong> employee(s) are still stored in the employee list that every login can read.
+          Move them once to protected storage (only Admins, and each person for their own record, can see them there).
+        </div>
+        <button id="btn-emp-private-move" onclick="runMoveEmployeePrivate()" class="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs rounded-xl cursor-pointer whitespace-nowrap">Move private details now</button>
+      </div>
+
       <!-- Header -->
       <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-6 rounded-2xl shadow-xs border border-slate-200">
         <div>

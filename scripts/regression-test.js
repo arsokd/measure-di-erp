@@ -1069,6 +1069,59 @@ async function testYearFiltersFollowToday(browser) {
   return failures;
 }
 
+// Private employee details (FDE Round 3, 2026-12-27): PAN / bank / PF /
+// salary live in employeePrivate (Admins + the person only), never in the
+// employees list every login reads. Firestore rules are checked separately
+// on the emulator (fde/tools/rules.test.js); this checks the app side.
+async function testEmployeePrivateDetails(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  page.on('dialog', function (d) { d.accept().catch(function () {}); });
+  await page.goto(BASE_URL + '/employees.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(1500);
+  const r = await page.evaluate(async function () {
+    var S = window.RevOpsStore;
+    var out = {};
+    var emps = S.getCollection('employees') || [];
+    var e = Object.assign({}, emps.find(function (x) { return x.employeeId; }));
+    out.empId = e.employeeId;
+    S.saveCollection('employeePrivate', [{ id: S.firestoreSafeId(e.id), employeeId: e.employeeId, panNumber: 'PRIVP1234Q', monthlyCtc: 123456 }]);
+    out.merged = S.withEmployeePrivate(e).panNumber;
+    editEmployee(e.id);
+    out.formPan = document.getElementById('inp-pan-number').value;
+    document.getElementById('inp-pan-number').value = 'NEWPN9999Z';
+    var form = document.querySelector('form[onsubmit*="handleSaveEmployee("]');
+    handleSaveEmployee({ preventDefault: function () {}, target: form });
+    await new Promise(function (res) { setTimeout(res, 300); });
+    var priv = (S.getCollection('employeePrivate') || []).find(function (p) { return p.employeeId === e.employeeId; });
+    out.savedPan = priv && priv.panNumber;
+    var after = (S.getCollection('employees') || []).find(function (x) { return x.id === e.id; });
+    out.listHasPan = !!after && ('panNumber' in after);
+    // An employees upload never carries private fields.
+    var sent = null;
+    var realAvail = S.isFirebaseAvailable, realOff = S.isOffline, realDb = window.db;
+    S.isFirebaseAvailable = function () { return true; };
+    S.isOffline = function () { return false; };
+    window.db = { collection: function () { return { doc: function () { return { set: function (d) { sent = d; return Promise.resolve(); } }; } }; } };
+    await S.saveRecord('employees', { id: 'emp_test_priv', employeeId: 'E-PRIV', fullName: 'Test Person', panNumber: 'ABCDE1234F', accountNumber: '1234', monthlyCtc: 1 });
+    S.isFirebaseAvailable = realAvail; S.isOffline = realOff; window.db = realDb;
+    out.sentKeys = sent ? Object.keys(sent) : null;
+    return out;
+  });
+  if (r.merged !== 'PRIVP1234Q') failures.push('withEmployeePrivate did not read the protected record');
+  if (r.formPan !== 'PRIVP1234Q') failures.push('Edit Employee form did not show PAN from protected storage (got ' + r.formPan + ')');
+  if (r.savedPan !== 'NEWPN9999Z') failures.push('Saving the form did not store PAN in employeePrivate (got ' + r.savedPan + ')');
+  if (r.listHasPan) failures.push('the employee list record still holds PAN after saving');
+  if (!r.sentKeys) failures.push('employees upload was not attempted');
+  else ['panNumber', 'accountNumber', 'monthlyCtc'].forEach(function (k) {
+    if (r.sentKeys.indexOf(k) !== -1) failures.push('employees upload still carries ' + k);
+  });
+  if (r.sentKeys && r.sentKeys.indexOf('fullName') === -1) failures.push('employees upload lost normal fields');
+  pageErrors.forEach(function (e) { failures.push('page error: ' + e); });
+  await page.close();
+  return failures;
+}
+
 async function testDocumentNumbersUniqueAndYear(browser) {
   const failures = [];
   const { page, pageErrors } = await newPage(browser);
@@ -9786,6 +9839,7 @@ const TESTS = [
   ['Quotations: Delete really deletes; action buttons never pushed out of view', testQuoteDeleteAndActionsVisible],
   ['Document numbers: two people saving a new quotation at once never share a number or overwrite; year in numbers from today (invoices April-March FY)', testDocumentNumbersUniqueAndYear],
   ['Year filters: every Financial Year dropdown adds new years and opens on the current FY by itself (April 2027 check)', testYearFiltersFollowToday],
+  ['Private employee details: PAN / bank / salary read and saved via employeePrivate, never uploaded inside the employee list', testEmployeePrivateDetails],
   ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],
   ['Tour Report: outstation claims held until the report is written, past visits by customer', testTourReportOutstationGate],
   ['Knowledge Centre (catalogue, induction, FAQ, no prices, languages) + Morning Huddle reminder', testKnowledgeCentreAndHuddle],

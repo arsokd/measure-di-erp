@@ -7,6 +7,7 @@
 // fde/01-security-audit.md Round 2). Any FAIL = a security regression.
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
 const fs = require('fs');
+const firebase = require('firebase/compat/app'); require('firebase/compat/firestore');
 const results = [];
 async function check(name, expect, fn) {
   let ok;
@@ -63,8 +64,43 @@ async function check(name, expect, fn) {
   await check('Staff cannot promote self to Super Admin', 'block', () => staff.doc('users/u_staff').set({ role: 'super_admin' }, { merge: true }));
   await check('Staff cannot give self Director / Finance Head flags', 'block', () => staff.doc('users/u_staff').set({ isDirector: true, isFinanceHead: true }, { merge: true }));
   await check('Staff cannot change own employee ID to a colleague\'s', 'block', () => staff.doc('users/u_staff').set({ employeeId: 'E-011' }, { merge: true }));
-  await check('KNOWN-OPEN S2: Staff cannot self-approve own discounted quotation', 'block', () => staff.doc('quotations/q10').update({ status: 'Approved' }));
-  await check('KNOWN-OPEN S2: Staff cannot read colleagues\' PAN / bank account (employees)', 'block', () => staff.doc('employees/E-011').get());
+  // --- Round 3 (2026-12-27): self-approval + private employee details ---
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.doc('users/u_appr').set({ role: 'manager', employeeId: 'E-030', isPrimaryApprover: true });
+    await db.doc('users/u_mgr').set({ role: 'manager', employeeId: 'E-031' });
+    await db.doc('quotations/q11').set({ employeeId: 'E-011', status: 'Pending Approval' });
+    await db.doc('quotations/q12').set({ employeeId: 'E-010', status: 'Approved', primaryApprovedBy: 'Appr' });
+    await db.doc('employeePrivate/E-011').set({ employeeId: 'E-011', panNumber: 'ABCDE1234F', accountNumber: '99887766' });
+    await db.doc('employeePrivate/E-010').set({ employeeId: 'E-010', panNumber: 'PQRSX1234Z' });
+    await db.doc('employees/E-012').set({ fullName: 'Clean record', email: 'x@example.com' });
+  });
+  const appr = env.authenticatedContext('u_appr').firestore();
+  const mgr = env.authenticatedContext('u_mgr').firestore();
+  await check('Staff cannot self-approve own discounted quotation', 'block', () => staff.doc('quotations/q10').update({ status: 'Approved' }));
+  await check('Staff cannot mark own pending quotation Sent to Customer', 'block', () => staff.doc('quotations/q10').update({ status: 'Sent to Customer' }));
+  await check('Staff cannot write the approver sign-off fields', 'block', () => staff.doc('quotations/q10').update({ primaryApprovedBy: 'Me' }));
+  await check('Staff cannot create a quotation already Approved', 'block', () => staff.doc('quotations/qn1').set({ employeeId: 'E-010', status: 'Approved' }));
+  await check('Staff can create own quotation for approval', 'allow', () => staff.doc('quotations/qn2').set({ employeeId: 'E-010', status: 'Pending Approval' }));
+  await check('Staff can edit own pending quotation (stays pending)', 'allow', () => staff.doc('quotations/q10').update({ status: 'Pending Approval', customerName: 'Edited' }));
+  await check('Staff can send own APPROVED quotation to the customer', 'allow', () => staff.doc('quotations/q12').update({ status: 'Sent to Customer' }));
+  await check('Staff can mark own quotation Lost', 'allow', () => staff.doc('quotations/q10').update({ status: 'Lost', lostReason: 'Price' }));
+  await check('Primary Approver (manager) can approve a colleague\'s quotation', 'allow', () => appr.doc('quotations/q11').update({ status: 'Approved', primaryApprovedBy: 'Appr' }));
+  await check('Primary Approver can create own quotation auto-approved', 'allow', () => appr.doc('quotations/qn3').set({ employeeId: 'E-030', status: 'Approved' }));
+  await check('Manager without approver tick cannot approve a colleague\'s quotation', 'block', () => mgr.doc('quotations/q10').update({ status: 'Approved' }));
+  await check('Admin can approve', 'allow', () => admin.doc('quotations/qn2').update({ status: 'Approved' }));
+  await check('Staff can still read the employee list (names/emails)', 'allow', () => staff.doc('employees/E-011').get());
+  await check('Staff cannot read colleagues\' PAN / bank account (employeePrivate)', 'block', () => staff.doc('employeePrivate/E-011').get());
+  await check('Staff can read OWN private details (payslip)', 'allow', () => staff.doc('employeePrivate/E-010').get());
+  await check('Staff cannot list everyone\'s private details', 'block', () => staff.collection('employeePrivate').get());
+  await check('Staff can list own private details (filtered)', 'allow', () => staff.collection('employeePrivate').where('employeeId', '==', 'E-010').get());
+  await check('Staff cannot write private details', 'block', () => staff.doc('employeePrivate/E-010').set({ employeeId: 'E-010', monthlyCtc: 999999 }));
+  await check('Admin can read and write private details', 'allow', async () => { await admin.doc('employeePrivate/E-011').get(); await admin.doc('employeePrivate/E-011').set({ panNumber: 'NEWPN1234X' }, { merge: true }); });
+  await check('Admin cannot put PAN back into the open employee list', 'block', () => admin.doc('employees/E-012').set({ panNumber: 'ABCDE1234F' }, { merge: true }));
+  await check('Admin cannot create an employee with bank details in the open list', 'block', () => admin.doc('employees/E-013').set({ fullName: 'New', accountNumber: '1234' }));
+  await check('Admin can edit a clean employee record', 'allow', () => admin.doc('employees/E-012').set({ mobile: '9876543210' }, { merge: true }));
+  await check('Admin can still edit an OLD record that holds PAN (before the move)', 'allow', () => admin.doc('employees/E-011').set({ mobile: '9876500000' }, { merge: true }));
+  await check('Admin can move fields out of an old record (delete them)', 'allow', () => admin.doc('employees/E-011').update({ panNumber: firebase.firestore.FieldValue.delete(), accountNumber: firebase.firestore.FieldValue.delete() }));
   // escalation chain proof: after self-promotion, staff can delete a colleague's lead
   await env.withSecurityRulesDisabled(async (ctx) => { await ctx.firestore().doc('users/u_staff').set({ role: 'staff', employeeId: 'E-010' }); });
   let chain = false;
