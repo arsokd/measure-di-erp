@@ -242,7 +242,7 @@ var currentLeadContacts = [];
         // arrives, instead of staying stuck on whatever was cached before
         // this page load (which, on a device whose local storage has been
         // full for a while, can be badly out of date or even empty).
-        window.RevOpsStore.onAnySync = function() { renderFunnelBar(); renderLeadsTable(); };
+        window.RevOpsStore.onAnySync = function() { renderFunnelBar(); renderLeadsTable(); renderOrphanOwnerPanel(); };
 
         var employees = window.RevOpsStore.getCollection('employees') || [];
 
@@ -305,7 +305,101 @@ var currentLeadContacts = [];
 
         renderFunnelBar();
         renderLeadsTable();
+        renderOrphanOwnerPanel();
       }
+
+      // Admin-only yellow box (2026-12-30): leads / quotations / orders /
+      // AMC orders saved under a salesperson ID nobody has now (old sample
+      // IDs E-002, E-018...) or only a typed name. They show as extra rows in
+      // the Morning Briefing and aren't linked to the real person. One row per
+      // old ID / name; the admin picks the person (suggested only on a clear
+      // full-name match) and clicks "Move records". Logic: RevOpsStore.
+      // getOrphanSalesOwnerGroups / relinkSalesOwnerGroup.
+      function renderOrphanOwnerPanel() {
+        var panel = document.getElementById('lead-owner-orphan-panel');
+        if (!panel) return;
+        if (!(window.isLeadershipOrAdmin && window.isLeadershipOrAdmin())) { panel.classList.add('hidden'); return; }
+        var info = window.RevOpsStore.getOrphanSalesOwnerGroups();
+        var groups = info.groups;
+        var unassignedLeads = info.unassigned.leads;
+        var dupPairs = info.possibleDuplicateEmployees;
+        if (!groups.length && !unassignedLeads.length && !dupPairs.length) { panel.classList.add('hidden'); panel.innerHTML = ''; return; }
+
+        var employees = (window.RevOpsStore.getCollection('employees') || []).filter(function(e) { return e.employeeId; })
+          .slice().sort(function(a, b) { return String(a.fullName || '').localeCompare(String(b.fullName || '')); });
+        window._ownerOrphanChoice = window._ownerOrphanChoice || {};
+        function countText(counts) {
+          return Object.keys(counts).map(function(k) { return counts[k] + ' ' + k + (counts[k] === 1 ? '' : 's'); }).join(' · ');
+        }
+        var rows = groups.map(function(g, i) {
+          var selId = 'owner-orphan-target-' + i;
+          var chosen = g.suggestedEmployeeId, fromNameMatch = !!g.suggestedEmployeeId;
+          if (Object.prototype.hasOwnProperty.call(window._ownerOrphanChoice, g.key)) { chosen = window._ownerOrphanChoice[g.key]; fromNameMatch = false; }
+          var options = '<option value="">-- Choose the right person --</option>' + employees.map(function(e) {
+            var inactive = e.isActive === false ? ' - inactive' : '';
+            return '<option value="' + escapeHtml(e.employeeId) + '"' + (e.employeeId === chosen ? ' selected' : '') + '>' +
+              escapeHtml((e.fullName || e.employeeId) + ' (' + e.employeeId + ')' + inactive) + '</option>';
+          }).join('');
+          var hint = fromNameMatch
+            ? '<span class="text-emerald-700 font-semibold">Suggested by name - please check.</span>'
+            : chosen ? '' : (g.candidates.length ? '<span class="text-amber-800">Possible: ' + escapeHtml(g.candidates.join(', ')) + '</span>' : '<span class="text-slate-500">No clear name match - choose the person.</span>');
+          var idText = g.oldId ? 'old ID ' + g.oldId : 'name typed, no Employee ID';
+          return `
+            <div class="owner-orphan-row bg-white rounded-xl border border-amber-200 p-3 flex flex-col lg:flex-row lg:items-center gap-3">
+              <div class="flex-1 min-w-0">
+                <div class="font-bold text-slate-900">${escapeHtml(g.names.join(' / ') || 'No name')} <span class="font-mono text-slate-500">(${escapeHtml(idText)})</span></div>
+                <div class="text-[11px] text-slate-600">${escapeHtml(countText(g.counts))}</div>
+                <div class="text-[11px] mt-0.5">${hint}</div>
+              </div>
+              <div class="flex items-center gap-2">
+                <select id="${selId}" onchange="window._ownerOrphanChoice[${jsArg(g.key)}] = this.value" class="px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 max-w-[60vw] sm:max-w-xs">${options}</select>
+                <button onclick="relinkOrphanOwner(${jsArg(g.key)}, ${jsArg(selId)})" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-lg whitespace-nowrap">Move records</button>
+              </div>
+            </div>`;
+        }).join('');
+
+        var total = groups.reduce(function(s, g) { return s + g.total; }, 0);
+        var html = '';
+        if (groups.length) {
+          html += `
+            <div>
+              <h3 class="text-sm font-bold text-amber-900">⚠ ${total} sales record${total === 1 ? ' is' : 's are'} not linked to any current employee</h3>
+              <p class="text-amber-900 mt-1">These leads / quotations / orders are saved under a salesperson ID that nobody has now (usually an old ID from the app's first version) or only a typed name. That is why one person shows up 2-3 times in the Morning Briefing, and why these records don't appear in that person's reminders and scorecard. Choose the right person for each row and click <b>Move records</b>.</p>
+            </div>
+            <div class="space-y-2">${rows}</div>`;
+        }
+        if (dupPairs.length) {
+          html += `<div class="bg-white rounded-xl border border-amber-200 p-3"><b class="text-amber-900">Please check on the Employees page - these look like the same person entered twice:</b><ul class="list-disc ml-5 mt-1">` +
+            dupPairs.map(function(p) { return '<li>' + escapeHtml(p[0].fullName + ' (' + p[0].employeeId + ')') + ' and ' + escapeHtml(p[1].fullName + ' (' + p[1].employeeId + ')') + '</li>'; }).join('') +
+            `</ul><p class="text-[11px] text-slate-500 mt-1">If they are the same person, tell your developer - records are not merged automatically. If they are different people, ignore this.</p></div>`;
+        }
+        if (unassignedLeads.length) {
+          var list = unassignedLeads.slice(0, 200).map(function(l) { return (l.leadNumber || l.id) + (l.customerName ? ' · ' + l.customerName : ''); });
+          html += `<details class="bg-white rounded-xl border border-amber-200 p-3"><summary class="cursor-pointer font-bold text-amber-900">${unassignedLeads.length} lead${unassignedLeads.length === 1 ? ' has' : 's have'} no salesperson at all (shown as "Not assigned" in the briefing) - click to see them</summary>
+            <p class="text-[11px] text-slate-600 mt-1">These are not moved by this box. Open each lead and hand it over to the right person.</p>
+            <div id="owner-unassigned-list" class="mt-2 text-[11px] text-slate-700 max-h-48 overflow-y-auto">${list.map(escapeHtml).join('<br>')}${unassignedLeads.length > 200 ? '<br>...' : ''}</div></details>`;
+        }
+        panel.innerHTML = html;
+        panel.classList.remove('hidden');
+      }
+
+      function relinkOrphanOwner(groupKey, selectId) {
+        var sel = document.getElementById(selectId);
+        var newId = sel ? sel.value : '';
+        if (!newId) { alert('Please choose the person these records belong to.'); return; }
+        var emp = (window.RevOpsStore.getCollection('employees') || []).find(function(e) { return e.employeeId === newId; });
+        var g = (window.RevOpsStore.getOrphanSalesOwnerGroups().groups || []).find(function(x) { return x.key === groupKey; });
+        if (!g) { renderOrphanOwnerPanel(); return; }
+        var what = Object.keys(g.counts).map(function(k) { return g.counts[k] + ' ' + k + (g.counts[k] === 1 ? '' : 's'); }).join(', ');
+        if (!confirm('Move ' + what + ' from "' + (g.names.join(' / ') || g.oldId) + '" to ' + (emp ? emp.fullName : newId) + ' (' + newId + ')?\n\nThis changes only the salesperson on these records.')) return;
+        var res = window.RevOpsStore.relinkSalesOwnerGroup(groupKey, newId);
+        delete window._ownerOrphanChoice[groupKey];
+        renderFunnelBar();
+        renderLeadsTable();
+        renderOrphanOwnerPanel();
+        alert(res.moved + ' record' + (res.moved === 1 ? '' : 's') + ' moved to ' + (emp ? emp.fullName : newId) + '. They will show under this name in tomorrow\'s Morning Briefing.');
+      }
+      window.relinkOrphanOwner = relinkOrphanOwner;
 
       function canQuickAddProduct() {
         var role = localStorage.getItem('userRole');

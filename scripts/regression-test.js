@@ -1640,6 +1640,75 @@ async function testKnowledgeCentreAndHuddle(browser) {
   return failures;
 }
 
+// Sales records under an old / unknown salesperson (2026-12-30): the
+// Morning Briefing showed one person 2-3 times ("Mr. Murugan" under old ID
+// E-002 + "Mr. Murugan Kumar"). Admin yellow box on the Leads page groups
+// such records per old ID / typed name; "Move records" re-links leads
+// (owner + hand-over), quotations, orders, AMC orders. Never guessed when
+// several people share a name.
+async function testOrphanSalesOwnerRelink(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    S.saveCollection('employees', [
+      { id: 'tst_e1', employeeId: 'TST-003', fullName: 'Mr. Murugan Kumar', role: 'admin', isActive: true },
+      { id: 'tst_e2', employeeId: 'TST-009', fullName: 'Mr.Mathiyarasu S', role: 'staff', isActive: true },
+      { id: 'tst_e3', employeeId: 'TST-103', fullName: 'Murugan Kumar', role: 'staff', isActive: true }
+    ]);
+    var leads = [];
+    for (var i = 0; i < 3; i++) leads.push({ id: 'tst_l' + i, leadNumber: 'LD-TST-' + i, customerName: "D'Souza " + i, employeeId: 'OLD-002', employeeName: 'Mr. Murugan', stage: 'Contacted' });
+    leads.push({ id: 'tst_l9', leadNumber: 'LD-TST-9', customerName: 'Name Only', employeeName: 'Mr.Mathiyarasu', stage: 'Contacted', assignedToEmployeeId: 'OLD-002', assignedToName: 'Mr. Murugan' });
+    leads.push({ id: 'tst_l8', leadNumber: 'LD-TST-8', customerName: 'Nobody', stage: 'Contacted' });
+    leads.push({ id: 'tst_l7', leadNumber: 'LD-TST-7', customerName: 'Linked', employeeId: 'TST-003', employeeName: 'Mr. Murugan Kumar', stage: 'Contacted' });
+    leads.push({ id: 'tst_l6', leadNumber: 'LD-TST-6', customerName: 'Linked 2', employeeId: 'TST-103', employeeName: 'Murugan Kumar', stage: 'Contacted' });
+    S.saveCollection('leads', leads);
+    S.saveCollection('quotations', [{ id: 'tst_q1', quoteNumber: 'QT-TST-1', employeeId: 'OLD-002', employeeName: 'Mr. Murugan', status: 'Approved' }]);
+    S.saveCollection('orders', [{ id: 'tst_o1', orderId: 'OR-TST-1', employeeId: 'OLD-018', employeeName: 'Mr. Mathiyarasu' }]);
+    S.saveCollection('amcOrders', [{ id: 'tst_a1', orderNumber: 'AMC-TST-1', bookedBy: 'Mr. Murugan Kumar' }]);
+    renderOrphanOwnerPanel();
+    var info = S.getOrphanSalesOwnerGroups();
+    var g2 = info.groups.find(function (g) { return g.key === 'id:OLD-002'; }) || {};
+    var gName = info.groups.find(function (g) { return g.key === 'name:mathiyarasu'; }) || {};
+    var out = {
+      keys: info.groups.map(function (g) { return g.key; }).sort().join(','),
+      g2counts: JSON.stringify(g2.counts), g2suggest: g2.suggestedEmployeeId,
+      nameSuggest: gName.suggestedEmployeeId,
+      unassigned: info.unassigned.leads.map(function (l) { return l.id; }).join(','),
+      dup: info.possibleDuplicateEmployees.map(function (p) { return p[0].employeeId + '=' + p[1].employeeId; }).join(','),
+      panelShown: !document.getElementById('lead-owner-orphan-panel').classList.contains('hidden'),
+      rows: document.querySelectorAll('.owner-orphan-row').length
+    };
+    var res = S.relinkSalesOwnerGroup('id:OLD-002', 'TST-003');
+    var L = S.getCollection('leads');
+    var q = S.getCollection('quotations').find(function (x) { return x.id === 'tst_q1'; });
+    var h = L.find(function (x) { return x.id === 'tst_l9'; });
+    out.moved = res.moved;
+    out.leadsMoved = L.filter(function (x) { return x.employeeId === 'TST-003' && x.employeeName === 'Mr. Murugan Kumar'; }).length;
+    out.handover = h.assignedToEmployeeId + '/' + h.assignedToName + '/' + (h.employeeId || '') + '/' + h.employeeName;
+    out.quote = q.employeeId + '/' + q.status;
+    out.keysAfter = S.getOrphanSalesOwnerGroups().groups.map(function (g) { return g.key; }).sort().join(',');
+    return out;
+  });
+  assertEqual(r.keys, 'id:OLD-002,id:OLD-018,name:mathiyarasu', 'Orphan salespeople: old IDs + typed-name-only grouped (linked records, AMC by exact name and "no salesperson" left out)', failures);
+  assertEqual(r.g2counts, '{"lead":3,"lead hand-over":1,"quotation":1}', 'Orphan salespeople: counts per record type', failures);
+  assertEqual(r.g2suggest, '', 'Orphan salespeople: "Mr. Murugan" is NOT guessed when two Murugans exist', failures);
+  assertEqual(r.nameSuggest, 'TST-009', 'Orphan salespeople: "Mr.Mathiyarasu" suggests Mr.Mathiyarasu S (full name match)', failures);
+  assertEqual(r.unassigned, 'tst_l8', 'Orphan salespeople: lead with no salesperson listed separately', failures);
+  assertEqual(r.dup, 'TST-003=TST-103', 'Orphan salespeople: two Employees records that look like one person are reported', failures);
+  assertTrue(r.panelShown && r.rows === 3, 'Orphan salespeople: yellow box with 3 rows - got ' + r.rows, failures);
+  assertEqual(r.moved, 5, 'Orphan salespeople: Move re-links 3 leads + 1 hand-over + 1 quotation', failures);
+  assertEqual(r.leadsMoved, 4, 'Orphan salespeople: moved leads carry the new ID and name', failures);
+  assertEqual(r.handover, 'TST-003/Mr. Murugan Kumar//Mr.Mathiyarasu', 'Orphan salespeople: hand-over moved, the lead owner (another group) untouched', failures);
+  assertEqual(r.quote, 'TST-003/Approved', 'Orphan salespeople: moved quotation keeps its approval', failures);
+  assertEqual(r.keysAfter, 'id:OLD-018,name:mathiyarasu', 'Orphan salespeople: moved group disappears', failures);
+  assertTrue(pageErrors.length === 0, 'Leads: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
 // "Can View All Leads" tick on a Staff-role person (2026-12-30): the Leads
 // page honoured the tick, but the device only DOWNLOADED the person's own +
 // handed-over leads, so there was nothing more to show (owner: Murugan).
@@ -10093,6 +10162,7 @@ const TESTS = [
   ['Tour Report: outstation claims held until the report is written, past visits by customer', testTourReportOutstationGate],
   ['Knowledge Centre (catalogue, induction, FAQ, no prices, languages) + Morning Huddle reminder', testKnowledgeCentreAndHuddle],
   ['Leads: Staff with "Can View All Leads" (or Director) downloads every lead', testStaffWithViewAllLeadsDownloadsAll],
+  ['Leads: repair box re-links sales records saved under an old / unknown salesperson (briefing showed names twice)', testOrphanSalesOwnerRelink],
   ['Bulk templates: AMC Company + salesperson columns, new Service Tickets template feeding the ticket scorecards', testBulkTemplatesAmcCompanyAndTickets]
 ];
 
