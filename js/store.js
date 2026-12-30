@@ -2671,43 +2671,98 @@ Object.assign(window.RevOpsStore, {
   },
 
   // Re-links every sales record of one repair group (see above) to
-  // newEmpId: ID + name fields, saved to the shared database one record at
-  // a time (saveRecord), one audit entry per collection listing the record
-  // numbers. Returns {moved, byLabel}.
-  relinkSalesOwnerGroup: function(groupKey, newEmpId) {
+  // newEmpId. Changes ONLY the ID + name fields: on this device at once,
+  // then in the database with a small update() per record, a few at a time,
+  // waiting for each confirmation (no 15s timeout race - the first version
+  // sent hundreds of full records at once through saveRecord and the owner
+  // saw "saved locally", 2026-12-30). A record the database refuses is put
+  // back as it was on this device and reported. Needs internet. One audit
+  // entry per collection. Resolves {moved, failed, byLabel, error, offline}.
+  relinkSalesOwnerGroup: function(groupKey, newEmpId, onProgress) {
     var employees = this.getCollection('employees') || [];
     var target = employees.find(function(e) { return e.employeeId === newEmpId; });
-    var res = { moved: 0, byLabel: {} };
-    if (!target || !groupKey) return res;
+    var res = { moved: 0, failed: 0, byLabel: {}, error: '' };
+    if (!target || !groupKey) return Promise.resolve(res);
+    if (this.isFirebaseAvailable() && this.isOffline()) { res.offline = true; return Promise.resolve(res); }
     var known = {}, exactNames = {};
     employees.forEach(function(e) {
       if (e && e.employeeId) known[e.employeeId] = true;
       if (e && e.fullName) exactNames[String(e.fullName).trim().toLowerCase()] = true;
     });
     var self = this, newName = target.fullName || newEmpId;
+    // 1. Work out every change first (a lead can be in the group twice:
+    //    as owner and as hand-over), then apply them all on this device.
+    var jobs = [], byRecord = {};
     this.SALES_OWNER_FIELDS.forEach(function(f) {
-      var refs = [];
-      (self.getCollection(f.col) || []).slice().forEach(function(rec) {
-        if (!rec || self._salesOwnerGroupKey(rec, f, known, exactNames) !== groupKey) return;
-        var upd = {};
-        upd[f.idField] = newEmpId;
-        upd[f.nameField] = newName;
-        self.updateItem(f.col, rec.id, upd);
-        refs.push(rec[f.numberField] || rec.id);
+      (self.getCollection(f.col) || []).forEach(function(rec) {
+        if (!rec || !rec.id || self._salesOwnerGroupKey(rec, f, known, exactNames) !== groupKey) return;
+        var k = f.col + '/' + rec.id;
+        var job = byRecord[k];
+        if (!job) { job = byRecord[k] = { col: f.col, rec: rec, upd: {}, old: {}, labels: [] }; jobs.push(job); }
+        job.upd[f.idField] = newEmpId;
+        job.upd[f.nameField] = newName;
+        job.old[f.idField] = rec[f.idField] === undefined ? null : rec[f.idField];
+        job.old[f.nameField] = rec[f.nameField] === undefined ? null : rec[f.nameField];
+        job.labels.push({ label: f.label, ref: rec[f.numberField] || rec.id });
       });
-      if (!refs.length) return;
-      res.moved += refs.length;
-      res.byLabel[f.label] = (res.byLabel[f.label] || 0) + refs.length;
-      if (self.logAudit) {
+    });
+    var touched = {};
+    jobs.forEach(function(j) { Object.assign(j.rec, j.upd); touched[j.col] = true; });
+    Object.keys(touched).forEach(function(col) { self.saveCollection(col, self.getCollection(col)); });
+
+    // 2. Database: only the changed fields, 6 at a time.
+    var useDb = this.isFirebaseAvailable();
+    var done = [], failedJobs = [], next = 0;
+    function one(j) {
+      if (!useDb) { done.push(j); return Promise.resolve(); }
+      var p;
+      // A record that never reached the database (waiting to upload) goes
+      // up whole; everything else gets a small update of the two fields.
+      if (j.rec._syncFailed) p = self.saveRecord(j.col, j.rec).then(function(r) { if (!r.synced) throw new Error('not uploaded'); });
+      else {
+        try { p = window.db.collection(j.col).doc(j.rec.id).update(j.upd); }
+        catch (e) { p = Promise.reject(e); }
+      }
+      return p.then(function() { done.push(j); }, function(err) {
+        failedJobs.push(j);
+        if (!res.error) res.error = (err && (err.code || err.message)) || 'unknown error';
+        console.error('Salesperson re-link failed for ' + j.col + '/' + j.rec.id + ':', err);
+      }).then(function() { if (onProgress) onProgress(done.length + failedJobs.length, jobs.length); });
+    }
+    function worker() {
+      if (next >= jobs.length) return Promise.resolve();
+      var j = jobs[next++];
+      return one(j).then(worker);
+    }
+    var pool = [];
+    for (var w = 0; w < 6; w++) pool.push(worker());
+    return Promise.all(pool).then(function() {
+      // Refused records go back to how they were on this device.
+      failedJobs.forEach(function(j) {
+        Object.keys(j.old).forEach(function(k) { if (j.old[k] === null) delete j.rec[k]; else j.rec[k] = j.old[k]; });
+      });
+      if (failedJobs.length) Object.keys(touched).forEach(function(col) { self.saveCollection(col, self.getCollection(col)); });
+      var refsByCol = {};
+      done.forEach(function(j) {
+        j.labels.forEach(function(l) {
+          res.byLabel[l.label] = (res.byLabel[l.label] || 0) + 1;
+          (refsByCol[j.col] = refsByCol[j.col] || []).push(l.ref);
+        });
+      });
+      res.moved = done.length;
+      res.failed = failedJobs.length;
+      Object.keys(refsByCol).forEach(function(col) {
+        var refs = refsByCol[col];
+        if (!self.logAudit) return;
         try {
-          self.logAudit('Data Repair', f.col, 'Salesperson Re-linked',
-            refs.length + ' ' + f.label + '(s) moved from ' + groupKey.replace(/^(id|name):/, '') + ' to ' + newName + ' (' + newEmpId + '): ' +
+          self.logAudit('Data Repair', col, 'Salesperson Re-linked',
+            refs.length + ' ' + col + ' entr' + (refs.length === 1 ? 'y' : 'ies') + ' moved from ' + groupKey.replace(/^(id|name):/, '') + ' to ' + newName + ' (' + newEmpId + '): ' +
             refs.slice(0, 60).join(', ') + (refs.length > 60 ? ' ...' : ''),
             groupKey, newEmpId);
         } catch (e) { /* audit is best-effort */ }
-      }
+      });
+      return res;
     });
-    return res;
   },
 
   // Bulk-imports an "Employee Role & Target Input Form" style KRA-KPI-DWM
