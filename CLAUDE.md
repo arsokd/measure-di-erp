@@ -415,6 +415,19 @@ one (Payroll's month list stayed empty for months because of it).
 - Routine library maintenance = `npm audit fix` only (app + functions),
   build, tests. Don't bump Playwright (must match the installed browser).
 
+## Bulk fixes from the browser + "same person twice" (learned 2026-12-30)
+
+- A page action that changes MANY records must not loop `saveRecord`
+  (full record, 15s timeout each - hundreds at once show "saved locally").
+  Send only the changed fields with `db.collection(c).doc(id).update(...)`,
+  a few at a time, wait for each, show progress, put refused ones back and
+  report the reason (see `relinkSalesOwnerGroup`).
+- A name shown twice in the briefing/dashboards is usually records with an
+  old ID or only a typed name, NOT two Employees records. Check first with
+  Cloud Shell `fde/tools/merge-employees.mjs --find <name>` (claude branch,
+  read-only) before building any merge. The owner's "they're the same
+  person" doesn't mean two records exist.
+
 ## Saving data: saveRecord, never saveCollection (found 2026-12-11)
 
 - `RevOpsStore.saveCollection()` is LOCAL ONLY (this browser). Any user

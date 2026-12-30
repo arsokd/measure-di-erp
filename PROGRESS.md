@@ -11,6 +11,19 @@ hashes.
 
 ---
 
+## RESUME HERE (end of chat 2026-12-30)
+- All of today's work is LIVE: Director's features + rules, Murugan sees all
+  leads (client confirmed), repair box for old-ID sales records (owner moved
+  all rows), User Guide note. Nothing is mid-flight in code.
+- **Waiting on owner**: (1) check the 31 Dec Morning Briefing email - each
+  person once? if a name still repeats, ask for a screenshot; (2) team
+  reviews the Knowledge Centre starter content Doc and pastes it in; (3)
+  huddle time + Google Meet link (owner sets via Huddle settings or tells
+  me); (4) "Not assigned" leads - owner will hand over later himself.
+- Murugan's Employees record has companyId `company_1794389703725` (a
+  re-created Measure DI company) - only matters if a company filter ever
+  drops his records.
+
 ## 2026-12-30 (UTC, later) - "names repeated in Morning Briefing" repair box - LIVE
 - Owner screenshot (briefing email, Lead follow-ups): "Mr. Murugan" / "Mr.
   Murugan Kumar" / "Murugan Kumar", "Mr.Mathiyarasu S" / "Mr.Mathiyarasu",
@@ -40,17 +53,10 @@ hashes.
   owner: did the "waiting to upload" badge from the first try clear? Then
   press Move again for the remaining rows.
 - **DONE 2026-12-30: owner moved ALL rows on live ("All rows moved").**
-  Next: check the next Morning Briefing email shows each person once; the
-  duplicate Murugan Employees record (Mr. Murugan Kumar + Murugan Kumar)
-  still needs a merge - waiting for the screenshot of the box's "same
-  person entered twice" list (both Employee IDs).
-- Owner confirmed: "Mr. Murugan Kumar" and "Murugan Kumar" are the SAME
-  person = two Employees records (most likely AT-003 + an Aditya-side one).
-  The box only reports this, never merges. **NEXT**: owner moves each
-  Murugan row to the one real record (likely AT-003) and sends a screenshot
-  of the box's "same person entered twice" list -> then build a proper
-  merge (move that record's leads/quotes/orders/attendance/KRAs/DWM to the
-  real ID, deactivate the duplicate; demo first).
+- Duplicate-Murugan theory was WRONG: owner said the two names are one
+  person, but `merge-employees.mjs --find murugan` on live shows only ONE
+  Employees record (AT-003). The extra name came from name-only / old-ID
+  records, now re-linked. No merge needed.
 
 ## 2026-12-30 (UTC) - Director's features + Murugan's leads fix PUBLISHED
 - Owner: "Publish the Director's features to live" -> `1d47a66` cherry-
@@ -76,14 +82,10 @@ hashes.
   2026-27 - older leads need "All").
 - **CONFIRMED by client 2026-12-30: Murugan now sees the whole team's leads.**
 - **Murugan: NO duplicate (2026-12-30)** - `--find murugan` on live showed ONE record, AT-003 Mr. Murugan Kumar (228 records, company `company_1794389703725` = a re-created Measure DI company record). The second name in the briefing was name-only/old-ID records, fixed by the repair box. Merge tool not needed; check tomorrow's briefing.
-- **Murugan duplicate merge (2026-12-30)**: owner said merge. Built Cloud
-  Shell tool `fde/tools/merge-employees.mjs` (claude branch `852708a`, not
-  on main): `--find murugan` (list + record counts per ID), `--keep A
-  --merge B` preview, `--apply`. Moves every record/map key/exact name from
-  B to A, points B's login at A, switches B's Employees record off
-  (`mergedInto`), reports same-day clashes; never deletes. Tested on the
-  emulator. NEXT: owner runs --find in Cloud Shell, sends screenshot, I say
-  which ID to keep, preview, then --apply; Murugan logs out + in.
+- Merge tool `fde/tools/merge-employees.mjs` (claude branch `852708a`, NOT
+  on main; emulator-tested): `--find <name>` (read-only list + record counts
+  per ID), `--keep A --merge B` preview, `--apply`. Keep for a real future
+  duplicate. Owner fetches it like delete-dummy (git show FETCH_HEAD:...).
 - **Knowledge Centre starter content** (owner 2026-12-30): Claude Doc
   "Knowledge Centre starter content (for review)"
   https://claude.ai/artifact/PPkn5PXpm16m3UxuMaXyJh - 5 induction, 3 product,
