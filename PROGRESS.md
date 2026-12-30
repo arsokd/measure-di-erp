@@ -11,6 +11,29 @@ hashes.
 
 ---
 
+## 2026-12-30 (UTC, later) - "names repeated in Morning Briefing" repair box - ON DEMO
+- Owner screenshot (briefing email, Lead follow-ups): "Mr. Murugan" / "Mr.
+  Murugan Kumar" / "Murugan Kumar", "Mr.Mathiyarasu S" / "Mr.Mathiyarasu",
+  "Ms.Dipa" / "Ms.Dipanwita Dutta", "Not assigned" 94. Cause (same as the
+  KRA problem): records saved under the first version's sample IDs (E-002
+  Murugan, E-018 Mathiyarasu, E-005 Dipa...) or only a typed name - nobody
+  on Employees has them, so the briefing shows the typed name and those
+  records aren't linked to the person (reminders, scorecard, staff view).
+- Built (claude `cab8fe8`, CI green; demo `72631ad`, demo site checked):
+  Leads page, Admin-only yellow box "N sales records are not linked to any
+  current employee": one row per old ID / typed name (leads, lead
+  hand-overs, quotations, orders, AMC orders) with counts, person dropdown
+  (pre-selected only on a full-name match; "Mr. Murugan" is NOT guessed -
+  several Murugans), **Move records** (ID + name via saveRecord, approvals
+  untouched, one audit entry per collection). Also lists Employees records
+  that look like one person twice (e.g. "Mr. Murugan Kumar" + "Murugan
+  Kumar" - asked owner: same person?) and leads with no salesperson.
+  `getOrphanSalesOwnerGroups` / `relinkSalesOwnerGroup` (js/store.js), test
+  `testOrphanSalesOwnerRelink`, User Guide EN/TA/HI. No rules change.
+- **NEXT**: demo has no such old records, so the box is empty there - owner
+  OK -> cherry-pick `cab8fe8` onto main -> owner opens Leads on live and
+  moves each row (ask who "Mr. Murugan" / old IDs are when unsure).
+
 ## 2026-12-30 (UTC) - Director's features + Murugan's leads fix PUBLISHED
 - Owner: "Publish the Director's features to live" -> `1d47a66` cherry-
   picked onto main as `d044e30` (conflicts only in store.js sync list +

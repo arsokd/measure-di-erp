@@ -355,6 +355,10 @@ ID on the KRA rows first. Fix = KRA page's Admin "not linked" box
 (`getOrphanKraGroups` / `relinkKrasToEmployee`). Never auto-move by name:
 suggestions need a FULL name match (`_namesFullyOverlap`). Any other
 collection keyed by an employee ID can have the same old-ID problem.
+Sales records had it too (2026-12-30): Leads page Admin box
+(`getOrphanSalesOwnerGroups` / `relinkSalesOwnerGroup`, `SALES_OWNER_FIELDS`
+= leads owner + hand-over, quotations, orders, AMC orders). If names repeat
+in the briefing or a person "misses" leads, check this box first.
 
 ## Employee private details + quotation approval rules (live 2026-12-27)
 
