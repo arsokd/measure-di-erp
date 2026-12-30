@@ -182,6 +182,11 @@ Murugan, Anitha, Subhashini, Dipa - check with the owner before making
 anyone else Super Admin, since it now also
 means "sees all leads". If the owner says "leads are missing", check
 this rule and the shared Company/FY filters before suspecting data loss.
+Visibility has TWO layers: what the page shows (`canViewAllTeamLeads`)
+and what the device DOWNLOADS (`subscribeRealtimeSync` in js/store.js:
+role Staff = own + handed-over only, unless `seesAllLeads` = tick or
+Director). A new visibility rule must change both (found 2026-12-30,
+Murugan: tick on, still only own leads).
 Other sales pages (Quotations, Orders...) only restrict role "staff".
 
 ## Revenue = Orders + AMC Orders (owner decision 2026-12-11)

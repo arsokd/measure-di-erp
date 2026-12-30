@@ -11,6 +11,31 @@ hashes.
 
 ---
 
+## 2026-12-30 (UTC) - Director's features + Murugan's leads fix PUBLISHED
+- Owner: "Publish the Director's features to live" -> `1d47a66` cherry-
+  picked onto main as `d044e30` (conflicts only in store.js sync list +
+  regression-test file, both sides kept). Tour Report (outstation claims
+  held until the report is written), Knowledge Centre page, Morning Huddle
+  reminder (default 9:15, Mon-Sat, no Meet link until set) are now LIVE.
+- **OWNER MUST DEPLOY LIVE RULES** (new collections knowledgeCentre /
+  knowledgeAcks; until then Knowledge Centre saves are refused and the
+  huddle uses the default 9:15): Cloud Shell `cd ~/measure-di-erp && git
+  pull && firebase deploy --only firestore:rules --project
+  measure-di-erp-e79e9`. Then Knowledge Centre -> set huddle time + Meet
+  link (or switch it off), add first content.
+- Client complaint: Murugan can't see all leads though his "Can View All
+  Leads" tick is on. Cause: for role **Staff** the device only DOWNLOADED
+  own + handed-over leads (B4 listener), so the tick had nothing extra to
+  show. Fix `73bd374` (store.js `seesAllLeads`): tick or Director flag ->
+  every lead downloaded (other collections stay scoped). Test
+  `testStaffWithViewAllLeadsDownloadsAll`. CI green (claude `0340c31`),
+  demo `dfd9fb6`. Murugan must close + reopen the app (twice if the tick
+  was set just now). If he STILL sees only his own: check his Role on
+  Employees and the Company / FY / Lead Owner filters (FY filter opens on
+  2026-27 - older leads need "All").
+- Owner ticked "View All Leads" for Subhashini, Anitha, Dipa too (they are
+  Super Admin already - no change for them).
+
 ## 2026-12-27 (UTC) batch - LIVE (owner: "Publish to live")
 Owner's list (B3-B7 + 2 extras). Claude branch `6e2cf0d` (CI green),
 demo `1edb260`, main `433026c` - Firebase deploy green, live files
