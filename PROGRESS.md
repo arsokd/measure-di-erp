@@ -32,6 +32,13 @@ hashes.
   `testOrphanSalesOwnerRelink`, User Guide EN/TA/HI. No rules change.
 - **LIVE 2026-12-30** (owner: "Publish to live"): main `a09ed80`, deploy
   green, curl confirms live leads.html / leads.js / store.js / User Guide.
+- First live try: owner got "saving locally" - Move re-saved hundreds of FULL
+  records at once via saveRecord (15s timeout). FIXED + LIVE same day
+  (claude `2f3ff1b`, CI green, demo `3975b3d`, main deploy green, curl OK):
+  only the 2 fields via update(), 6 at a time, waits for confirmation,
+  progress on the button, refused records put back + reason shown. Ask the
+  owner: did the "waiting to upload" badge from the first try clear? Then
+  press Move again for the remaining rows.
 - Owner confirmed: "Mr. Murugan Kumar" and "Murugan Kumar" are the SAME
   person = two Employees records (most likely AT-003 + an Aditya-side one).
   The box only reports this, never merges. **NEXT**: owner moves each
