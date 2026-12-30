@@ -17,7 +17,7 @@ hashes.
   regression-test file, both sides kept). Tour Report (outstation claims
   held until the report is written), Knowledge Centre page, Morning Huddle
   reminder (default 9:15, Mon-Sat, no Meet link until set) are now LIVE.
-- **OWNER MUST DEPLOY LIVE RULES** (new collections knowledgeCentre /
+- **LIVE RULES DEPLOYED 2026-12-30** (owner, Cloud Shell: 'uploading rules' + Deploy complete). Cloud Shell folder had a STAGED old firestore.rules (from the 27 Dec demo copy) that blocked git pull - fixed with `git checkout HEAD -- firestore.rules && git pull`. Was: OWNER MUST DEPLOY LIVE RULES (new collections knowledgeCentre /
   knowledgeAcks; until then Knowledge Centre saves are refused and the
   huddle uses the default 9:15): Cloud Shell `cd ~/measure-di-erp && git
   pull && firebase deploy --only firestore:rules --project
