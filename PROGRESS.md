@@ -11,7 +11,7 @@ hashes.
 
 ---
 
-## 2026-12-30 (UTC, later) - "names repeated in Morning Briefing" repair box - ON DEMO
+## 2026-12-30 (UTC, later) - "names repeated in Morning Briefing" repair box - LIVE
 - Owner screenshot (briefing email, Lead follow-ups): "Mr. Murugan" / "Mr.
   Murugan Kumar" / "Murugan Kumar", "Mr.Mathiyarasu S" / "Mr.Mathiyarasu",
   "Ms.Dipa" / "Ms.Dipanwita Dutta", "Not assigned" 94. Cause (same as the
@@ -30,9 +30,15 @@ hashes.
   Kumar" - asked owner: same person?) and leads with no salesperson.
   `getOrphanSalesOwnerGroups` / `relinkSalesOwnerGroup` (js/store.js), test
   `testOrphanSalesOwnerRelink`, User Guide EN/TA/HI. No rules change.
-- **NEXT**: demo has no such old records, so the box is empty there - owner
-  OK -> cherry-pick `cab8fe8` onto main -> owner opens Leads on live and
-  moves each row (ask who "Mr. Murugan" / old IDs are when unsure).
+- **LIVE 2026-12-30** (owner: "Publish to live"): main `a09ed80`, deploy
+  green, curl confirms live leads.html / leads.js / store.js / User Guide.
+- Owner confirmed: "Mr. Murugan Kumar" and "Murugan Kumar" are the SAME
+  person = two Employees records (most likely AT-003 + an Aditya-side one).
+  The box only reports this, never merges. **NEXT**: owner moves each
+  Murugan row to the one real record (likely AT-003) and sends a screenshot
+  of the box's "same person entered twice" list -> then build a proper
+  merge (move that record's leads/quotes/orders/attendance/KRAs/DWM to the
+  real ID, deactivate the duplicate; demo first).
 
 ## 2026-12-30 (UTC) - Director's features + Murugan's leads fix PUBLISHED
 - Owner: "Publish the Director's features to live" -> `1d47a66` cherry-
