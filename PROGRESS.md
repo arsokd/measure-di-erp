@@ -74,6 +74,7 @@ hashes.
   was set just now). If he STILL sees only his own: check his Role on
   Employees and the Company / FY / Lead Owner filters (FY filter opens on
   2026-27 - older leads need "All").
+- **CONFIRMED by client 2026-12-30: Murugan now sees the whole team's leads.**
 - Owner ticked "View All Leads" for Subhashini, Anitha, Dipa too (they are
   Super Admin already - no change for them).
 
