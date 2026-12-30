@@ -392,12 +392,29 @@ var currentLeadContacts = [];
         if (!g) { renderOrphanOwnerPanel(); return; }
         var what = Object.keys(g.counts).map(function(k) { return g.counts[k] + ' ' + k + (g.counts[k] === 1 ? '' : 's'); }).join(', ');
         if (!confirm('Move ' + what + ' from "' + (g.names.join(' / ') || g.oldId) + '" to ' + (emp ? emp.fullName : newId) + ' (' + newId + ')?\n\nThis changes only the salesperson on these records.')) return;
-        var res = window.RevOpsStore.relinkSalesOwnerGroup(groupKey, newId);
-        delete window._ownerOrphanChoice[groupKey];
-        renderFunnelBar();
-        renderLeadsTable();
-        renderOrphanOwnerPanel();
-        alert(res.moved + ' record' + (res.moved === 1 ? '' : 's') + ' moved to ' + (emp ? emp.fullName : newId) + '. They will show under this name in tomorrow\'s Morning Briefing.');
+        var btns = document.querySelectorAll('.owner-orphan-row button');
+        btns.forEach(function(b) { b.disabled = true; });
+        var row = sel.closest('.owner-orphan-row');
+        var btn = row ? row.querySelector('button') : null;
+        if (btn) btn.textContent = 'Saving...';
+        window.RevOpsStore.relinkSalesOwnerGroup(groupKey, newId, function(doneCount, all) {
+          if (btn) btn.textContent = 'Saving ' + doneCount + ' / ' + all + '...';
+        }).then(function(res) {
+          delete window._ownerOrphanChoice[groupKey];
+          renderFunnelBar();
+          renderLeadsTable();
+          renderOrphanOwnerPanel();
+          var name = emp ? emp.fullName : newId;
+          if (res.offline) { alert('No internet connection - nothing was moved. Please try again when you are online.'); return; }
+          var msg = res.moved + ' record' + (res.moved === 1 ? '' : 's') + ' moved to ' + name + ' and saved in the database.';
+          if (res.failed) {
+            msg += '\n\n' + res.failed + ' record' + (res.failed === 1 ? ' was' : 's were') + ' REFUSED by the database and left as before (' + res.error + '). ' +
+              'They are still in the yellow box. Please send a screenshot of this message to your developer.';
+          } else {
+            msg += ' They will show under this name in the next Morning Briefing.';
+          }
+          alert(msg);
+        });
       }
       window.relinkOrphanOwner = relinkOrphanOwner;
 
