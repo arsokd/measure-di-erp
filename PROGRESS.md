@@ -75,6 +75,23 @@ hashes.
   Employees and the Company / FY / Lead Owner filters (FY filter opens on
   2026-27 - older leads need "All").
 - **CONFIRMED by client 2026-12-30: Murugan now sees the whole team's leads.**
+- **Murugan duplicate merge (2026-12-30)**: owner said merge. Built Cloud
+  Shell tool `fde/tools/merge-employees.mjs` (claude branch `852708a`, not
+  on main): `--find murugan` (list + record counts per ID), `--keep A
+  --merge B` preview, `--apply`. Moves every record/map key/exact name from
+  B to A, points B's login at A, switches B's Employees record off
+  (`mergedInto`), reports same-day clashes; never deletes. Tested on the
+  emulator. NEXT: owner runs --find in Cloud Shell, sends screenshot, I say
+  which ID to keep, preview, then --apply; Murugan logs out + in.
+- **Knowledge Centre starter content** (owner 2026-12-30): Claude Doc
+  "Knowledge Centre starter content (for review)"
+  https://claude.ai/artifact/PPkn5PXpm16m3UxuMaXyJh - 5 induction, 3 product,
+  4 FAQ items, EN/TA/HI, [check] marks for team facts. Team reviews and
+  pastes them in (+ Add Content). Huddle time + Meet link: owner to give /
+  set via "Huddle settings" on the page.
+- User Guide: "reopen the app after ticking Can View All Leads" note
+  (EN/TA/HI), claude `7bd190d`, demo `a685b4c`, CI green - waiting for the
+  owner's OK for main.
 - Owner ticked "View All Leads" for Subhashini, Anitha, Dipa too (they are
   Super Admin already - no change for them).
 
