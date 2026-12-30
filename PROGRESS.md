@@ -75,6 +75,7 @@ hashes.
   Employees and the Company / FY / Lead Owner filters (FY filter opens on
   2026-27 - older leads need "All").
 - **CONFIRMED by client 2026-12-30: Murugan now sees the whole team's leads.**
+- **Murugan: NO duplicate (2026-12-30)** - `--find murugan` on live showed ONE record, AT-003 Mr. Murugan Kumar (228 records, company `company_1794389703725` = a re-created Measure DI company record). The second name in the briefing was name-only/old-ID records, fixed by the repair box. Merge tool not needed; check tomorrow's briefing.
 - **Murugan duplicate merge (2026-12-30)**: owner said merge. Built Cloud
   Shell tool `fde/tools/merge-employees.mjs` (claude branch `852708a`, not
   on main): `--find murugan` (list + record counts per ID), `--keep A
@@ -91,7 +92,7 @@ hashes.
   set via "Huddle settings" on the page.
 - User Guide: "reopen the app after ticking Can View All Leads" note
   (EN/TA/HI), claude `7bd190d`, demo `a685b4c`, CI green - waiting for the
-  owner's OK for main.
+  owner's OK for main. **LIVE 2026-12-30** (owner OK; deploy green, curl OK).
 - Owner ticked "View All Leads" for Subhashini, Anitha, Dipa too (they are
   Super Admin already - no change for them).
 
