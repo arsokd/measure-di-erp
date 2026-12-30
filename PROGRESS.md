@@ -39,6 +39,11 @@ hashes.
   progress on the button, refused records put back + reason shown. Ask the
   owner: did the "waiting to upload" badge from the first try clear? Then
   press Move again for the remaining rows.
+- **DONE 2026-12-30: owner moved ALL rows on live ("All rows moved").**
+  Next: check the next Morning Briefing email shows each person once; the
+  duplicate Murugan Employees record (Mr. Murugan Kumar + Murugan Kumar)
+  still needs a merge - waiting for the screenshot of the box's "same
+  person entered twice" list (both Employee IDs).
 - Owner confirmed: "Mr. Murugan Kumar" and "Murugan Kumar" are the SAME
   person = two Employees records (most likely AT-003 + an Aditya-side one).
   The box only reports this, never merges. **NEXT**: owner moves each
