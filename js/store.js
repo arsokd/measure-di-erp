@@ -2576,6 +2576,140 @@ Object.assign(window.RevOpsStore, {
       .map(function(k) { return k.kraName || ''; });
   },
 
+  // ---- Sales records under an old / unknown salesperson (2026-12-30) ----
+  // Same problem as the KRAs above, on the sales chain: the Morning
+  // Briefing showed one person as 2-3 rows ("Mr. Murugan" / "Mr. Murugan
+  // Kumar", "Mr.Mathiyarasu" / "Mr.Mathiyarasu S") because many records are
+  // saved under the first version's sample IDs (E-002, E-018...) - or only
+  // a typed name, no ID - that match nobody on today's Employees list. Such
+  // records are not linked to the real person anywhere (reminders,
+  // scorecards, the Staff "my leads" view). Admin repair box on the Leads
+  // page: one row per old ID / typed name, the admin picks the person,
+  // "Move records" re-links them all. Never moved by name automatically.
+  SALES_OWNER_FIELDS: [
+    { col: 'leads', idField: 'employeeId', nameField: 'employeeName', label: 'lead', numberField: 'leadNumber' },
+    { col: 'leads', idField: 'assignedToEmployeeId', nameField: 'assignedToName', label: 'lead hand-over', numberField: 'leadNumber', idOnly: true },
+    { col: 'quotations', idField: 'employeeId', nameField: 'employeeName', label: 'quotation', numberField: 'quoteNumber' },
+    { col: 'orders', idField: 'employeeId', nameField: 'employeeName', label: 'order', numberField: 'orderId' },
+    { col: 'amcOrders', idField: 'employeeId', nameField: 'bookedBy', label: 'AMC order', numberField: 'orderNumber' }
+  ],
+
+  // Which repair group a record's owner belongs to: 'id:<old ID>' for an ID
+  // nobody has, 'name:<normalised name>' for a typed name with no ID (that
+  // isn't exactly an employee's name - AMC orders are credited by that), ''
+  // when the record is properly linked or has no salesperson at all.
+  _salesOwnerGroupKey: function(rec, f, known, exactNames) {
+    var id = String(rec[f.idField] || '').trim();
+    if (id) return known[id] ? '' : 'id:' + id;
+    if (f.idOnly) return '';
+    var name = String(rec[f.nameField] || '').trim();
+    if (!name || /^(sales team|sales department|-)$/i.test(name)) return '';
+    if (exactNames[name.toLowerCase()]) return '';
+    var norm = this._normalizeNameForMatch(name);
+    return norm ? 'name:' + norm : '';
+  },
+
+  getOrphanSalesOwnerGroups: function() {
+    var employees = this.getCollection('employees') || [];
+    var out = { groups: [], unassigned: { leads: [], quotations: 0, orders: 0, amcOrders: 0 }, possibleDuplicateEmployees: [] };
+    if (employees.length === 0) return out;
+    var known = {}, exactNames = {};
+    employees.forEach(function(e) {
+      if (e && e.employeeId) known[e.employeeId] = true;
+      if (e && e.fullName) exactNames[String(e.fullName).trim().toLowerCase()] = true;
+    });
+    var self = this, groups = {}, order = [], ownersInUse = {};
+    this.SALES_OWNER_FIELDS.forEach(function(f) {
+      (self.getCollection(f.col) || []).forEach(function(rec) {
+        if (!rec) return;
+        var id = String(rec[f.idField] || '').trim();
+        if (id && known[id]) ownersInUse[id] = true;
+        var key = self._salesOwnerGroupKey(rec, f, known, exactNames);
+        if (!key) {
+          if (!f.idOnly && !id && !String(rec[f.nameField] || '').trim()) {
+            if (f.col === 'leads') out.unassigned.leads.push(rec);
+            else out.unassigned[f.col] = (out.unassigned[f.col] || 0) + 1;
+          }
+          return;
+        }
+        var g = groups[key];
+        if (!g) {
+          g = groups[key] = { key: key, oldId: key.indexOf('id:') === 0 ? key.slice(3) : '', names: [], counts: {}, total: 0 };
+          order.push(key);
+        }
+        var nm = String(rec[f.nameField] || '').trim();
+        if (nm && g.names.indexOf(nm) === -1) g.names.push(nm);
+        g.counts[f.label] = (g.counts[f.label] || 0) + 1;
+        g.total++;
+      });
+    });
+    out.groups = order.map(function(k) {
+      var g = groups[k];
+      g.oldName = g.names[0] || '';
+      var m = g.oldName ? self.matchEmployeeByName(g.oldName, employees) : { match: null };
+      // Same strict rule as the KRA box: suggest only when every word of one
+      // name matches the other; otherwise just "Possible".
+      if (m.match && !self._namesFullyOverlap(g.oldName, m.match.fullName || '')) {
+        m = { match: null, candidates: [m.match.fullName + ' (' + m.match.employeeId + ')'] };
+      }
+      g.suggestedEmployeeId = m.match ? m.match.employeeId : '';
+      g.candidates = m.candidates || [];
+      return g;
+    }).sort(function(a, b) { return b.total - a.total; });
+    // Two Employees records that look like the same person, both holding
+    // sales records (e.g. "Mr. Murugan Kumar" + "Murugan Kumar") - only
+    // reported for the admin to check; never merged by the app.
+    var owners = employees.filter(function(e) { return e && e.employeeId && ownersInUse[e.employeeId]; });
+    for (var i = 0; i < owners.length; i++) {
+      for (var j = i + 1; j < owners.length; j++) {
+        if (self._namesFullyOverlap(owners[i].fullName || '', owners[j].fullName || '')) {
+          out.possibleDuplicateEmployees.push([owners[i], owners[j]]);
+        }
+      }
+    }
+    return out;
+  },
+
+  // Re-links every sales record of one repair group (see above) to
+  // newEmpId: ID + name fields, saved to the shared database one record at
+  // a time (saveRecord), one audit entry per collection listing the record
+  // numbers. Returns {moved, byLabel}.
+  relinkSalesOwnerGroup: function(groupKey, newEmpId) {
+    var employees = this.getCollection('employees') || [];
+    var target = employees.find(function(e) { return e.employeeId === newEmpId; });
+    var res = { moved: 0, byLabel: {} };
+    if (!target || !groupKey) return res;
+    var known = {}, exactNames = {};
+    employees.forEach(function(e) {
+      if (e && e.employeeId) known[e.employeeId] = true;
+      if (e && e.fullName) exactNames[String(e.fullName).trim().toLowerCase()] = true;
+    });
+    var self = this, newName = target.fullName || newEmpId;
+    this.SALES_OWNER_FIELDS.forEach(function(f) {
+      var refs = [];
+      (self.getCollection(f.col) || []).slice().forEach(function(rec) {
+        if (!rec || self._salesOwnerGroupKey(rec, f, known, exactNames) !== groupKey) return;
+        var upd = {};
+        upd[f.idField] = newEmpId;
+        upd[f.nameField] = newName;
+        self.updateItem(f.col, rec.id, upd);
+        refs.push(rec[f.numberField] || rec.id);
+      });
+      if (!refs.length) return;
+      res.moved += refs.length;
+      res.byLabel[f.label] = (res.byLabel[f.label] || 0) + refs.length;
+      if (self.logAudit) {
+        try {
+          self.logAudit('Data Repair', f.col, 'Salesperson Re-linked',
+            refs.length + ' ' + f.label + '(s) moved from ' + groupKey.replace(/^(id|name):/, '') + ' to ' + newName + ' (' + newEmpId + '): ' +
+            refs.slice(0, 60).join(', ') + (refs.length > 60 ? ' ...' : ''),
+            groupKey, newEmpId);
+        } catch (e) { /* audit is best-effort */ }
+      }
+    });
+    return res;
+  },
+
   // Bulk-imports an "Employee Role & Target Input Form" style KRA-KPI-DWM
   // CSV (Employee Name, KRA, KPI, Unit, Data Source, Weight %, Type,
   // Lead/Lag, Rolls Up To, Annual/Half-Yearly/Quarterly/Monthly/Weekly
