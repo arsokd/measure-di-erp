@@ -1681,16 +1681,18 @@ async function testOrphanSalesOwnerRelink(browser) {
       panelShown: !document.getElementById('lead-owner-orphan-panel').classList.contains('hidden'),
       rows: document.querySelectorAll('.owner-orphan-row').length
     };
-    var res = S.relinkSalesOwnerGroup('id:OLD-002', 'TST-003');
-    var L = S.getCollection('leads');
-    var q = S.getCollection('quotations').find(function (x) { return x.id === 'tst_q1'; });
-    var h = L.find(function (x) { return x.id === 'tst_l9'; });
-    out.moved = res.moved;
-    out.leadsMoved = L.filter(function (x) { return x.employeeId === 'TST-003' && x.employeeName === 'Mr. Murugan Kumar'; }).length;
-    out.handover = h.assignedToEmployeeId + '/' + h.assignedToName + '/' + (h.employeeId || '') + '/' + h.employeeName;
-    out.quote = q.employeeId + '/' + q.status;
-    out.keysAfter = S.getOrphanSalesOwnerGroups().groups.map(function (g) { return g.key; }).sort().join(',');
-    return out;
+    return S.relinkSalesOwnerGroup('id:OLD-002', 'TST-003').then(function (res) {
+      var L = S.getCollection('leads');
+      var q = S.getCollection('quotations').find(function (x) { return x.id === 'tst_q1'; });
+      var h = L.find(function (x) { return x.id === 'tst_l9'; });
+      out.moved = res.moved;
+      out.failed = res.failed;
+      out.leadsMoved = L.filter(function (x) { return x.employeeId === 'TST-003' && x.employeeName === 'Mr. Murugan Kumar'; }).length;
+      out.handover = h.assignedToEmployeeId + '/' + h.assignedToName + '/' + (h.employeeId || '') + '/' + h.employeeName;
+      out.quote = q.employeeId + '/' + q.status;
+      out.keysAfter = S.getOrphanSalesOwnerGroups().groups.map(function (g) { return g.key; }).sort().join(',');
+      return out;
+    });
   });
   assertEqual(r.keys, 'id:OLD-002,id:OLD-018,name:mathiyarasu', 'Orphan salespeople: old IDs + typed-name-only grouped (linked records, AMC by exact name and "no salesperson" left out)', failures);
   assertEqual(r.g2counts, '{"lead":3,"lead hand-over":1,"quotation":1}', 'Orphan salespeople: counts per record type', failures);
@@ -1700,6 +1702,31 @@ async function testOrphanSalesOwnerRelink(browser) {
   assertEqual(r.dup, 'TST-003=TST-103', 'Orphan salespeople: two Employees records that look like one person are reported', failures);
   assertTrue(r.panelShown && r.rows === 3, 'Orphan salespeople: yellow box with 3 rows - got ' + r.rows, failures);
   assertEqual(r.moved, 5, 'Orphan salespeople: Move re-links 3 leads + 1 hand-over + 1 quotation', failures);
+  assertEqual(r.failed, 0, 'Orphan salespeople: nothing refused', failures);
+  // Database path: only the two fields go up (small update per record);
+  // a refused record is put back on this device and reported.
+  const d = await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    var keep = { avail: S.isFirebaseAvailable, off: S.isOffline, db: window.db };
+    var calls = [];
+    S.isFirebaseAvailable = function () { return true; };
+    S.isOffline = function () { return false; };
+    window.db = { collection: function (c) { return { doc: function (id) { return { update: function (u) {
+      calls.push(c + '/' + id + ':' + Object.keys(u).sort().join('+'));
+      return id === 'tst_o1' ? Promise.reject({ code: 'permission-denied' }) : Promise.resolve();
+    } }; } }; } };
+    S.saveCollection('orders', [{ id: 'tst_o1', orderId: 'OR-TST-1', employeeId: 'OLD-018', employeeName: 'Mr. Mathiyarasu' },
+      { id: 'tst_o2', orderId: 'OR-TST-2', employeeId: 'OLD-018', employeeName: 'Mr. Mathiyarasu' }]);
+    return S.relinkSalesOwnerGroup('id:OLD-018', 'TST-009').then(function (res) {
+      S.isFirebaseAvailable = keep.avail; S.isOffline = keep.off; window.db = keep.db;
+      var o = S.getCollection('orders');
+      return { moved: res.moved, failed: res.failed, error: res.error, calls: calls.sort().join(','),
+        o1: o.find(function (x) { return x.id === 'tst_o1'; }).employeeId, o2: o.find(function (x) { return x.id === 'tst_o2'; }).employeeId };
+    });
+  });
+  assertEqual(d.calls, 'orders/tst_o1:employeeId+employeeName,orders/tst_o2:employeeId+employeeName', 'Orphan salespeople: database gets only the two changed fields per record', failures);
+  assertTrue(d.moved === 1 && d.failed === 1 && d.error === 'permission-denied', 'Orphan salespeople: refused record counted with its reason - got ' + JSON.stringify(d), failures);
+  assertTrue(d.o1 === 'OLD-018' && d.o2 === 'TST-009', 'Orphan salespeople: refused record put back, saved one moved - got ' + d.o1 + '/' + d.o2, failures);
   assertEqual(r.leadsMoved, 4, 'Orphan salespeople: moved leads carry the new ID and name', failures);
   assertEqual(r.handover, 'TST-003/Mr. Murugan Kumar//Mr.Mathiyarasu', 'Orphan salespeople: hand-over moved, the lead owner (another group) untouched', failures);
   assertEqual(r.quote, 'TST-003/Approved', 'Orphan salespeople: moved quotation keeps its approval', failures);
