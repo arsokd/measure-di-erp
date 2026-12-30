@@ -2733,7 +2733,14 @@ Object.assign(window.RevOpsStore, {
       var query = window.db.collection(colName);
 
       var staffScopedCols = ['attendance', 'dwmActivities', 'leads', 'orders', 'expenses', 'reviews', 'travelApprovals'];
-      if (userRole === 'staff' && empId && staffScopedCols.indexOf(colName) !== -1) {
+      // "Can View All Leads" tick (Employees page) or Director (2026-12-30):
+      // a Staff-role person with it must DOWNLOAD every lead, not only their
+      // own - the Leads page honoured the tick but had nothing else to show
+      // (owner: Murugan ticked, still saw only his own leads). Rules already
+      // let every login read leads, so this opens nothing new.
+      var seesAllLeads = colName === 'leads' && typeof localStorage !== 'undefined' &&
+        (localStorage.getItem('canViewAllLeads') === 'true' || localStorage.getItem('isDirector') === 'true');
+      if (userRole === 'staff' && empId && !seesAllLeads && staffScopedCols.indexOf(colName) !== -1) {
         query = query.where('employeeId', '==', empId);
       }
       // Private HR details: only Admin / Super Admin may read everyone's;
@@ -2748,7 +2755,7 @@ Object.assign(window.RevOpsStore, {
       // manager handed over to them (assignedToEmployeeId) - two queries.
       // Each listener only ever prunes / removes records in ITS OWN scope,
       // so the two never delete each other's leads.
-      if (userRole === 'staff' && empId && colName === 'leads') {
+      if (userRole === 'staff' && empId && colName === 'leads' && !seesAllLeads) {
         var u1 = this._listenToQuery(colName, query, onDataUpdated, function(it) { return it && it.employeeId === empId; });
         var u2 = this._listenToQuery(colName, window.db.collection(colName).where('assignedToEmployeeId', '==', empId), onDataUpdated,
           function(it) { return it && it.assignedToEmployeeId === empId && it.employeeId !== empId; });

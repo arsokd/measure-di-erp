@@ -1640,6 +1640,52 @@ async function testSalesFunnelCard(browser) {
   return failures;
 }
 
+// "Can View All Leads" tick on a Staff-role person (2026-12-30): the Leads
+// page honoured the tick, but the device only DOWNLOADED the person's own +
+// handed-over leads, so there was nothing more to show (owner: Murugan).
+// Checks which database query the leads listener asks for.
+async function testStaffWithViewAllLeadsDownloadsAll(browser) {
+  const failures = [];
+  const { page, pageErrors } = await newPage(browser);
+  await page.goto(BASE_URL + '/leads.html', { waitUntil: 'load', timeout: 30000 });
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(function () {
+    var S = window.RevOpsStore;
+    var keep = { avail: S.isFirebaseAvailable, listen: S._listenToQuery, db: window.db,
+      role: localStorage.getItem('userRole'), emp: localStorage.getItem('employeeId'),
+      tick: localStorage.getItem('canViewAllLeads'), dir: localStorage.getItem('isDirector') };
+    var calls;
+    function q(desc) { return { desc: desc, where: function (f, op, v) { return q(desc + '|' + f + op + v); } }; }
+    S.isFirebaseAvailable = function () { return true; };
+    window.db = { collection: function (c) { return q(c); } };
+    S._listenToQuery = function (col, query) { calls.push(query.desc); return function () {}; };
+    function run(tick, dir, col) {
+      calls = [];
+      localStorage.setItem('userRole', 'staff');
+      localStorage.setItem('employeeId', 'TST-STAFF-1');
+      localStorage.setItem('canViewAllLeads', tick);
+      localStorage.setItem('isDirector', dir);
+      S.subscribeRealtimeSync(col || 'leads', function () {});
+      return calls.join(',');
+    }
+    var out = { noTick: run('false', 'false'), tick: run('true', 'false'), director: run('false', 'true'),
+      ordersWithTick: run('true', 'false', 'orders') };
+    S.isFirebaseAvailable = keep.avail; S._listenToQuery = keep.listen; window.db = keep.db;
+    ['userRole', 'employeeId', 'canViewAllLeads', 'isDirector'].forEach(function (k, i) {
+      var v = [keep.role, keep.emp, keep.tick, keep.dir][i];
+      if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
+    });
+    return out;
+  });
+  assertEqual(r.noTick, 'leads|employeeId==TST-STAFF-1,leads|assignedToEmployeeId==TST-STAFF-1', 'Staff without the tick: own + handed-over leads only', failures);
+  assertEqual(r.tick, 'leads', 'Staff WITH "Can View All Leads": every lead is downloaded', failures);
+  assertEqual(r.director, 'leads', 'Director flag: every lead is downloaded', failures);
+  assertEqual(r.ordersWithTick, 'orders|employeeId==TST-STAFF-1', 'The leads tick does not widen other collections (orders)', failures);
+  assertTrue(pageErrors.length === 0, 'Leads: no page errors - got ' + pageErrors.join(' | '), failures);
+  await page.close();
+  return failures;
+}
+
 // Reminders (2026-12-14): Follow-ups / Commitments Due boxes have "Remind
 // me later" (hidden until the next of 10:00 / 14:00 / 17:30) and show as a
 // slim bar on a phone. Missed punch: next-morning banner, and a correction
@@ -10046,6 +10092,7 @@ const TESTS = [
   ['Sales Funnel card: open pipeline excludes booked deals, weighted forecast, stuck list, conversion with Order Received = Won', testSalesFunnelCard],
   ['Tour Report: outstation claims held until the report is written, past visits by customer', testTourReportOutstationGate],
   ['Knowledge Centre (catalogue, induction, FAQ, no prices, languages) + Morning Huddle reminder', testKnowledgeCentreAndHuddle],
+  ['Leads: Staff with "Can View All Leads" (or Director) downloads every lead', testStaffWithViewAllLeadsDownloadsAll],
   ['Bulk templates: AMC Company + salesperson columns, new Service Tickets template feeding the ticket scorecards', testBulkTemplatesAmcCompanyAndTickets]
 ];
 
